@@ -333,6 +333,23 @@ const options = {
         // JDK to retry scip-java with when the build fails with the default JDK
         // (JAVA_HOME), e.g. a JDK 17 for projects whose Lombok doesn't support JDK 21.
         PRECISE_CODE_NAV_FALLBACK_JAVA_HOME: z.string().optional(),
+        // Extra Maven arguments used when scip-java builds a project. scip-java runs
+        // `mvn clean verify`, which also runs plugins that aren't needed to index the
+        // code and often can't run in the worker (e.g. building Docker images, GPG
+        // signing, style checks, JDK version rules). Set to `none` to pass no extra
+        // arguments (an empty value falls back to this default).
+        PRECISE_CODE_NAV_MAVEN_EXTRA_ARGS: z.string().default([
+            '-Ddockerfile.skip=true',
+            '-Ddocker.skip=true',
+            '-DskipDocker=true',
+            '-Djib.skip=true',
+            '-Dgpg.skip=true',
+            '-Dmaven.javadoc.skip=true',
+            '-Denforcer.skip=true',
+            '-Dcheckstyle.skip=true',
+            '-Dspotbugs.skip=true',
+            '-Dpmd.skip=true',
+        ].join(' ')),
         PRECISE_CODE_NAV_INDEXER_TIMEOUT_SECONDS: numberSchema.default(60 * 30),
         PRECISE_CODE_NAV_JOB_CONCURRENCY: numberSchema.default(1),
         // Stop retrying an indexer automatically after this many consecutive failures

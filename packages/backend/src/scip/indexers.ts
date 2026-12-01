@@ -111,6 +111,17 @@ export const getJavaFallbacks = (buildToolEnv: NodeJS.ProcessEnv): IndexerInvoca
     }];
 }
 
+/** Splits a whitespace-separated argument list (no quoting support). */
+export const splitArgs = (value: string | undefined): string[] =>
+    (value ?? '').split(/\s+/).filter(Boolean);
+
+/**
+ * PRECISE_CODE_NAV_MAVEN_EXTRA_ARGS as a list. `none` disables it (an empty value
+ * can't, since empty environment variables fall back to the default).
+ */
+export const getMavenExtraArgs = (value: string | undefined): string[] =>
+    value?.trim().toLowerCase() === 'none' ? [] : splitArgs(value);
+
 export const getEnabledLanguages = (): Set<ScipLanguage> => {
     const supported: ScipLanguage[] = ['typescript', 'go', 'python', 'java'];
     const requested = env.PRECISE_CODE_NAV_LANGUAGES
@@ -221,7 +232,10 @@ export const detectIndexers = async ({
 
     const buildToolEnv = withMavenArgs(
         env.PRECISE_CODE_NAV_MAVEN_MIRROR ? await getMavenMirrorEnv(env.PRECISE_CODE_NAV_MAVEN_MIRROR, outputDir) : {},
-        forceDependencyUpdate ? ['-U'] : [],
+        [
+            ...getMavenExtraArgs(env.PRECISE_CODE_NAV_MAVEN_EXTRA_ARGS),
+            ...(forceDependencyUpdate ? ['-U'] : []),
+        ],
     );
     if (
         enabledLanguages.has('java') &&

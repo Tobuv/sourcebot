@@ -87,6 +87,15 @@ The build downloads the project's dependencies (and the compiler plugins scip-ja
 
 Projects are built with the JDK in `JAVA_HOME` (JDK 21 in the Docker image). If the build fails, it is retried once with the JDK in `PRECISE_CODE_NAV_FALLBACK_JAVA_HOME` (JDK 17 in the Docker image). This covers older projects whose build doesn't support JDK 21, e.g. Lombok versions before 1.18.30. When both attempts fail, the error shows the output of both.
 
+For Maven projects, scip-java runs `mvn clean verify -DskipTests`. Besides compiling, this runs every plugin bound to the `package` and `verify` phases, including ones that aren't needed for indexing and usually can't run in the worker, such as building the project's Docker image (`dockerfile-maven-plugin` fails with `Could not build image`), GPG signing or style checks. These are skipped by default through `PRECISE_CODE_NAV_MAVEN_EXTRA_ARGS`:
+
+```
+-Ddockerfile.skip=true -Ddocker.skip=true -DskipDocker=true -Djib.skip=true -Dgpg.skip=true
+-Dmaven.javadoc.skip=true -Denforcer.skip=true -Dcheckstyle.skip=true -Dspotbugs.skip=true -Dpmd.skip=true
+```
+
+Set the variable to replace the list (for example to skip another plugin), or to `none` to pass no extra arguments. An empty value uses the default list.
+
 <Note>
 Scala 3 indexes don't include doc comments, so hovering a Scala symbol shows its signature but not its documentation.
 </Note>
@@ -113,6 +122,7 @@ Owners can click **Generate precise index now** on the repository page, or in th
 | `PRECISE_CODE_NAV_LANGUAGES` | `typescript,go,python,java` | Languages to index. |
 | `PRECISE_CODE_NAV_ALLOW_BUILD_EXECUTION` | `false` | Allow indexers that execute the repository's build (`scip-java`). |
 | `PRECISE_CODE_NAV_FALLBACK_JAVA_HOME` | `/usr/lib/jvm/java-17-openjdk` in the Docker image | JDK used to retry `scip-java` when the build fails with the JDK in `JAVA_HOME`. Unset to disable the retry. |
+| `PRECISE_CODE_NAV_MAVEN_EXTRA_ARGS` | skip Docker, Jib, GPG, Javadoc, Enforcer, Checkstyle, SpotBugs and PMD (see above) | Extra arguments passed to Maven when `scip-java` builds a project. `none` disables. |
 | `PRECISE_CODE_NAV_MAVEN_MIRROR` | - | Maven repository used instead of Maven Central when `scip-java` builds Java / Kotlin / Scala projects (e.g. `https://maven.aliyun.com/repository/public`). |
 | `PRECISE_CODE_NAV_INDEXER_TIMEOUT_SECONDS` | `1800` | Timeout per indexer run. |
 | `PRECISE_CODE_NAV_JOB_CONCURRENCY` | `1` | Number of repositories indexed concurrently. |

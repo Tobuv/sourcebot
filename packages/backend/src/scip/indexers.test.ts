@@ -114,6 +114,29 @@ describe('detectIndexers', () => {
         expect((await detectJava({ forceDependencyUpdate: true })).env?.MAVEN_ARGS).toMatch(/(^| )-U$/);
     });
 
+    test('passes the extra Maven arguments, before -U and after the mirror settings', async () => {
+        mockEnv.PRECISE_CODE_NAV_MAVEN_EXTRA_ARGS = ' -Ddockerfile.skip=true   -Dgpg.skip=true ';
+        try {
+            expect((await detectJava({})).env?.MAVEN_ARGS).toBe('-Ddockerfile.skip=true -Dgpg.skip=true');
+            expect((await detectJava({ forceDependencyUpdate: true })).env?.MAVEN_ARGS).toBe('-Ddockerfile.skip=true -Dgpg.skip=true -U');
+
+            mockEnv.PRECISE_CODE_NAV_MAVEN_MIRROR = 'https://maven.example.com/repository/public';
+            expect((await detectJava({})).env?.MAVEN_ARGS)
+                .toBe(`--settings ${path.join(dir, 'maven-settings.xml')} -Ddockerfile.skip=true -Dgpg.skip=true`);
+        } finally {
+            mockEnv.PRECISE_CODE_NAV_MAVEN_EXTRA_ARGS = undefined;
+        }
+    });
+
+    test('`none` disables the extra Maven arguments', async () => {
+        mockEnv.PRECISE_CODE_NAV_MAVEN_EXTRA_ARGS = ' None ';
+        try {
+            expect((await detectJava({})).env?.MAVEN_ARGS ?? '').toBe('');
+        } finally {
+            mockEnv.PRECISE_CODE_NAV_MAVEN_EXTRA_ARGS = undefined;
+        }
+    });
+
     test('keeps the mirror settings when forcing dependency updates', async () => {
         mockEnv.PRECISE_CODE_NAV_MAVEN_MIRROR = 'https://maven.example.com/repository/public';
         const java = await detectJava({ forceDependencyUpdate: true });
