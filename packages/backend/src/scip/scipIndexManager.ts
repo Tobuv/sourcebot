@@ -11,6 +11,7 @@ import path from "path";
 import { WORKER_STOP_GRACEFUL_TIMEOUT_MS } from "../constants.js";
 import { detectIndexers, IndexerInvocation, IndexerNotInstalledError, runIndexer } from "./indexers.js";
 import { decodeScipIndex, OccurrenceRow, parseDocument, parseExternalSymbols, SymbolRow } from "./parse.js";
+import { getFailureCount, isAutoRetryExhausted, shouldAutoIndex } from "./retryPolicy.js";
 
 const LOG_TAG = 'scip-index-manager';
 const logger = createLogger(LOG_TAG);
@@ -19,14 +20,27 @@ const QUEUE_NAME = 'scip-index-queue';
 const INSERT_BATCH_SIZE = 5000;
 const MAX_ERROR_LENGTH = 4000;
 const BACKFILL_INTERVAL_MS = 1000 * 60 * 5;
-/** Failed indexes are retried once this much time has passed (e.g. after installing an indexer). */
-const FAILED_RETRY_AFTER_MS = 1000 * 60 * 60;
 
 type JobPayload = {
     repoId: number;
     repoName: string;
     commitHash: string;
+    /**
+     * Triggered by a user: re-runs every indexer (including completed ones and ones
+     * whose automatic retries are exhausted) and forces dependency updates.
+     */
+    manual?: boolean;
 };
+
+export type TriggerIndexResult =
+    | { status: 'queued'; commitHash: string }
+    | { status: 'running'; commitHash: string }
+    | { status: 'not_indexed' };
+
+const autoRetryOptions = () => ({
+    now: Date.now(),
+    maxConsecutiveFailures: env.PRECISE_CODE_NAV_MAX_CONSECUTIVE_FAILURES,
+});
 
 /**
  * Generates precise code intelligence indexes (SCIP) for repositories and stores
@@ -92,7 +106,8 @@ export class ScipIndexManager {
     /**
      * Schedules SCIP indexing of `repo` at `commitHash`. No-op when an index job for the
      * same commit is already queued, or an index for that commit already exists (failed
-     * indexes are retried after `FAILED_RETRY_AFTER_MS`).
+     * indexes are retried after an hour, until PRECISE_CODE_NAV_MAX_CONSECUTIVE_FAILURES
+     * consecutive failures).
      */
     public async enqueue(repo: Pick<Repo, 'id' | 'name'>, commitHash: string) {
         const existing = await this.db.scipIndex.findMany({
@@ -100,13 +115,9 @@ export class ScipIndexManager {
                 repoId: repo.id,
                 commitHash,
             },
-            select: { status: true, updatedAt: true },
+            select: { indexer: true, status: true, updatedAt: true, failureCount: true },
         });
-        const retryCutoff = Date.now() - FAILED_RETRY_AFTER_MS;
-        const isRunning = existing.some((index) => index.status === ScipIndexStatus.PENDING || index.status === ScipIndexStatus.IN_PROGRESS);
-        const hasRetryableFailure = existing.some((index) => index.status === ScipIndexStatus.FAILED && index.updatedAt.getTime() <= retryCutoff);
-        const shouldSkip = existing.length > 0 && (isRunning || !hasRetryableFailure);
-        if (shouldSkip) {
+        if (!shouldAutoIndex(existing, autoRetryOptions())) {
             return;
         }
 
@@ -131,25 +142,67 @@ export class ScipIndexManager {
                 name: true,
                 indexedCommitHash: true,
                 scipIndexes: {
-                    select: { commitHash: true, status: true, updatedAt: true },
+                    select: { indexer: true, commitHash: true, status: true, updatedAt: true, failureCount: true },
                 },
             },
         });
 
+        const options = autoRetryOptions();
         for (const repo of repos) {
             const commitHash = repo.indexedCommitHash!;
-            const retryCutoff = Date.now() - FAILED_RETRY_AFTER_MS;
             const indexes = repo.scipIndexes.filter((index) => index.commitHash === commitHash);
-            const hasRetryableFailure = indexes.some((index) => index.status === ScipIndexStatus.FAILED && index.updatedAt.getTime() <= retryCutoff);
-            if (indexes.length > 0 && !hasRetryableFailure) {
+            if (!shouldAutoIndex(indexes, options)) {
                 continue;
             }
             await this.enqueue(repo, commitHash);
         }
     }
 
+    /**
+     * Indexes the repo's currently indexed commit as soon as possible: the job is put
+     * at the front of the queue (a job that is already running finishes first), every
+     * indexer is re-run and dependency downloads that failed before are retried.
+     */
+    public async triggerManualIndex(repo: Pick<Repo, 'id' | 'name' | 'indexedCommitHash'>): Promise<TriggerIndexResult> {
+        const commitHash = repo.indexedCommitHash;
+        if (!commitHash) {
+            return { status: 'not_indexed' };
+        }
+
+        const activeJobs = await this.queue.getJobs(['active']);
+        if (activeJobs.some((job) => job?.data.repoId === repo.id)) {
+            return { status: 'running', commitHash };
+        }
+
+        const waitingJobs = await this.queue.getJobs(['waiting', 'delayed', 'prioritized']);
+        for (const job of waitingJobs) {
+            if (job?.data.repoId !== repo.id) {
+                continue;
+            }
+            if (job.data.manual && job.data.commitHash === commitHash) {
+                // Already at the front of the queue.
+                return { status: 'queued', commitHash };
+            }
+            // Superseded by the manual job.
+            await job.remove().catch(() => {});
+        }
+
+        await this.queue.add('index', {
+            repoId: repo.id,
+            repoName: repo.name,
+            commitHash,
+            manual: true,
+        }, {
+            jobId: `${repo.id}-${commitHash}-manual-${Date.now()}`,
+            // Run before jobs that were queued automatically.
+            lifo: true,
+        });
+        logger.info(`Queued manual SCIP index job for ${repo.name} @ ${commitHash.slice(0, 12)}`);
+        return { status: 'queued', commitHash };
+    }
+
     private async runJob(job: Job<JobPayload>) {
-        const { repoId, commitHash } = job.data;
+        const { repoId, commitHash, manual = false } = job.data;
         const signal = this.abortController.signal;
 
         const repo = await this.db.repo.findUnique({ where: { id: repoId } });
@@ -174,6 +227,7 @@ export class ScipIndexManager {
                 outputDir,
                 projectName: repo.name,
                 commitHash,
+                forceDependencyUpdate: manual,
             });
 
             if (invocations.length === 0) {
@@ -181,17 +235,21 @@ export class ScipIndexManager {
                 return;
             }
 
-            // On retries, only re-run indexers that haven't completed for this commit.
-            const completed = new Set((await this.db.scipIndex.findMany({
-                where: { repoId, commitHash, status: ScipIndexStatus.COMPLETED },
-                select: { indexer: true },
-            })).map((index) => index.indexer));
+            // Automatic runs only re-run indexers that haven't completed for this commit
+            // and whose automatic retries aren't exhausted. Manual runs re-run everything.
+            const existing = await this.db.scipIndex.findMany({
+                where: { repoId, commitHash },
+                select: { indexer: true, status: true, failureCount: true },
+            });
+            const skipped = new Set(existing
+                .filter((index) => index.status === ScipIndexStatus.COMPLETED || isAutoRetryExhausted(index, env.PRECISE_CODE_NAV_MAX_CONSECUTIVE_FAILURES))
+                .map((index) => index.indexer));
 
             for (const invocation of invocations) {
                 if (signal.aborted) {
                     return;
                 }
-                if (completed.has(invocation.indexer)) {
+                if (!manual && skipped.has(invocation.indexer)) {
                     continue;
                 }
                 await this.runIndexer({ repo, commitHash, invocation, projectDir, signal });
@@ -273,6 +331,22 @@ export class ScipIndexManager {
             // Remove any partially ingested rows, but keep the index row to surface the error.
             await this.db.scipOccurrence.deleteMany({ where: { indexId: index.id } });
             await this.db.scipSymbol.deleteMany({ where: { indexId: index.id } });
+            // Count consecutive failures of this indexer at this commit.
+            const previousFailures = await this.db.scipIndex.findMany({
+                where: {
+                    repoId: repo.id,
+                    indexer: invocation.indexer,
+                    commitHash,
+                    status: ScipIndexStatus.FAILED,
+                    id: { not: index.id },
+                },
+                select: { status: true, failureCount: true },
+            }).catch(() => []);
+            const failureCount = Math.max(0, ...previousFailures.map(getFailureCount)) + 1;
+            const max = env.PRECISE_CODE_NAV_MAX_CONSECUTIVE_FAILURES;
+            if (max > 0 && failureCount >= max) {
+                logger.warn(`${invocation.indexer} failed ${failureCount} times in a row for ${repo.name} @ ${commitHash.slice(0, 12)}. Automatic retries are stopped until it is re-run manually or a new commit is indexed.`);
+            }
             // Only keep the latest failure for this indexer at this commit.
             await this.db.scipIndex.deleteMany({
                 where: {
@@ -288,6 +362,7 @@ export class ScipIndexManager {
                 data: {
                     status: ScipIndexStatus.FAILED,
                     error: message.slice(-MAX_ERROR_LENGTH),
+                    failureCount,
                     completedAt: new Date(),
                 },
             }).catch(() => {});

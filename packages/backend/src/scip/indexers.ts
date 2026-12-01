@@ -61,6 +61,21 @@ export const getMavenMirrorEnv = async (mirror: string, outputDir: string): Prom
     };
 }
 
+/**
+ * Appends `args` to the `MAVEN_ARGS` in `envVars` (falling back to the worker's own
+ * `MAVEN_ARGS`). Maven >= 3.9 reads extra command line arguments from it.
+ */
+export const withMavenArgs = (envVars: NodeJS.ProcessEnv, args: string[]): NodeJS.ProcessEnv => {
+    if (args.length === 0) {
+        return envVars;
+    }
+    const base = envVars.MAVEN_ARGS ?? process.env.MAVEN_ARGS;
+    return {
+        ...envVars,
+        MAVEN_ARGS: [base, ...args].filter(Boolean).join(' '),
+    };
+}
+
 export const getEnabledLanguages = (): Set<ScipLanguage> => {
     const supported: ScipLanguage[] = ['typescript', 'go', 'python', 'java'];
     const requested = env.PRECISE_CODE_NAV_LANGUAGES
@@ -80,12 +95,18 @@ export const detectIndexers = async ({
     projectName,
     commitHash,
     enabledLanguages = getEnabledLanguages(),
+    forceDependencyUpdate = false,
 }: {
     projectDir: string;
     outputDir: string;
     projectName: string;
     commitHash: string;
     enabledLanguages?: Set<ScipLanguage>;
+    /**
+     * Re-check remote repositories for dependencies the build tool previously failed
+     * to download (Maven caches such failures for a day), i.e. `mvn -U`.
+     */
+    forceDependencyUpdate?: boolean;
 }): Promise<IndexerInvocation[]> => {
     const invocations: IndexerInvocation[] = [];
 
@@ -179,7 +200,10 @@ export const detectIndexers = async ({
                 ...(process.env.JAVA_HOME ? {
                     PATH: `${path.join(process.env.JAVA_HOME, 'bin')}${path.delimiter}${process.env.PATH ?? ''}`,
                 } : {}),
-                ...(env.PRECISE_CODE_NAV_MAVEN_MIRROR ? await getMavenMirrorEnv(env.PRECISE_CODE_NAV_MAVEN_MIRROR, outputDir) : {}),
+                ...withMavenArgs(
+                    env.PRECISE_CODE_NAV_MAVEN_MIRROR ? await getMavenMirrorEnv(env.PRECISE_CODE_NAV_MAVEN_MIRROR, outputDir) : {},
+                    forceDependencyUpdate ? ['-U'] : [],
+                ),
             },
             defaultPositionEncoding: PositionEncoding.UTF16CodeUnitOffsetFromLineStart,
         });

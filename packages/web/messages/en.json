@@ -916,6 +916,28 @@
         "indexingHistory": "Indexing History",
         "indexingHistoryDescription": "History of all indexing and cleanup jobs for this repository."
     },
+    "preciseIndex": {
+        "title": "Precise code navigation",
+        "description": "Compiler-accurate indexes of the default branch, used for hover, go to definition and find references. Generating now puts this repository at the front of the queue, re-runs every indexer and retries failed dependency downloads.",
+        "disabled": "Precise code navigation is disabled on this instance (PRECISE_CODE_NAV_ENABLED=false).",
+        "generateNow": "Generate precise index now",
+        "triggered": "✅ Precise indexing of commit {commit} queued at the front of the queue.",
+        "alreadyRunning": "Precise indexing of this repository is already running.",
+        "triggerFailed": "❌ Failed to generate the precise index. {reason}",
+        "none": "No precise index yet. One is generated automatically after the repository is indexed.",
+        "colIndexer": "Indexer",
+        "colCommit": "Commit",
+        "colStatus": "Status",
+        "colFailures": "Failures",
+        "colUpdated": "Updated",
+        "colError": "Error",
+        "statusPending": "Pending",
+        "statusInProgress": "Running",
+        "statusCompleted": "Completed",
+        "statusFailed": "Failed",
+        "autoRetryStopped": "Auto-retry stopped",
+        "autoRetryStoppedHint": "This indexer failed too many times in a row. It is no longer retried automatically until it is generated manually or a new commit is indexed."
+    },
     "orgAccess": {
         "anonymousFailed": "Failed to update anonymous access setting",
         "anonymousTitle": "Enable anonymous access",

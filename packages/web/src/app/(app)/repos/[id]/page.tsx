@@ -19,6 +19,7 @@ import { BackButton } from "../../components/backButton"
 import { DisplayDate } from "../../components/DisplayDate"
 import { RepoBranchesTable } from "../components/repoBranchesTable"
 import { RepoJobsTable } from "../components/repoJobsTable"
+import { PreciseIndexCard } from "../components/preciseIndexCard"
 import { OrgRole } from "@sourcebot/db"
 import { getTranslations } from "next-intl/server";
 
@@ -173,6 +174,14 @@ export default async function RepoDetailPage({ params }: { params: Promise<{ id:
                 </Card>
             )}
 
+            <PreciseIndexCard
+                repoId={repo.id}
+                indexes={repo.scipIndexes}
+                isEnabled={env.PRECISE_CODE_NAV_ENABLED === 'true'}
+                canTrigger={userRole === OrgRole.OWNER}
+                maxConsecutiveFailures={env.PRECISE_CODE_NAV_MAX_CONSECUTIVE_FAILURES}
+            />
+
             <Card>
                 <CardHeader>
                     <CardTitle>{t('indexingHistory')}</CardTitle>
@@ -205,7 +214,21 @@ const getRepoWithJobs = async (repoId: number) => sew(() =>
                     orderBy: {
                         createdAt: 'desc'
                     },
-                }
+                },
+                scipIndexes: {
+                    orderBy: {
+                        createdAt: 'desc'
+                    },
+                    select: {
+                        id: true,
+                        indexer: true,
+                        commitHash: true,
+                        status: true,
+                        error: true,
+                        failureCount: true,
+                        updatedAt: true,
+                    },
+                },
             },
         });
 

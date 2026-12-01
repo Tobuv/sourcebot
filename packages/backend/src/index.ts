@@ -89,6 +89,7 @@ const api = new Api(
     connectionManager,
     repoIndexManager,
     accountPermissionSyncer,
+    scipIndexManager,
 );
 
 logger.info('Worker started.');

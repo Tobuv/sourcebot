@@ -7,6 +7,7 @@ import { ConnectionManager } from './connectionManager.js';
 import { AccountPermissionSyncer } from './ee/accountPermissionSyncer.js';
 import { PromClient } from './promClient.js';
 import { RepoIndexManager } from './repoIndexManager.js';
+import { ScipIndexManager } from './scip/scipIndexManager.js';
 import { createGitHubRepoRecord } from './repoCompileUtils.js';
 import { Octokit } from '@octokit/rest';
 import { SINGLE_TENANT_ORG_ID } from './constants.js';
@@ -24,6 +25,7 @@ export class Api {
         private connectionManager: ConnectionManager,
         private repoIndexManager: RepoIndexManager,
         private accountPermissionSyncer: AccountPermissionSyncer,
+        private scipIndexManager?: ScipIndexManager,
     ) {
         const app = express();
         app.use(express.json());
@@ -38,6 +40,7 @@ export class Api {
 
         app.post('/api/sync-connection', this.syncConnection.bind(this));
         app.post('/api/index-repo', this.indexRepo.bind(this));
+        app.post('/api/precise-index-repo', this.preciseIndexRepo.bind(this));
         app.post('/api/trigger-account-permission-sync', this.triggerAccountPermissionSync.bind(this));
         app.post(`/api/experimental/add-github-repo`, this.experimental_addGithubRepo.bind(this));
 
@@ -97,6 +100,40 @@ export class Api {
 
         const [jobId] = await this.repoIndexManager.createJobs([repo], RepoIndexingJobType.INDEX);
         res.status(200).json({ jobId });
+    }
+
+    private async preciseIndexRepo(req: Request, res: Response) {
+        if (!this.scipIndexManager) {
+            res.status(409).json({ error: 'Precise code navigation is disabled (PRECISE_CODE_NAV_ENABLED=false).' });
+            return;
+        }
+
+        const schema = z.object({
+            repoId: z.number(),
+        }).strict();
+
+        const parsed = schema.safeParse(req.body);
+        if (!parsed.success) {
+            res.status(400).json({ error: parsed.error.message });
+            return;
+        }
+
+        const repo = await this.prisma.repo.findUnique({
+            where: { id: parsed.data.repoId },
+        });
+
+        if (!repo) {
+            res.status(404).json({ error: 'Repo not found' });
+            return;
+        }
+
+        const result = await this.scipIndexManager.triggerManualIndex(repo);
+        if (result.status === 'not_indexed') {
+            res.status(409).json({ error: 'The repository has not been indexed yet. Wait for indexing to finish and try again.' });
+            return;
+        }
+
+        res.status(200).json(result);
     }
 
     private async triggerAccountPermissionSync(req: Request, res: Response) {

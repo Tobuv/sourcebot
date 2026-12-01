@@ -6,7 +6,7 @@ import { getCodeHostInfoForRepo, isServiceError } from "@/lib/utils"
 import { ExternalLink, MoreHorizontal } from "lucide-react"
 import Link from "next/link"
 import { useState } from "react"
-import { indexRepo } from "@/features/workerApi/actions"
+import { indexRepo, triggerPreciseIndex } from "@/features/workerApi/actions"
 import { useRouter } from "next/navigation"
 import { useToast } from "@/components/hooks/use-toast"
 import type { Repo } from "./reposTable"
@@ -18,6 +18,7 @@ interface RepoActionsDropdownProps {
 
 export const RepoActionsDropdown = ({ repo }: RepoActionsDropdownProps) => {
     const t = useTranslations('repos');
+    const tPrecise = useTranslations('preciseIndex');
     const tCommon = useTranslations('common');
     const [isSyncing, setIsSyncing] = useState(false)
     const router = useRouter()
@@ -49,6 +50,25 @@ export const RepoActionsDropdown = ({ repo }: RepoActionsDropdownProps) => {
         setIsSyncing(false)
     }
 
+    const handleTriggerPreciseIndex = async () => {
+        setIsSyncing(true)
+        const response = await triggerPreciseIndex(repo.id)
+
+        if (!isServiceError(response)) {
+            toast({
+                description: response.status === 'running'
+                    ? tPrecise('alreadyRunning')
+                    : tPrecise('triggered', { commit: response.commitHash.slice(0, 8) }),
+            })
+        } else {
+            toast({
+                description: tPrecise('triggerFailed', { reason: response.message }),
+            })
+        }
+
+        setIsSyncing(false)
+    }
+
     return (
         <DropdownMenu>
             <DropdownMenuTrigger asChild>
@@ -67,6 +87,12 @@ export const RepoActionsDropdown = ({ repo }: RepoActionsDropdownProps) => {
                     disabled={isSyncing}
                 >
                     {t('triggerSync')}
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                    onClick={handleTriggerPreciseIndex}
+                    disabled={isSyncing}
+                >
+                    {tPrecise('generateNow')}
                 </DropdownMenuItem>
                 {repo.webUrl && (
                     <>

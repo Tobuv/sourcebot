@@ -89,6 +89,20 @@ The build downloads the project's dependencies (and the compiler plugins scip-ja
 Scala 3 indexes don't include doc comments, so hovering a Scala symbol shows its signature but not its documentation.
 </Note>
 
+## Failures and retries
+
+A failed indexer is retried automatically one hour after it failed (the scheduler checks every 5 minutes). Only indexers that failed are re-run. After `PRECISE_CODE_NAV_MAX_CONSECUTIVE_FAILURES` consecutive failures at the same commit (default 3), automatic retries stop for that indexer; it runs again when the repository is indexed at a new commit or when it is generated manually.
+
+The status of each indexer, the number of consecutive failures and the error output are shown in the **Precise code navigation** section of the repository page (**Repositories → View details**).
+
+### Generating an index manually
+
+Owners can click **Generate precise index now** on the repository page, or in the repository's actions menu. This:
+
+- puts the repository at the front of the queue (a job that is already running finishes first);
+- re-runs every indexer for the currently indexed commit, including completed ones and ones whose automatic retries stopped;
+- runs Maven with `-U`, so dependencies that previously failed to download are fetched again. Maven otherwise remembers failed downloads (`*.lastUpdated` files) and does not retry them for a day.
+
 ## Configuration
 
 | Environment variable | Default | Description |
@@ -99,6 +113,7 @@ Scala 3 indexes don't include doc comments, so hovering a Scala symbol shows its
 | `PRECISE_CODE_NAV_MAVEN_MIRROR` | - | Maven repository used instead of Maven Central when `scip-java` builds Java / Kotlin / Scala projects (e.g. `https://maven.aliyun.com/repository/public`). |
 | `PRECISE_CODE_NAV_INDEXER_TIMEOUT_SECONDS` | `1800` | Timeout per indexer run. |
 | `PRECISE_CODE_NAV_JOB_CONCURRENCY` | `1` | Number of repositories indexed concurrently. |
+| `PRECISE_CODE_NAV_MAX_CONSECUTIVE_FAILURES` | `3` | Stop retrying an indexer automatically after this many consecutive failures at the same commit. `0` retries forever. |
 | `PRECISE_CODE_NAV_MAX_OCCURRENCES` | `5000000` | Indexes larger than this are rejected to protect the database. |
 | `SCIP_TYPESCRIPT_PATH`, `SCIP_GO_PATH`, `SCIP_PYTHON_PATH`, `SCIP_JAVA_PATH` | indexer name | Path to each indexer binary. |
 

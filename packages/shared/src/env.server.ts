@@ -332,6 +332,9 @@ const options = {
         PRECISE_CODE_NAV_MAVEN_MIRROR: z.string().url().optional(),
         PRECISE_CODE_NAV_INDEXER_TIMEOUT_SECONDS: numberSchema.default(60 * 30),
         PRECISE_CODE_NAV_JOB_CONCURRENCY: numberSchema.default(1),
+        // Stop retrying an indexer automatically after this many consecutive failures
+        // at the same commit (it can still be re-run manually). 0 retries forever.
+        PRECISE_CODE_NAV_MAX_CONSECUTIVE_FAILURES: numberSchema.default(3),
         /** Indexes producing more occurrences than this are rejected to protect the database. */
         PRECISE_CODE_NAV_MAX_OCCURRENCES: numberSchema.default(5_000_000),
         SCIP_TYPESCRIPT_PATH: z.string().default('scip-typescript'),

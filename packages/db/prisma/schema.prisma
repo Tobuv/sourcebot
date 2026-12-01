@@ -685,6 +685,9 @@ model ScipIndex {
   commitHash String
   status     ScipIndexStatus @default(PENDING)
   error      String?
+  /// Number of consecutive failures of this indexer at this commit (0 unless FAILED).
+  /// Automatic retries stop once it reaches PRECISE_CODE_NAV_MAX_CONSECUTIVE_FAILURES.
+  failureCount Int @default(0)
 
   documentCount   Int @default(0)
   occurrenceCount Int @default(0)

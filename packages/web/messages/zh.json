@@ -916,6 +916,28 @@
         "indexingHistory": "索引历史",
         "indexingHistoryDescription": "该仓库所有索引和清理任务的记录。"
     },
+    "preciseIndex": {
+        "title": "精确代码导航",
+        "description": "基于编译器的默认分支精确索引，用于悬停文档、跳转到定义和查找引用。点击“立即生成精确索引”会把这个仓库排到队首，重新运行所有索引器，并重新下载之前失败的依赖。",
+        "disabled": "本实例已关闭精确代码导航（PRECISE_CODE_NAV_ENABLED=false）。",
+        "generateNow": "立即生成精确索引",
+        "triggered": "✅ 已将提交 {commit} 的精确索引排到队首。",
+        "alreadyRunning": "这个仓库的精确索引正在生成中。",
+        "triggerFailed": "❌ 生成精确索引失败。{reason}",
+        "none": "还没有精确索引。仓库建好索引后会自动生成。",
+        "colIndexer": "索引器",
+        "colCommit": "提交",
+        "colStatus": "状态",
+        "colFailures": "失败次数",
+        "colUpdated": "更新时间",
+        "colError": "错误",
+        "statusPending": "等待中",
+        "statusInProgress": "运行中",
+        "statusCompleted": "已完成",
+        "statusFailed": "失败",
+        "autoRetryStopped": "已停止自动重试",
+        "autoRetryStoppedHint": "这个索引器连续失败次数过多，不会再自动重试；手动生成或仓库有新提交建好索引后才会再次运行。"
+    },
     "orgAccess": {
         "anonymousFailed": "更新匿名访问设置失败",
         "anonymousTitle": "开启匿名访问",

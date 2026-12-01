@@ -59,6 +59,36 @@ export const indexRepo = async (repoId: number) => sew(() =>
     )
 );
 
+/**
+ * Generates the precise code navigation (SCIP) index of a repo right away: the job
+ * jumps the queue, re-runs every indexer and retries failed dependency downloads.
+ */
+export const triggerPreciseIndex = async (repoId: number) => sew(() =>
+    withAuth(({ role }) =>
+        withMinimumOrgRole(role, OrgRole.OWNER, async () => {
+            const response = await fetch(`${WORKER_API_URL}/api/precise-index-repo`, {
+                method: 'POST',
+                body: JSON.stringify({ repoId }),
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+            });
+
+            if (!response.ok) {
+                const body = await response.json().catch(() => undefined) as { error?: string } | undefined;
+                return unexpectedError(body?.error ?? 'Failed to trigger precise indexing');
+            }
+
+            const data = await response.json();
+            const schema = z.object({
+                status: z.enum(['queued', 'running']),
+                commitHash: z.string(),
+            });
+            return schema.parse(data);
+        })
+    )
+);
+
 export const triggerAccountPermissionSync = async (accountId: string) => sew(() =>
     withAuth(({ role }) =>
         withMinimumOrgRole(role, OrgRole.MEMBER, async () => {
