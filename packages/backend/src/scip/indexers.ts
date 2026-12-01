@@ -14,6 +14,11 @@ export type IndexerInvocation = {
     command: string;
     args: string[];
     env?: NodeJS.ProcessEnv;
+    /**
+     * Environments to retry with, in order, when the indexer exits with an error
+     * (e.g. an older JDK for projects whose build doesn't support the default one).
+     */
+    fallbacks?: { description: string; env: NodeJS.ProcessEnv }[];
     /** Position encoding to assume when documents don't declare one. */
     defaultPositionEncoding: PositionEncoding;
 };
@@ -74,6 +79,36 @@ export const withMavenArgs = (envVars: NodeJS.ProcessEnv, args: string[]): NodeJ
         ...envVars,
         MAVEN_ARGS: [base, ...args].filter(Boolean).join(' '),
     };
+}
+
+/** Environment that makes a JDK at `javaHome` the one used by scip-java and the build tool. */
+export const getJavaHomeEnv = (javaHome: string): NodeJS.ProcessEnv => ({
+    JAVA_HOME: javaHome,
+    PATH: `${path.join(javaHome, 'bin')}${path.delimiter}${process.env.PATH ?? ''}`,
+});
+
+/**
+ * The JDK in PRECISE_CODE_NAV_FALLBACK_JAVA_HOME is used to retry scip-java when the
+ * build fails with the default JDK (e.g. Lombok < 1.18.30 doesn't support JDK 21).
+ */
+export const getJavaFallbacks = (buildToolEnv: NodeJS.ProcessEnv): IndexerInvocation['fallbacks'] => {
+    const fallbackHome = env.PRECISE_CODE_NAV_FALLBACK_JAVA_HOME;
+    if (!fallbackHome) {
+        return undefined;
+    }
+    if (process.env.JAVA_HOME && path.resolve(fallbackHome) === path.resolve(process.env.JAVA_HOME)) {
+        return undefined;
+    }
+    if (!existsSync(path.join(fallbackHome, 'bin', 'java'))) {
+        return undefined;
+    }
+    return [{
+        description: `JDK at ${fallbackHome}`,
+        env: {
+            ...getJavaHomeEnv(fallbackHome),
+            ...buildToolEnv,
+        },
+    }];
 }
 
 export const getEnabledLanguages = (): Set<ScipLanguage> => {
@@ -184,6 +219,10 @@ export const detectIndexers = async ({
         });
     }
 
+    const buildToolEnv = withMavenArgs(
+        env.PRECISE_CODE_NAV_MAVEN_MIRROR ? await getMavenMirrorEnv(env.PRECISE_CODE_NAV_MAVEN_MIRROR, outputDir) : {},
+        forceDependencyUpdate ? ['-U'] : [],
+    );
     if (
         enabledLanguages.has('java') &&
         env.PRECISE_CODE_NAV_ALLOW_BUILD_EXECUTION === 'true' &&
@@ -197,19 +236,75 @@ export const detectIndexers = async ({
             env: {
                 // scip-java resolves `java` (and the build tool) from PATH. Honor JAVA_HOME
                 // so a JDK doesn't need to be installed globally.
-                ...(process.env.JAVA_HOME ? {
-                    PATH: `${path.join(process.env.JAVA_HOME, 'bin')}${path.delimiter}${process.env.PATH ?? ''}`,
-                } : {}),
-                ...withMavenArgs(
-                    env.PRECISE_CODE_NAV_MAVEN_MIRROR ? await getMavenMirrorEnv(env.PRECISE_CODE_NAV_MAVEN_MIRROR, outputDir) : {},
-                    forceDependencyUpdate ? ['-U'] : [],
-                ),
+                ...(process.env.JAVA_HOME ? getJavaHomeEnv(process.env.JAVA_HOME) : {}),
+                ...buildToolEnv,
             },
+            fallbacks: getJavaFallbacks(buildToolEnv),
             defaultPositionEncoding: PositionEncoding.UTF16CodeUnitOffsetFromLineStart,
         });
     }
 
     return invocations;
+}
+
+/** The indexer ran but exited with a non-zero code (as opposed to timing out or being aborted). */
+export class IndexerExitError extends Error {
+    constructor(message: string) {
+        super(message);
+        this.name = 'IndexerExitError';
+    }
+}
+
+/** Output kept from each attempt when every attempt failed. */
+const FIRST_ATTEMPT_OUTPUT_LENGTH = 1500;
+const LAST_ATTEMPT_OUTPUT_LENGTH = 2300;
+
+/**
+ * Runs `invocation`, retrying with each of its `fallbacks` environments when it exits
+ * with an error. Timeouts, aborts and missing indexers are not retried. Resolves with
+ * the description of the fallback that succeeded, if any.
+ */
+export const runIndexerWithFallbacks = async (
+    invocation: IndexerInvocation,
+    options: Parameters<typeof runIndexer>[1],
+    {
+        run = runIndexer,
+        onFallback,
+    }: {
+        run?: typeof runIndexer;
+        onFallback?: (fallback: string, error: Error) => void;
+    } = {},
+): Promise<{ fallbackUsed?: string }> => {
+    try {
+        await run(invocation, options);
+        return {};
+    } catch (error) {
+        if (!(error instanceof IndexerExitError) || !invocation.fallbacks?.length) {
+            throw error;
+        }
+
+        let lastError: Error = error;
+        for (const fallback of invocation.fallbacks) {
+            onFallback?.(fallback.description, lastError);
+            try {
+                await run({ ...invocation, env: fallback.env, fallbacks: undefined }, options);
+                return { fallbackUsed: fallback.description };
+            } catch (fallbackError) {
+                if (!(fallbackError instanceof IndexerExitError)) {
+                    throw fallbackError;
+                }
+                lastError = fallbackError;
+            }
+        }
+
+        const descriptions = invocation.fallbacks.map((fallback) => fallback.description).join(', ');
+        throw new IndexerExitError([
+            error.message.slice(-FIRST_ATTEMPT_OUTPUT_LENGTH),
+            '',
+            `--- Retried with ${descriptions}, which also failed ---`,
+            lastError.message.slice(-LAST_ATTEMPT_OUTPUT_LENGTH),
+        ].join('\n'));
+    }
 }
 
 export class IndexerNotInstalledError extends Error {
@@ -289,7 +384,7 @@ export const runIndexer = (
                 return;
             }
             if (code !== 0) {
-                reject(new Error(`${invocation.indexer} exited with code ${code}.\n${output}`));
+                reject(new IndexerExitError(`${invocation.indexer} exited with code ${code}.\n${output}`));
                 return;
             }
             resolve();

@@ -106,7 +106,7 @@ ARG SBT_LAUNCHER_VERSION
 RUN mkdir -p /out && \
     case ",$PRECISE_CODE_NAV_INDEXERS," in *,java,*) \
         if [ -n "$MAVEN_MIRROR" ]; then export COURSIER_REPOSITORIES="ivy2Local|$MAVEN_MIRROR"; fi && \
-        apk add --no-cache openjdk17-jre-headless curl && \
+        apk add --no-cache openjdk21-jre-headless curl && \
         curl -fsSL --http1.1 --retry 5 --retry-all-errors -o /tmp/coursier.jar "$COURSIER_URL" && \
         mkdir -p /out/scip-bin && \
         java -jar /tmp/coursier.jar bootstrap --standalone -o /out/scip-bin/scip-java \
@@ -281,9 +281,11 @@ RUN apk add --no-cache git ca-certificates bind-tools tini jansson wget supervis
 ARG PRECISE_CODE_NAV_INDEXERS
 ENV PRECISE_CODE_NAV_LANGUAGES=$PRECISE_CODE_NAV_INDEXERS
 # scip-java needs a JDK and the build tool to compile the project, and bash for
-# the javac wrapper it injects into the build.
-RUN case ",$PRECISE_CODE_NAV_INDEXERS," in *,java,*) apk add --no-cache openjdk17-jdk maven bash;; esac
-ENV JAVA_HOME=/usr/lib/jvm/java-17-openjdk
+# the javac wrapper it injects into the build. JDK 21 is the default; builds that
+# fail with it (e.g. Lombok < 1.18.30) are retried with JDK 17.
+RUN case ",$PRECISE_CODE_NAV_INDEXERS," in *,java,*) apk add --no-cache openjdk21-jdk openjdk17-jdk maven bash;; esac
+ENV JAVA_HOME=/usr/lib/jvm/java-21-openjdk
+ENV PRECISE_CODE_NAV_FALLBACK_JAVA_HOME=/usr/lib/jvm/java-17-openjdk
 COPY --from=scip-node-builder /out/ /opt/
 COPY --from=scip-go-builder /out/ /opt/
 COPY --from=scip-java-builder /out/ /opt/

@@ -34,7 +34,7 @@ The Docker image bundles the indexers selected by the `PRECISE_CODE_NAV_INDEXERS
 |:---------|:-----------------------------|
 | `typescript`, `python` | ~85MB |
 | `go` (includes the Go toolchain, needed at runtime) | ~300MB |
-| `java` (includes a JDK, Maven, an sbt launcher and scip-java) | ~425MB |
+| `java` (includes JDK 21 and JDK 17, Maven, an sbt launcher and scip-java) | ~685MB |
 
 
 ```bash
@@ -85,6 +85,8 @@ Indexers that are not installed are skipped; the failure is recorded on the inde
 
 The build downloads the project's dependencies (and the compiler plugins scip-java needs) from Maven Central. Set `PRECISE_CODE_NAV_MAVEN_MIRROR` to use a different Maven repository for Maven, sbt and scip-java. Downloads are cached under `$DATA_CACHE_DIR/scip-cache`.
 
+Projects are built with the JDK in `JAVA_HOME` (JDK 21 in the Docker image). If the build fails, it is retried once with the JDK in `PRECISE_CODE_NAV_FALLBACK_JAVA_HOME` (JDK 17 in the Docker image). This covers older projects whose build doesn't support JDK 21, e.g. Lombok versions before 1.18.30. When both attempts fail, the error shows the output of both.
+
 <Note>
 Scala 3 indexes don't include doc comments, so hovering a Scala symbol shows its signature but not its documentation.
 </Note>
@@ -110,6 +112,7 @@ Owners can click **Generate precise index now** on the repository page, or in th
 | `PRECISE_CODE_NAV_ENABLED` | `true` | Generate precise indexes. |
 | `PRECISE_CODE_NAV_LANGUAGES` | `typescript,go,python,java` | Languages to index. |
 | `PRECISE_CODE_NAV_ALLOW_BUILD_EXECUTION` | `false` | Allow indexers that execute the repository's build (`scip-java`). |
+| `PRECISE_CODE_NAV_FALLBACK_JAVA_HOME` | `/usr/lib/jvm/java-17-openjdk` in the Docker image | JDK used to retry `scip-java` when the build fails with the JDK in `JAVA_HOME`. Unset to disable the retry. |
 | `PRECISE_CODE_NAV_MAVEN_MIRROR` | - | Maven repository used instead of Maven Central when `scip-java` builds Java / Kotlin / Scala projects (e.g. `https://maven.aliyun.com/repository/public`). |
 | `PRECISE_CODE_NAV_INDEXER_TIMEOUT_SECONDS` | `1800` | Timeout per indexer run. |
 | `PRECISE_CODE_NAV_JOB_CONCURRENCY` | `1` | Number of repositories indexed concurrently. |

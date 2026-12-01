@@ -9,7 +9,7 @@ import { mkdir, readFile, rm } from "fs/promises";
 import { Redis } from "ioredis";
 import path from "path";
 import { WORKER_STOP_GRACEFUL_TIMEOUT_MS } from "../constants.js";
-import { detectIndexers, IndexerInvocation, IndexerNotInstalledError, runIndexer } from "./indexers.js";
+import { detectIndexers, IndexerInvocation, IndexerNotInstalledError, runIndexerWithFallbacks } from "./indexers.js";
 import { decodeScipIndex, OccurrenceRow, parseDocument, parseExternalSymbols, SymbolRow } from "./parse.js";
 import { getFailureCount, isAutoRetryExhausted, shouldAutoIndex } from "./retryPolicy.js";
 
@@ -285,11 +285,18 @@ export class ScipIndexManager {
         logger.info(`Running ${invocation.indexer} for ${repo.name} @ ${commitHash.slice(0, 12)}...`);
 
         try {
-            await runIndexer(invocation, {
+            const { fallbackUsed } = await runIndexerWithFallbacks(invocation, {
                 cwd: projectDir,
                 signal,
                 timeoutMs: env.PRECISE_CODE_NAV_INDEXER_TIMEOUT_SECONDS * 1000,
+            }, {
+                onFallback: (fallback) => {
+                    logger.info(`${invocation.indexer} failed for ${repo.name}, retrying with ${fallback}...`);
+                },
             });
+            if (fallbackUsed) {
+                logger.info(`${invocation.indexer} succeeded for ${repo.name} with ${fallbackUsed}.`);
+            }
 
             const outputFile = invocation.args[invocation.args.indexOf('--output') + 1];
             const counts = await this.ingest({
