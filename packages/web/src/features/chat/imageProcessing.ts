@@ -1,12 +1,11 @@
 'use client';
 
-import { formatBytes } from "./attachments";
+import { DEFAULT_ATTACHMENT_LIMITS, formatBytes } from "./attachments";
 import {
     defaultImageAttachmentErrorMessages,
     getScaledDimensions,
     ImageAttachment,
     ImageAttachmentErrorMessages,
-    MAX_IMAGE_BYTES,
     SUPPORTED_IMAGE_MEDIA_TYPES,
     SupportedImageMediaType,
 } from "./imageAttachments";
@@ -43,6 +42,7 @@ const getFileName = (file: File, mediaType: string) => {
  */
 export const processImageFile = async (
     file: File,
+    maxImageBytes: number = DEFAULT_ATTACHMENT_LIMITS.maxImageBytes,
     messages: ImageAttachmentErrorMessages = defaultImageAttachmentErrorMessages,
 ): Promise<ImageAttachment | { error: string }> => {
     let bitmap: ImageBitmap;
@@ -57,7 +57,7 @@ export const processImageFile = async (
         const isSupportedType = (SUPPORTED_IMAGE_MEDIA_TYPES as readonly string[]).includes(file.type);
         const needsResize = width !== bitmap.width || height !== bitmap.height;
 
-        if (isSupportedType && !needsResize && file.size <= PASSTHROUGH_MAX_BYTES) {
+        if (isSupportedType && !needsResize && file.size <= Math.min(PASSTHROUGH_MAX_BYTES, maxImageBytes)) {
             return {
                 name: getFileName(file, file.type),
                 mediaType: file.type as SupportedImageMediaType,
@@ -80,7 +80,7 @@ export const processImageFile = async (
         context.drawImage(bitmap, 0, 0, width, height);
         if (file.type === 'image/png') {
             const png = await canvasToBlob(canvas, 'image/png');
-            if (png && png.size <= MAX_IMAGE_BYTES) {
+            if (png && png.size <= maxImageBytes) {
                 return { name: getFileName(file, 'image/png'), mediaType: 'image/png', data: await blobToBase64(png), width, height };
             }
         }
@@ -92,13 +92,13 @@ export const processImageFile = async (
 
         for (const quality of JPEG_QUALITIES) {
             const jpeg = await canvasToBlob(canvas, 'image/jpeg', quality);
-            if (jpeg && jpeg.size <= MAX_IMAGE_BYTES) {
+            if (jpeg && jpeg.size <= maxImageBytes) {
                 const name = getFileName(file, 'image/jpeg').replace(/\.(png|webp|gif|bmp|tiff?|heic|avif)$/i, '.jpg');
                 return { name, mediaType: 'image/jpeg', data: await blobToBase64(jpeg), width, height };
             }
         }
 
-        return { error: messages.tooLargeAfterCompression(file.name || 'Image', formatBytes(MAX_IMAGE_BYTES)) };
+        return { error: messages.tooLargeAfterCompression(file.name || 'Image', formatBytes(maxImageBytes)) };
     } finally {
         bitmap.close();
     }

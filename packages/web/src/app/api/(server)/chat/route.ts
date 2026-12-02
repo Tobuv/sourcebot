@@ -2,6 +2,7 @@ import { sew } from "@/middleware/sew";
 import { createMessageStream } from "@/features/chat/agent";
 import { additionalChatRequestParamsSchema } from "@/features/chat/types";
 import { textAttachmentSchema, validateAttachments } from "@/features/chat/attachments";
+import { getAttachmentLimits } from "@/features/chat/attachmentLimits.server";
 import { imageAttachmentSchema, validateImageAttachments } from "@/features/chat/imageAttachments";
 import { getVisibleSkills } from "@/features/chat/skills/skills.server";
 import { getLanguageModelKey } from "@/features/chat/utils";
@@ -47,7 +48,8 @@ export const POST = apiHandler(async (req: NextRequest) => {
     if (!attachmentsResult.success) {
         return serviceErrorResponse(requestBodySchemaValidationError(attachmentsResult.error));
     }
-    const attachmentsError = validateAttachments(attachmentsResult.data);
+    const attachmentLimits = await getAttachmentLimits();
+    const attachmentsError = validateAttachments(attachmentsResult.data, attachmentLimits);
     if (attachmentsError) {
         return serviceErrorResponse({
             statusCode: StatusCodes.BAD_REQUEST,
@@ -64,7 +66,7 @@ export const POST = apiHandler(async (req: NextRequest) => {
     if (!imagesResult.success) {
         return serviceErrorResponse(requestBodySchemaValidationError(imagesResult.error));
     }
-    const imagesError = validateImageAttachments(imagesResult.data);
+    const imagesError = validateImageAttachments(imagesResult.data, attachmentLimits);
     if (imagesError) {
         return serviceErrorResponse({
             statusCode: StatusCodes.BAD_REQUEST,

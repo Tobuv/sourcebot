@@ -9,7 +9,7 @@ import { CreateUIMessage } from 'ai';
 import { useEffect, useState } from 'react';
 import { useChatId } from '../../useChatId';
 import { useSessionStorage } from 'usehooks-ts';
-import { takePendingChatImages } from '@/features/chat/pendingChatImages';
+import { takePendingChatAttachments } from '@/features/chat/pendingChatAttachments';
 
 interface ChatThreadPanelProps {
     languageModels: LanguageModelInfo[];
@@ -55,11 +55,12 @@ export const ChatThreadPanel = ({
         }
 
         try {
-            const images = takePendingChatImages(chatId);
+            const { attachments, images } = takePendingChatAttachments(chatId);
             setInputMessage({
                 ...chatState.inputMessage,
                 parts: [
                     ...chatState.inputMessage.parts,
+                    ...attachments.map((data) => ({ type: 'data-attachment' as const, data })),
                     ...images.map((data) => ({ type: 'data-image' as const, data })),
                 ],
             });

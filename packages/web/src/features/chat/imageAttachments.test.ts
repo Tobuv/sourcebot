@@ -5,11 +5,14 @@ import {
     getScaledDimensions,
     ImageAttachment,
     imageAttachmentSchema,
-    MAX_IMAGE_BYTES,
-    MAX_IMAGES_PER_MESSAGE,
     toImageDataUrl,
     validateImageAttachments,
 } from './imageAttachments';
+import { DEFAULT_ATTACHMENT_LIMITS } from './attachments';
+
+const MAX_IMAGE_BYTES = DEFAULT_ATTACHMENT_LIMITS.maxImageBytes;
+const MAX_IMAGES_PER_MESSAGE = DEFAULT_ATTACHMENT_LIMITS.maxImages;
+
 
 // Base64 for `n` bytes (without padding when n is a multiple of 3).
 const base64OfSize = (bytes: number) => Buffer.alloc(bytes, 1).toString('base64');
@@ -82,4 +85,12 @@ test('describeOmittedImages', () => {
     expect(describeOmittedImages([])).toBe('');
     expect(describeOmittedImages([{ name: 'a.png' }])).toContain('an image (a.png)');
     expect(describeOmittedImages([{ name: 'a.png' }, { name: 'b.jpg' }])).toContain('2 images (a.png, b.jpg)');
+});
+
+test('validateImageAttachments uses the given limits', () => {
+    const limits = { maxImageBytes: 30, maxTotalImageBytes: 50, maxImages: 2 };
+    expect(validateImageAttachments([image('a.png', 30)], limits)).toBeUndefined();
+    expect(validateImageAttachments([image('a.png', 33)], limits)).toMatch(/a\.png/);
+    expect(validateImageAttachments([image('a.png', 27), image('b.png', 27)], limits)).toMatch(/total/);
+    expect(validateImageAttachments([image('a.png', 3), image('b.png', 3), image('c.png', 3)], limits)).toMatch(/at most 2/);
 });

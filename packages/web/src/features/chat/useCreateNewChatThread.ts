@@ -12,7 +12,7 @@ import { createPathWithQueryParams } from "@/lib/utils";
 import { SearchScope, SetChatStatePayload } from "./types";
 import type { TextAttachment } from "./attachments";
 import type { ImageAttachment } from "./imageAttachments";
-import { setPendingChatImages } from "./pendingChatImages";
+import { setPendingChatAttachments } from "./pendingChatAttachments";
 import { SET_CHAT_STATE_SESSION_STORAGE_KEY } from "./constants";
 import { useSessionStorage } from "usehooks-ts";
 import type { IdentityProviderMetadata } from "@/lib/identityProviders";
@@ -47,12 +47,12 @@ export const useCreateNewChatThread = ({ isAuthenticated = false }: UseCreateNew
             return;
         }
 
-        // Images are handed over in memory rather than through sessionStorage (size quota).
-        setPendingChatImages(response.id, images);
+        // Attachments are handed over in memory rather than through sessionStorage (size quota).
+        setPendingChatAttachments(response.id, { attachments, images });
         setChatState({
             inputMessage: {
                 ...inputMessage,
-                parts: inputMessage.parts.filter((part) => part.type !== 'data-image'),
+                parts: inputMessage.parts.filter((part) => part.type !== 'data-image' && part.type !== 'data-attachment'),
             },
             selectedSearchScopes,
         });

@@ -2,6 +2,12 @@ import { z } from "zod";
 
 export const orgMetadataSchema = z.object({
     anonymousAccessEnabled: z.boolean().optional(),
+    /**
+     * Text attachment size limits for Ask (Settings → Ask). Kept loose here so an
+     * out-of-range value can't invalidate the rest of the metadata; it is
+     * validated with `attachmentLimitsSchema` when read and written.
+     */
+    chatAttachmentLimits: z.record(z.string(), z.number()).optional(),
 })
 
 export const demoSearchScopeSchema = z.object({

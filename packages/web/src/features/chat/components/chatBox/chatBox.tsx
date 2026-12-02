@@ -27,6 +27,7 @@ import { ImageAttachment, ImageAttachmentErrorMessages, isImageFile, validateIma
 import { processImageFile } from "../../imageProcessing";
 import { ImageAttachmentChip } from "../imageAttachmentChip";
 import { getLanguageModelKey } from "../../utils";
+import { useAttachmentLimits } from "../../useAttachmentLimits";
 import { useTranslations } from "next-intl";
 
 interface ChatBoxProps {
@@ -88,6 +89,7 @@ const ChatBoxComponent = ({
     });
     const { toast } = useToast();
     const t = useTranslations('chatBox');
+    const attachmentLimits = useAttachmentLimits();
     const tAttachmentErrors = useMemo((): AttachmentErrorMessages => ({
         tooMany: (max) => t('attachments.tooMany', { max }),
         fileTooLarge: (name, limit) => t('attachments.fileTooLarge', { name, limit }),
@@ -132,7 +134,7 @@ const ChatBoxComponent = ({
         }
 
         const next = [...attachmentsRef.current, ...newAttachments];
-        const error = validateAttachments(next, tAttachmentErrors);
+        const error = validateAttachments(next, attachmentLimits, tAttachmentErrors);
         if (error) {
             toast({ description: `⚠️ ${error}`, variant: "destructive" });
             return false;
@@ -141,7 +143,7 @@ const ChatBoxComponent = ({
         attachmentsRef.current = next;
         setAttachments(next);
         return true;
-    }, [toast, tAttachmentErrors]);
+    }, [toast, attachmentLimits, tAttachmentErrors]);
 
     const addImages = useCallback(async (files: File[]) => {
         if (files.length === 0) {
@@ -156,7 +158,7 @@ const ChatBoxComponent = ({
             return;
         }
 
-        const results = await Promise.all(files.map((file) => processImageFile(file, tImageErrors)));
+        const results = await Promise.all(files.map((file) => processImageFile(file, attachmentLimits.maxImageBytes, tImageErrors)));
         const valid: ImageAttachment[] = [];
         for (const result of results) {
             if ('error' in result) {
@@ -170,19 +172,19 @@ const ChatBoxComponent = ({
         }
 
         const next = [...imagesRef.current, ...valid];
-        const error = validateImageAttachments(next, tImageErrors);
+        const error = validateImageAttachments(next, attachmentLimits, tImageErrors);
         if (error) {
             toast({ description: `⚠️ ${error}`, variant: "destructive" });
             return;
         }
         imagesRef.current = next;
         setImages(next);
-    }, [supportsImageInput, toast, t, tImageErrors]);
+    }, [supportsImageInput, toast, t, attachmentLimits, tImageErrors]);
 
     const addFiles = useCallback(async (allFiles: File[]) => {
         addImages(allFiles.filter(isImageFile));
         const files = allFiles.filter((file) => !isImageFile(file));
-        const results = await Promise.all(files.map((file) => readFileAsTextAttachment(file, tAttachmentErrors)));
+        const results = await Promise.all(files.map((file) => readFileAsTextAttachment(file, attachmentLimits, tAttachmentErrors)));
         const valid: TextAttachment[] = [];
         for (const result of results) {
             if ('error' in result) {
@@ -192,7 +194,7 @@ const ChatBoxComponent = ({
             }
         }
         addAttachments(valid);
-    }, [addAttachments, addImages, toast, tAttachmentErrors]);
+    }, [addAttachments, addImages, toast, attachmentLimits, tAttachmentErrors]);
 
     const onPaste = useCallback((event: ClipboardEvent<HTMLDivElement>) => {
         const files = Array.from(event.clipboardData.files);

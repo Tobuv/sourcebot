@@ -38,3 +38,13 @@ export async function proxy(request: NextRequest) {
 
     return NextResponse.next();
 }
+
+/**
+ * Only run for the legacy `/~` URLs handled above. Besides avoiding needless work,
+ * this keeps the proxy away from API requests: Next.js buffers request bodies
+ * that pass through the proxy and truncates them at 10MB, which large Ask
+ * conversations (with attachments re-sent on every message) can exceed.
+ */
+export const config = {
+    matcher: ['/~', '/~/:path*'],
+};

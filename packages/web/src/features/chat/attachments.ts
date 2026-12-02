@@ -11,9 +11,96 @@ import { z } from "zod";
  * This module is shared between the client and the server.
  */
 
-export const MAX_ATTACHMENTS_PER_MESSAGE = 10;
-export const MAX_ATTACHMENT_BYTES = 256 * 1024;
-export const MAX_TOTAL_ATTACHMENT_BYTES = 1024 * 1024;
+/**
+ * Attachment limits for Ask. Owners can change them in Settings → Ask; these are
+ * the defaults.
+ */
+export type AttachmentLimits = {
+    /** Text attachments: maximum size of a single file, in bytes. */
+    maxFileBytes: number;
+    /** Text attachments: maximum combined size per message, in bytes. */
+    maxTotalBytes: number;
+    /** Text attachments: maximum number per message. */
+    maxFiles: number;
+    /** Images: maximum size of a single (processed) image, in bytes. */
+    maxImageBytes: number;
+    /** Images: maximum combined size per message, in bytes. */
+    maxTotalImageBytes: number;
+    /** Images: maximum number per message. */
+    maxImages: number;
+};
+
+export const DEFAULT_ATTACHMENT_LIMITS: AttachmentLimits = {
+    maxFileBytes: 1024 * 1024,
+    maxTotalBytes: 2 * 1024 * 1024,
+    maxFiles: 10,
+    maxImageBytes: 1.5 * 1024 * 1024,
+    maxTotalImageBytes: 3 * 1024 * 1024,
+    maxImages: 5,
+};
+
+/**
+ * Allowed range of each limit. Attachments are sent to the model in full (and
+ * re-sent with every message of the conversation), so very large limits mostly
+ * produce requests the model can't handle. Most model APIs reject images over 5MB.
+ */
+export const ATTACHMENT_LIMIT_BOUNDS: Record<keyof AttachmentLimits, { min: number; max: number }> = {
+    maxFileBytes: { min: 64 * 1024, max: 10 * 1024 * 1024 },
+    maxTotalBytes: { min: 256 * 1024, max: 20 * 1024 * 1024 },
+    maxFiles: { min: 1, max: 50 },
+    maxImageBytes: { min: 256 * 1024, max: 5 * 1024 * 1024 },
+    maxTotalImageBytes: { min: 512 * 1024, max: 20 * 1024 * 1024 },
+    maxImages: { min: 1, max: 20 },
+};
+
+const bounded = (key: keyof AttachmentLimits) =>
+    z.number().int().min(ATTACHMENT_LIMIT_BOUNDS[key].min).max(ATTACHMENT_LIMIT_BOUNDS[key].max);
+
+export const attachmentLimitsSchema = z.object({
+    maxFileBytes: bounded('maxFileBytes'),
+    maxTotalBytes: bounded('maxTotalBytes'),
+    maxFiles: bounded('maxFiles'),
+    maxImageBytes: bounded('maxImageBytes'),
+    maxTotalImageBytes: bounded('maxTotalImageBytes'),
+    maxImages: bounded('maxImages'),
+}).refine((limits) => limits.maxTotalBytes >= limits.maxFileBytes, {
+    path: ['maxTotalBytes'],
+    message: 'The total size of text attachments must be at least the size limit of a single file.',
+}).refine((limits) => limits.maxTotalImageBytes >= limits.maxImageBytes, {
+    path: ['maxTotalImageBytes'],
+    message: 'The total size of images must be at least the size limit of a single image.',
+});
+
+const TEXT_KEYS = ['maxFileBytes', 'maxTotalBytes', 'maxFiles'] as const;
+const IMAGE_KEYS = ['maxImageBytes', 'maxTotalImageBytes', 'maxImages'] as const;
+
+/**
+ * The stored limits, with defaults for anything missing or invalid. Text and image
+ * limits are resolved independently, so settings saved before a limit existed (or
+ * an invalid image limit) don't reset the others.
+ */
+export const resolveAttachmentLimits = (stored: unknown): AttachmentLimits => {
+    const value = (typeof stored === 'object' && stored !== null ? stored : {}) as Record<string, unknown>;
+    const pick = (keys: readonly (keyof AttachmentLimits)[]) => {
+        const group = Object.fromEntries(keys.map((key) => [key, value[key] ?? DEFAULT_ATTACHMENT_LIMITS[key]]));
+        const isValid = keys.every((key) => bounded(key).safeParse(group[key]).success);
+        return isValid ? group : Object.fromEntries(keys.map((key) => [key, DEFAULT_ATTACHMENT_LIMITS[key]]));
+    };
+    const text = pick(TEXT_KEYS) as Pick<AttachmentLimits, typeof TEXT_KEYS[number]>;
+    const images = pick(IMAGE_KEYS) as Pick<AttachmentLimits, typeof IMAGE_KEYS[number]>;
+    return {
+        ...(text.maxTotalBytes >= text.maxFileBytes ? text : {
+            maxFileBytes: DEFAULT_ATTACHMENT_LIMITS.maxFileBytes,
+            maxTotalBytes: DEFAULT_ATTACHMENT_LIMITS.maxTotalBytes,
+            maxFiles: DEFAULT_ATTACHMENT_LIMITS.maxFiles,
+        }),
+        ...(images.maxTotalImageBytes >= images.maxImageBytes ? images : {
+            maxImageBytes: DEFAULT_ATTACHMENT_LIMITS.maxImageBytes,
+            maxTotalImageBytes: DEFAULT_ATTACHMENT_LIMITS.maxTotalImageBytes,
+            maxImages: DEFAULT_ATTACHMENT_LIMITS.maxImages,
+        }),
+    };
+}
 
 /** Pastes larger than this are converted into an attachment instead of being inserted into the editor. */
 export const PASTE_TO_ATTACHMENT_MIN_CHARS = 4000;
@@ -64,23 +151,24 @@ export const defaultAttachmentErrorMessages: AttachmentErrorMessages = {
 
 export const validateAttachments = (
     attachments: TextAttachment[],
+    limits: AttachmentLimits = DEFAULT_ATTACHMENT_LIMITS,
     messages: AttachmentErrorMessages = defaultAttachmentErrorMessages,
 ): string | undefined => {
-    if (attachments.length > MAX_ATTACHMENTS_PER_MESSAGE) {
-        return messages.tooMany(MAX_ATTACHMENTS_PER_MESSAGE);
+    if (attachments.length > limits.maxFiles) {
+        return messages.tooMany(limits.maxFiles);
     }
 
     let total = 0;
     for (const attachment of attachments) {
         const size = getByteLength(attachment.content);
-        if (size > MAX_ATTACHMENT_BYTES) {
-            return messages.fileTooLarge(attachment.name, formatBytes(MAX_ATTACHMENT_BYTES));
+        if (size > limits.maxFileBytes) {
+            return messages.fileTooLarge(attachment.name, formatBytes(limits.maxFileBytes));
         }
         total += size;
     }
 
-    if (total > MAX_TOTAL_ATTACHMENT_BYTES) {
-        return messages.totalTooLarge(formatBytes(MAX_TOTAL_ATTACHMENT_BYTES));
+    if (total > limits.maxTotalBytes) {
+        return messages.totalTooLarge(formatBytes(limits.maxTotalBytes));
     }
 
     return undefined;
@@ -105,10 +193,11 @@ export const isProbablyText = (bytes: Uint8Array) => {
 
 export const readFileAsTextAttachment = async (
     file: File,
+    limits: AttachmentLimits = DEFAULT_ATTACHMENT_LIMITS,
     messages: AttachmentErrorMessages = defaultAttachmentErrorMessages,
 ): Promise<TextAttachment | { error: string }> => {
-    if (file.size > MAX_ATTACHMENT_BYTES) {
-        return { error: messages.fileTooLarge(file.name, formatBytes(MAX_ATTACHMENT_BYTES)) };
+    if (file.size > limits.maxFileBytes) {
+        return { error: messages.fileTooLarge(file.name, formatBytes(limits.maxFileBytes)) };
     }
 
     const bytes = new Uint8Array(await file.arrayBuffer());

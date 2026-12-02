@@ -614,7 +614,8 @@
             "models": "Models",
             "skills": "Skills",
             "apiKeys": "API Keys",
-            "linkedAccounts": "Linked Accounts"
+            "linkedAccounts": "Linked Accounts",
+            "ask": "Ask"
         },
         "access": {
             "title": "Access Control",
@@ -655,6 +656,35 @@
             "teamMembers": "Team Members",
             "pendingRequests": "Pending Requests",
             "pendingInvites": "Pending Invites"
+        },
+        "ask": {
+            "title": "Ask",
+            "description": "Settings for Ask. Only owners can change them.",
+            "text": {
+                "title": "Text attachments",
+                "description": "Text files (logs, configs, code) attached to a message."
+            },
+            "images": {
+                "title": "Images",
+                "description": "Images attached to a message (only for models that accept images). Images are downscaled and compressed in the browser to fit the size limit."
+            },
+            "fields": {
+                "maxFileBytes": "Maximum size per file",
+                "maxTotalBytes": "Maximum total size per message",
+                "maxFiles": "Maximum files per message",
+                "maxImageBytes": "Maximum size per image",
+                "maxTotalImageBytes": "Maximum total size per message",
+                "maxImages": "Maximum images per message"
+            },
+            "countUnit": "files",
+            "rangeHint": "Between {min} and {max}. Default: {default}.",
+            "rangeError": "Must be between {min} and {max}.",
+            "totalBelowSingleError": "The total size must be at least the size limit of a single item.",
+            "contextWarning": "Attachments are sent to the model in full and again with every later message of the conversation. Large limits can exceed what the model can process; most model APIs also reject images over 5 MB.",
+            "save": "Save",
+            "restoreDefaults": "Restore defaults",
+            "saved": "✅ Settings saved.",
+            "saveFailed": "❌ Failed to save the settings. {reason}"
         }
     },
     "members": {

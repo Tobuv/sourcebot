@@ -31,6 +31,7 @@ import type {
 import type { ListSkillsResponse } from "../(server)/chat/skills/route";
 import type { ListCustomModelsResponse } from "@/features/chat/customModels/customModelUtils";
 import type { CommitSearchRequest, CommitSearchResponse } from "@/features/commitSearch/types";
+import type { GetAttachmentLimitsResponse } from "../(server)/chat/attachment_limits/route";
 
 export const search = async (body: SearchRequest): Promise<SearchResponse | ServiceError> => {
     const result = await fetch("/api/search", {
@@ -232,4 +233,15 @@ export const searchCommits = async (body: CommitSearchRequest): Promise<CommitSe
     }).then(response => response.json());
 
     return result as CommitSearchResponse | ServiceError;
+}
+
+export const getAttachmentLimits = async (): Promise<GetAttachmentLimitsResponse | ServiceError> => {
+    const result = await fetch("/api/chat/attachment_limits", {
+        method: "GET",
+        headers: {
+            "X-Sourcebot-Client-Source": "sourcebot-web-client",
+        },
+    }).then(response => response.json());
+
+    return result as GetAttachmentLimitsResponse | ServiceError;
 }

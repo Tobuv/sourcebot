@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { formatBytes } from "./attachments";
+import { AttachmentLimits, DEFAULT_ATTACHMENT_LIMITS, formatBytes } from "./attachments";
 
 /**
  * Image attachments for Ask Sourcebot.
@@ -11,14 +11,9 @@ import { formatBytes } from "./attachments";
  * This module is shared between the client and the server.
  */
 
-export const MAX_IMAGES_PER_MESSAGE = 5;
-/** Max size of a single (processed) image. */
-export const MAX_IMAGE_BYTES = 1.5 * 1024 * 1024;
-/**
- * Max total size of the images in a message. Kept well below the ~5MB
- * sessionStorage quota used to hand the first message of a new chat to the chat page.
- */
-export const MAX_TOTAL_IMAGE_BYTES = 3 * 1024 * 1024;
+// The number and size limits of images are configurable: see `AttachmentLimits`
+// (Settings → Ask).
+
 /** Images are downscaled so that their longest side is at most this many pixels. */
 export const MAX_IMAGE_DIMENSION = 1568;
 
@@ -73,25 +68,28 @@ export const defaultImageAttachmentErrorMessages: ImageAttachmentErrorMessages =
     tooLargeAfterCompression: (name, limit) => `"${name}" is too large even after compression (limit ${limit}).`,
 };
 
+export type ImageLimits = Pick<AttachmentLimits, 'maxImageBytes' | 'maxTotalImageBytes' | 'maxImages'>;
+
 export const validateImageAttachments = (
     images: ImageAttachment[],
+    limits: ImageLimits = DEFAULT_ATTACHMENT_LIMITS,
     messages: ImageAttachmentErrorMessages = defaultImageAttachmentErrorMessages,
 ): string | undefined => {
-    if (images.length > MAX_IMAGES_PER_MESSAGE) {
-        return messages.tooMany(MAX_IMAGES_PER_MESSAGE);
+    if (images.length > limits.maxImages) {
+        return messages.tooMany(limits.maxImages);
     }
 
     let total = 0;
     for (const image of images) {
         const size = getImageByteLength(image);
-        if (size > MAX_IMAGE_BYTES) {
-            return messages.imageTooLarge(image.name, formatBytes(MAX_IMAGE_BYTES));
+        if (size > limits.maxImageBytes) {
+            return messages.imageTooLarge(image.name, formatBytes(limits.maxImageBytes));
         }
         total += size;
     }
 
-    if (total > MAX_TOTAL_IMAGE_BYTES) {
-        return messages.totalTooLarge(formatBytes(MAX_TOTAL_IMAGE_BYTES));
+    if (total > limits.maxTotalImageBytes) {
+        return messages.totalTooLarge(formatBytes(limits.maxTotalImageBytes));
     }
 
     return undefined;
