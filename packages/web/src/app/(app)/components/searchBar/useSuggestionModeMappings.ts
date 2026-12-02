@@ -82,6 +82,12 @@ export const useSuggestionModeMappings = () => {
                     SearchPrefix.visibility
                 ]
             },
+            {
+                suggestionMode: "type",
+                prefixes: [
+                    SearchPrefix.type
+                ]
+            },
             ...(isSearchContextsEnabled ? [
                 {
                     suggestionMode: "context",

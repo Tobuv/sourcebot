@@ -1,7 +1,12 @@
 import { QueryIR } from './ir';
 import {
+    AfterExpr,
     AndExpr,
     ArchivedExpr,
+    AuthorExpr,
+    BeforeExpr,
+    MessageExpr,
+    TypeExpr,
     ContentExpr,
     ContextExpr,
     FileExpr,
@@ -425,6 +430,31 @@ const transformTreeToIR = async ({
                     query: "repo_set"
                 };
             }
+            case TypeExpr: {
+                const type = value.toLowerCase();
+                if (type === 'file' || type === 'code') {
+                    // Code search is the default; nothing to filter.
+                    return { const: true, query: "const" };
+                }
+                // type:commit and type:diff are routed to commit search before
+                // reaching this parser (see features/commitSearch).
+                throw new ServiceErrorException({
+                    statusCode: StatusCodes.BAD_REQUEST,
+                    errorCode: ErrorCode.FAILED_TO_PARSE_QUERY,
+                    message: `Unsupported type "${value}". Expected file, commit or diff.`,
+                });
+            }
+
+            case AuthorExpr:
+            case BeforeExpr:
+            case AfterExpr:
+            case MessageExpr:
+                throw new ServiceErrorException({
+                    statusCode: StatusCodes.BAD_REQUEST,
+                    errorCode: ErrorCode.FAILED_TO_PARSE_QUERY,
+                    message: `"${fullText.substring(0, colonIndex + 1)}" can only be used with type:commit or type:diff.`,
+                });
+
             default:
                 throw new Error(`Unknown prefix type: ${prefixNode.type.name} (id: ${prefixTypeId})`);
         }

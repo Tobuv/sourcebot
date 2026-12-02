@@ -17,7 +17,7 @@ import { useSearchHistory } from "@/hooks/useSearchHistory";
 import { SearchQueryParams } from "@/lib/types";
 import { createPathWithQueryParams } from "@/lib/utils";
 import { InfoCircledIcon } from "@radix-ui/react-icons";
-import { useLocalStorage } from "@uidotdev/usehooks";
+import { useLocalStorage } from "usehooks-ts";
 import { AlertTriangleIcon, BugIcon, FilterIcon, RefreshCwIcon } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -35,6 +35,9 @@ import { ServiceErrorException } from "@/lib/serviceError";
 import { Session } from "next-auth";
 
 import { useTranslations } from "next-intl";
+import { getCommitSearchType } from "@/features/commitSearch/query";
+import { CommitSearchResultsPage } from "./commitSearchResults";
+
 interface SearchResultsPageProps {
     searchQuery: string;
     defaultMaxMatchCount: number;
@@ -44,7 +47,32 @@ interface SearchResultsPageProps {
     isSearchAssistSupported: boolean;
 }
 
-export const SearchResultsPage = ({
+/**
+ * `type:commit` and `type:diff` queries search git history (commit search);
+ * everything else is code search.
+ */
+export const SearchResultsPage = (props: SearchResultsPageProps) => {
+    const commitSearchType = useMemo(
+        () => getCommitSearchType(props.searchQuery, { isRegexEnabled: props.isRegexEnabled }),
+        [props.searchQuery, props.isRegexEnabled],
+    );
+
+    if (commitSearchType) {
+        return (
+            <CommitSearchResultsPage
+                type={commitSearchType}
+                searchQuery={props.searchQuery}
+                isRegexEnabled={props.isRegexEnabled}
+                isCaseSensitivityEnabled={props.isCaseSensitivityEnabled}
+                session={props.session}
+                isSearchAssistSupported={props.isSearchAssistSupported}
+            />
+        );
+    }
+    return <CodeSearchResultsPage {...props} />;
+}
+
+const CodeSearchResultsPage = ({
     searchQuery,
     defaultMaxMatchCount,
     isRegexEnabled,
@@ -210,7 +238,18 @@ const PanelGroup = ({
     const searchResultsPanelRef = useRef<SearchResultsPanelHandle>(null);
     const [selectedMatchIndex, setSelectedMatchIndex] = useState(0);
 
-    const [isFilterPanelCollapsed, setIsFilterPanelCollapsed] = useLocalStorage('isFilterPanelCollapsed', false);
+    // Read localStorage only after mounting: the page is also rendered on the
+    // server, where localStorage isn't available.
+    const [isFilterPanelCollapsed, setIsFilterPanelCollapsed] = useLocalStorage('isFilterPanelCollapsed', false, { initializeWithValue: false });
+
+    // `defaultSize` only applies on mount (always expanded, see above), so apply a
+    // stored collapsed state once it has been read.
+    useEffect(() => {
+        const panel = filterPanelRef.current;
+        if (isFilterPanelCollapsed && panel && !panel.isCollapsed()) {
+            panel.collapse();
+        }
+    }, [isFilterPanelCollapsed]);
 
     useHotkeys("mod+b", () => {
         if (isFilterPanelCollapsed) {

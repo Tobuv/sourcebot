@@ -16,6 +16,7 @@ import {
     listCommitsDefinition,
     listReposDefinition,
     listTreeDefinition,
+    searchCommitsDefinition,
     readFileDefinition,
     registerMcpTool,
     grepDefinition,
@@ -45,6 +46,7 @@ export async function createMcpServer(): Promise<McpServer> {
     registerMcpTool(server, listReposDefinition, toolContext);
     registerMcpTool(server, readFileDefinition, toolContext);
     registerMcpTool(server, listTreeDefinition, toolContext);
+    registerMcpTool(server, searchCommitsDefinition, toolContext);
     registerMcpTool(server, findSymbolDefinitionsDefinition, toolContext);
     registerMcpTool(server, findSymbolReferencesDefinition, toolContext);
 

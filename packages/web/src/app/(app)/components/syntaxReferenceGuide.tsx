@@ -280,6 +280,41 @@ export const SyntaxReferenceGuide = () => {
                             </TableRow>
                         </TableBody>
                     </Table>
+
+                    <h3 className="text-lg font-semibold mt-4 mb-0">{t('commits.title')}</h3>
+                    <p className="text-sm mb-2 mt-0">
+                        {t.rich('commits.intro', rich)}
+                    </p>
+                    <Table>
+                        <TableHeader>
+                            <TableRow>
+                                <TableHead className="py-2">{t('example')}</TableHead>
+                                <TableHead className="py-2">{t('explanation')}</TableHead>
+                            </TableRow>
+                        </TableHeader>
+                        <TableBody>
+                            <TableRow>
+                                <TableCell className="py-2"><CodeSnippet>{`type:commit fix timeout`}</CodeSnippet></TableCell>
+                                <TableCell className="py-2">{t.rich('commits.commit', rich)}</TableCell>
+                            </TableRow>
+                            <TableRow>
+                                <TableCell className="py-2"><CodeSnippet>{`type:diff retryPolicy`}</CodeSnippet></TableCell>
+                                <TableCell className="py-2">{t.rich('commits.diff', rich)}</TableCell>
+                            </TableRow>
+                            <TableRow>
+                                <TableCell className="py-2"><CodeSnippet>{`type:commit author:alice after:"2 weeks ago"`}</CodeSnippet></TableCell>
+                                <TableCell className="py-2">{t.rich('commits.author', rich)}</TableCell>
+                            </TableRow>
+                            <TableRow>
+                                <TableCell className="py-2"><CodeSnippet>{`type:diff file:\\.go$ -file:_test closeConn`}</CodeSnippet></TableCell>
+                                <TableCell className="py-2">{t.rich('commits.file', rich)}</TableCell>
+                            </TableRow>
+                            <TableRow>
+                                <TableCell className="py-2"><CodeSnippet>{`type:diff msg:fix before:2025-06-01 timeout`}</CodeSnippet></TableCell>
+                                <TableCell className="py-2">{t.rich('commits.message', rich)}</TableCell>
+                            </TableRow>
+                        </TableBody>
+                    </Table>
                 </div>
             </DialogContent>
         </Dialog>

@@ -1,0 +1,19 @@
+Search commit history across repositories, using the code search query syntax with `type:commit` or `type:diff` (like Sourcegraph).
+
+Query syntax:
+- `type:commit <terms>`: the terms must match the commit message.
+- `type:diff <terms>`: the terms must match added or removed lines. All terms must match (in any changed line of the commit).
+- `author:<regex>` / `-author:<regex>`: author name or email.
+- `after:<date>` / `before:<date>` (aliases `since:` / `until:`): ISO dates or relative dates, e.g. `after:"6 months ago"`.
+- `message:<regex>` (alias `msg:`): extra condition on the commit message (useful with type:diff).
+- `repo:<regex>` / `-repo:<regex>`, `reposet:a,b`, `context:<name>`: which repositories to search (all by default).
+- `file:<regex>` / `-file:<regex>`: only commits changing (matching lines in) matching files.
+- `rev:<branch>`: search from this branch or tag instead of the default branch.
+- Terms are literal by default; set `isRegexEnabled` to use regular expressions. Matching is case-insensitive unless `isCaseSensitivityEnabled` is set. `or`, `lang:` and `sym:` are not supported.
+
+Examples:
+- `type:diff repo:payments retryPolicy` — commits that added or removed lines containing retryPolicy
+- `type:commit author:alice after:"1 month ago" timeout` — Alice's recent commits mentioning timeout
+- `type:diff file:\.go$ -file:_test deprecatedFunc` — changes to deprecatedFunc in non-test Go files
+
+Results are newest first, with up to 5 matching changed lines per commit (type:diff). Use get_diff to see a commit's full change, and list_commits to browse one repository's history without a search pattern. Large histories may time out; the result says which repositories may be incomplete.

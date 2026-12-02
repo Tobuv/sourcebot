@@ -374,3 +374,27 @@ file:(test|spec) lang:TypeScript
 
 Program(AndExpr(PrefixExpr(FileExpr),PrefixExpr(LangExpr)))
 
+
+# Commit search filters
+
+type:commit author:alice fix
+
+==>
+
+Program(AndExpr(PrefixExpr(TypeExpr),PrefixExpr(AuthorExpr),Term))
+
+# Diff search with dates and message
+
+type:diff after:"2 weeks ago" before:2025-06-01 msg:fix since:2025-01-01 until:2025-02-01 message:"bug fix" retry
+
+==>
+
+Program(AndExpr(PrefixExpr(TypeExpr),PrefixExpr(AfterExpr),PrefixExpr(BeforeExpr),PrefixExpr(MessageExpr),PrefixExpr(AfterExpr),PrefixExpr(BeforeExpr),PrefixExpr(MessageExpr),Term))
+
+# Negated author
+
+type:commit -author:bot
+
+==>
+
+Program(AndExpr(PrefixExpr(TypeExpr),NegateExpr(PrefixExpr(AuthorExpr))))

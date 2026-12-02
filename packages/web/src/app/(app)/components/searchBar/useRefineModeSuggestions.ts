@@ -92,6 +92,31 @@ export const useRefineModeSuggestions = () => {
                 value: SearchPrefix.fork,
                 description: t('fork')
             },
+            {
+                value: SearchPrefix.type,
+                description: t('type'),
+                spotlight: true,
+            },
+            {
+                value: SearchPrefix.author,
+                description: t('author')
+            },
+            {
+                value: negate(SearchPrefix.author),
+                description: t('authorNegated')
+            },
+            {
+                value: SearchPrefix.after,
+                description: t('after')
+            },
+            {
+                value: SearchPrefix.before,
+                description: t('before')
+            },
+            {
+                value: SearchPrefix.message,
+                description: t('message')
+            },
         ];
     }, [isSearchContextsEnabled, t]);
 

@@ -30,6 +30,7 @@ import type {
 } from "../(server)/ee/chat/[chatId]/searchMembers/route";
 import type { ListSkillsResponse } from "../(server)/chat/skills/route";
 import type { ListCustomModelsResponse } from "@/features/chat/customModels/customModelUtils";
+import type { CommitSearchRequest, CommitSearchResponse } from "@/features/commitSearch/types";
 
 export const search = async (body: SearchRequest): Promise<SearchResponse | ServiceError> => {
     const result = await fetch("/api/search", {
@@ -218,4 +219,17 @@ export const listCustomModels = async (): Promise<ListCustomModelsResponse | Ser
     }).then(response => response.json());
 
     return result as ListCustomModelsResponse | ServiceError;
+}
+
+export const searchCommits = async (body: CommitSearchRequest): Promise<CommitSearchResponse | ServiceError> => {
+    const result = await fetch("/api/commit_search", {
+        method: "POST",
+        headers: {
+            "Content-Type": "application/json",
+            "X-Sourcebot-Client-Source": "sourcebot-web-client",
+        },
+        body: JSON.stringify(body),
+    }).then(response => response.json());
+
+    return result as CommitSearchResponse | ServiceError;
 }

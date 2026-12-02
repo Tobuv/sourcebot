@@ -25,6 +25,11 @@ const PREFIXES = [
     "lang:",
     "sym:",
     "reposet:",
+    "type:",
+    "author:",
+    "before:", "until:",
+    "after:", "since:",
+    "message:", "msg:",
 ];
 
 function isWhitespace(ch: number): boolean {

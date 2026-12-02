@@ -9,6 +9,7 @@ import {
     findSymbolReferencesDefinition,
     findSymbolDefinitionsDefinition,
     listTreeDefinition,
+    searchCommitsDefinition,
 } from "@/features/tools";
 import { ToolContext } from "@/features/tools/types";
 import { ToolUIPart } from "ai";
@@ -24,6 +25,7 @@ export const createTools = (context: ToolContext) => ({
     [findSymbolReferencesDefinition.name]: toVercelAITool(findSymbolReferencesDefinition, context),
     [findSymbolDefinitionsDefinition.name]: toVercelAITool(findSymbolDefinitionsDefinition, context),
     [listTreeDefinition.name]: toVercelAITool(listTreeDefinition, context),
+    [searchCommitsDefinition.name]: toVercelAITool(searchCommitsDefinition, context),
 });
 
 export type ReadFileToolUIPart = ToolUIPart<{ read_file: SBChatMessageToolTypes['read_file'] }>;
@@ -35,3 +37,4 @@ export type GlobToolUIPart = ToolUIPart<{ glob: SBChatMessageToolTypes['glob'] }
 export type FindSymbolReferencesToolUIPart = ToolUIPart<{ find_symbol_references: SBChatMessageToolTypes['find_symbol_references'] }>;
 export type FindSymbolDefinitionsToolUIPart = ToolUIPart<{ find_symbol_definitions: SBChatMessageToolTypes['find_symbol_definitions'] }>;
 export type ListTreeToolUIPart = ToolUIPart<{ list_tree: SBChatMessageToolTypes['list_tree'] }>;
+export type SearchCommitsToolUIPart = ToolUIPart<{ search_commits: SBChatMessageToolTypes['search_commits'] }>;

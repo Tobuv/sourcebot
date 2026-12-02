@@ -49,7 +49,12 @@ PrefixExpr {
   RepoExpr |
   LangExpr |
   SymExpr |
-  RepoSetExpr
+  RepoSetExpr |
+  TypeExpr |
+  AuthorExpr |
+  BeforeExpr |
+  AfterExpr |
+  MessageExpr
 }
 
 RevisionExpr { revisionKw value }
@@ -60,6 +65,13 @@ RepoExpr { repoKw value }
 LangExpr { langKw value }
 SymExpr { symKw value }
 RepoSetExpr { reposetKw value }
+
+// Commit and diff search (type:commit / type:diff)
+TypeExpr { typeKw value }
+AuthorExpr { authorKw value }
+BeforeExpr { beforeKw value }
+AfterExpr { afterKw value }
+MessageExpr { messageKw value }
 
 // Modifiers
 ArchivedExpr { archivedKw archivedValue }
@@ -89,6 +101,11 @@ value { quotedString | word }
   langKw { "lang:" }
   symKw { "sym:" }
   reposetKw { "reposet:" }
+  typeKw { "type:" }
+  authorKw { "author:" }
+  beforeKw { "before:" | "until:" }
+  afterKw { "after:" | "since:" }
+  messageKw { "message:" | "msg:" }
 
   // 'or' is now handled by external orToken tokenizer
 
@@ -102,6 +119,7 @@ value { quotedString | word }
     quotedString,
     archivedKw, revisionKw, contentKw, contextKw, fileKw,
     forkKw, visibilityKw, repoKw, langKw,
-    symKw, reposetKw
+    symKw, reposetKw,
+    typeKw, authorKw, beforeKw, afterKw, messageKw
   }
 }

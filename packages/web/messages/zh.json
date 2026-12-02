@@ -105,7 +105,10 @@
             "forkOnly": "只包含 fork 仓库的结果。",
             "archivedYes": "包含已归档仓库的结果（默认）。",
             "archivedNo": "排除已归档仓库的结果。",
-            "archivedOnly": "只包含已归档仓库的结果。"
+            "archivedOnly": "只包含已归档仓库的结果。",
+            "typeCommit": "搜索提交信息。",
+            "typeDiff": "搜索新增和删除的代码行。",
+            "typeFile": "搜索代码（默认）。"
         },
         "refine": {
             "context": "只包含指定搜索范围内的结果。",
@@ -124,7 +127,13 @@
             "content": "只包含内容匹配指定模式的文件。",
             "contentNegated": "排除内容匹配指定模式的文件。",
             "archived": "包含已归档仓库的结果。",
-            "fork": "只包含 fork 仓库的结果。"
+            "fork": "只包含 fork 仓库的结果。",
+            "type": "搜索提交历史：type:commit（提交信息）或 type:diff（改动的代码行）。",
+            "author": "只看这个作者的提交（type:commit / type:diff）。",
+            "authorNegated": "排除这个作者的提交（type:commit / type:diff）。",
+            "after": "这个日期之后的提交，如 after:\"2 weeks ago\"（type:commit / type:diff）。",
+            "before": "这个日期之前的提交，如 before:2025-06-01（type:commit / type:diff）。",
+            "message": "提交信息匹配的提交（type:commit / type:diff）。"
         }
     },
     "searchAssist": {
@@ -179,6 +188,20 @@
         "showMoreMatches": "再显示 {count} 处匹配",
         "failedToLoadFile": "加载文件内容失败",
         "noResultsFoundShort": "没有找到结果"
+    },
+    "commitSearch": {
+        "searching": "正在搜索提交历史…",
+        "failed": "提交搜索失败",
+        "summaryCommit": "在 {repos} 个仓库中找到 {count} 个提交信息匹配的提交",
+        "summaryDiff": "在 {repos} 个仓库中找到 {count} 个改动匹配的提交",
+        "loadMore": "加载更多结果",
+        "truncated": "只显示最新的结果，缩小搜索范围可以看到更多。",
+        "timedOut": "结果可能不完整，以下仓库搜索超时：{repos}",
+        "skipped": "{count} 个仓库已跳过（没有这个分支）",
+        "noResults": "没有找到匹配的提交。",
+        "noSubject": "（无提交信息）",
+        "merge": "合并提交",
+        "matchedFiles": "{count} 个文件匹配"
     },
     "searchMode": {
         "codeSearch": "代码搜索",
@@ -271,7 +294,16 @@
             "group": "匹配包含 <code>foo</code>，<b>并且</b>包含 <code>bar</code> <b>或</b> <code>baz</code> 的文件。",
             "not": "匹配包含 <code>bar</code> <b>但不包含</b> <code>foo</code> 的文件。"
         },
-        "open": "打开搜索语法参考"
+        "open": "打开搜索语法参考",
+        "commits": {
+            "title": "提交和改动搜索",
+            "intro": "加上 <code>type:commit</code> 或 <code>type:diff</code>，搜索的就是默认分支（或 <code>rev:</code> 指定分支）的提交历史，而不是代码。可用的过滤条件：<code>author:</code>、<code>after:</code>/<code>since:</code>、<code>before:</code>/<code>until:</code>、<code>message:</code>/<code>msg:</code>、<code>repo:</code>、<code>file:</code> 和 <code>rev:</code>。不支持 <code>or</code>、<code>lang:</code> 和 <code>sym:</code>。",
+            "commit": "提交信息同时包含 <code>fix</code> 和 <code>timeout</code> 的提交",
+            "diff": "新增或删除了包含 <code>retryPolicy</code> 的代码行的提交",
+            "author": "alice 最近两周的提交",
+            "file": "Go 文件（不含测试）里涉及 <code>closeConn</code> 的改动",
+            "message": "2025 年 6 月之前、提交信息含 <code>fix</code> 的提交中，涉及 <code>timeout</code> 的改动"
+        }
     },
     "browse": {
         "title": "浏览",
@@ -505,7 +537,8 @@
             "listCommits": "正在列出提交…",
             "compare": "正在对比版本…",
             "listTree": "正在列出目录…",
-            "loadSkill": "正在加载技能…"
+            "loadSkill": "正在加载技能…",
+            "searchCommits": "正在搜索提交…"
         },
         "failedWithError": "{tool} 执行失败：{error}",
         "request": "请求（{type}）",
@@ -533,7 +566,8 @@
         "lines": "{count} 行",
         "definitions": "{count} 个定义",
         "references": "{count} 处引用",
-        "changedFiles": "改动了 {count} 个文件"
+        "changedFiles": "改动了 {count} 个文件",
+        "searchedCommits": "搜索了提交："
     },
     "preciseNav": {
         "local": "局部",

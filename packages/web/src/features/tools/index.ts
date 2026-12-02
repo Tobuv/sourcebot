@@ -7,5 +7,6 @@ export * from './getDiff';
 export * from './findSymbolReferences';
 export * from './findSymbolDefinitions';
 export * from './listTree';
+export * from './searchCommits';
 export * from './adapters';
 export * from './types';

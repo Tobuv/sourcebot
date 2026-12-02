@@ -1,0 +1,41 @@
+---
+title: Commit and diff search
+sidebarTitle: Commit and diff search
+---
+
+Add `type:commit` or `type:diff` to a search query to search the **commit history** instead of the code. Use it to answer questions like "when was this function introduced?", "which commit removed this config key?" or "what did this person change in the payment service last month?".
+
+| Query | Finds |
+|:------|:------|
+| `type:commit fix timeout` | Commits whose message contains both `fix` and `timeout` |
+| `type:diff retryPolicy` | Commits that added or removed lines containing `retryPolicy` |
+| `type:commit author:alice after:"2 weeks ago"` | Alice's commits from the last two weeks |
+| `type:diff file:\.go$ -file:_test closeConn` | Changes to `closeConn` in Go files, excluding tests |
+| `type:diff msg:fix before:2025-06-01 timeout` | Changes to `timeout` in commits with `fix` in their message, before June 2025 |
+
+## Syntax
+
+- **`type:commit`**: search terms must all match the commit message.
+- **`type:diff`**: search terms must all match added or removed lines (each term somewhere in the commit's changes).
+- **`author:`** / **`-author:`**: author name or email.
+- **`after:`** / **`before:`** (aliases `since:` / `until:`): ISO dates (`2025-06-01`) or relative dates (`"2 weeks ago"`).
+- **`message:`** (alias `msg:`): the commit message must also match. Useful with `type:diff`.
+- **`repo:`**, **`-repo:`**, **`reposet:`**, **`context:`**: which repositories to search (all by default).
+- **`file:`** / **`-file:`**: only commits that change matching files; with `type:diff`, only lines in those files count.
+- **`rev:`**: search from this branch or tag instead of the default branch.
+
+Search terms are literal unless regex mode is on, and case-insensitive unless case sensitivity is on, as in code search. `or`, `lang:`, `sym:`, `archived:`, `fork:`, `visibility:` and negated groups (`-(…)`) are not supported with `type:commit` / `type:diff`. Without `type:commit` / `type:diff`, `author:`, `after:`, `before:` and `message:` are invalid.
+
+## Results
+
+Results are listed newest first. For `type:diff`, up to five matching changed lines are shown per commit (green for added, red for removed); click one to open the file at that commit, or click the commit to see its full diff. Use **Load more results** to see older commits.
+
+## Ask and MCP
+
+Ask can search commit history with the `search_commits` tool, using the same query syntax, for example "when was the retry logic in the HTTP client changed, and by whom?". The tool is also available through the [MCP server](/docs/features/mcp-server).
+
+## Limits
+
+- Commit search runs `git log` on the repositories' clones; no additional index is needed. Only branches that are [indexed](/docs/features/search/multi-branch-indexing) (the default branch, by default) can be searched.
+- Each repository has a 20 second time budget. Searching changes in very large histories can exceed it; the results then list the repositories whose results may be incomplete. Narrow the search with `repo:`, dates or `file:`.
+- At most 200 commits are returned per search.

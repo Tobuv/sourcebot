@@ -66,6 +66,7 @@
                                     "docs/features/search/syntax-reference",
                                     "docs/features/search/ai-search-assist",
                                     "docs/features/search/multi-branch-indexing",
+                                    "docs/features/search/commit-search",
                                     "docs/features/search/search-contexts"
                                 ]
                             },

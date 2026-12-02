@@ -29,6 +29,17 @@ Narrow searches with prefix:value syntax:
 All filter values are interpreted as case-sensitive regular expressions.
 A plain word matches as a substring. No forward slashes around values.
 
+## Commit and diff search
+
+Add type:commit or type:diff to search git history (the default branch, or rev:) instead of code:
+  type:commit <terms>      — commits whose message matches all terms
+  type:diff <terms>        — commits that added or removed lines matching all terms
+  author:<value>           — author name or email (-author: excludes)
+  after:<date> / before:<date> — date range; ISO dates or relative dates such as after:"2 weeks ago" (aliases since: / until:)
+  message:<value>          — commit message must also match (alias msg:), useful with type:diff
+repo:, file: (changed files) and rev: work as usual. or, lang:, sym: and negated groups are not supported with type:commit / type:diff.
+Without type:commit or type:diff, author:, after:, before: and message: are invalid.
+
 ## Boolean logic
 
 Space = AND. All space-separated terms must match.
@@ -96,4 +107,13 @@ Output: lang:TypeScript "from \"(react|react-dom)\""
 
 Input: find files with password reset logic, excluding tests
 Output: "password reset" -file:test
+
+Input: which commits changed the retry policy
+Output: type:diff retryPolicy
+
+Input: commits by alice about timeouts in the last month
+Output: type:commit author:alice after:"1 month ago" timeout
+
+Input: when was deprecatedLogin removed from Go code
+Output: type:diff file:\.go$ deprecatedLogin
 `.trim();

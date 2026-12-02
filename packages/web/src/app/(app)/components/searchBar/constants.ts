@@ -7,7 +7,8 @@ export type TranslatableSuggestion = {
     descriptionKey:
         | 'modes.visibilityPublic' | 'modes.visibilityPrivate' | 'modes.visibilityAny'
         | 'modes.forkYes' | 'modes.forkNo' | 'modes.forkOnly'
-        | 'modes.archivedYes' | 'modes.archivedNo' | 'modes.archivedOnly';
+        | 'modes.archivedYes' | 'modes.archivedNo' | 'modes.archivedOnly'
+        | 'modes.typeCommit' | 'modes.typeDiff' | 'modes.typeFile';
 }
 
 /**
@@ -29,7 +30,28 @@ export enum SearchPrefix {
     fork = "fork:",
     visibility = "visibility:",
     context = "context:",
+    // Commit and diff search
+    type = "type:",
+    author = "author:",
+    after = "after:",
+    before = "before:",
+    message = "message:",
 }
+
+export const typeModeSuggestions: TranslatableSuggestion[] = [
+    {
+        value: "commit",
+        descriptionKey: 'modes.typeCommit'
+    },
+    {
+        value: "diff",
+        descriptionKey: 'modes.typeDiff'
+    },
+    {
+        value: "file",
+        descriptionKey: 'modes.typeFile'
+    },
+];
 
 export const visibilityModeSuggestions: TranslatableSuggestion[] = [
     {

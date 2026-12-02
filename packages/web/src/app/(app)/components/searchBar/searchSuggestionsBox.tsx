@@ -8,6 +8,7 @@ import { forwardRef, Ref, useEffect, useMemo, useState } from "react";
 import {
     archivedModeSuggestions,
     forkModeSuggestions,
+    typeModeSuggestions,
     visibilityModeSuggestions,
 } from "./constants";
 import { IconType } from "react-icons/lib";
@@ -41,7 +42,8 @@ export type SuggestionMode =
     "content" |
     "repo" |
     "searchHistory" |
-    "context";
+    "context" |
+    "type";
 
 interface SearchSuggestionsBoxProps {
     className?: string;
@@ -157,6 +159,11 @@ const SearchSuggestionsBox = forwardRef(({
                 case "archived":
                     return {
                         list: translateSuggestions(archivedModeSuggestions),
+                        onSuggestionClicked: createOnSuggestionClickedHandler(),
+                    }
+                case "type":
+                    return {
+                        list: translateSuggestions(typeModeSuggestions),
                         onSuggestionClicked: createOnSuggestionClickedHandler(),
                     }
                 case "repo":

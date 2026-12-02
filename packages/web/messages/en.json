@@ -105,7 +105,10 @@
             "forkOnly": "Only include results from forked repositories.",
             "archivedYes": "Include results from archived repositories (default).",
             "archivedNo": "Exclude results from archived repositories.",
-            "archivedOnly": "Only include results from archived repositories."
+            "archivedOnly": "Only include results from archived repositories.",
+            "typeCommit": "Search commit messages.",
+            "typeDiff": "Search added and removed lines.",
+            "typeFile": "Search code (default)."
         },
         "refine": {
             "context": "Include only results from the given search context.",
@@ -124,7 +127,13 @@
             "content": "Include only results from files if their content matches the given search pattern.",
             "contentNegated": "Exclude results from files if their content matches the given search pattern.",
             "archived": "Include results from archived repositories.",
-            "fork": "Include only results from forked repositories."
+            "fork": "Include only results from forked repositories.",
+            "type": "Search commit history: type:commit (commit messages) or type:diff (changed lines).",
+            "author": "Commits by this author (type:commit / type:diff).",
+            "authorNegated": "Exclude commits by this author (type:commit / type:diff).",
+            "after": "Commits after this date, e.g. after:\"2 weeks ago\" (type:commit / type:diff).",
+            "before": "Commits before this date, e.g. before:2025-06-01 (type:commit / type:diff).",
+            "message": "Commits whose message matches (type:commit / type:diff)."
         }
     },
     "searchAssist": {
@@ -179,6 +188,20 @@
         "showMoreMatches": "Show {count} more matches",
         "failedToLoadFile": "Failed to load file source",
         "noResultsFoundShort": "No results found"
+    },
+    "commitSearch": {
+        "searching": "Searching commit history…",
+        "failed": "Commit search failed",
+        "summaryCommit": "{count, plural, one {# commit} other {# commits}} with matching messages in {repos, plural, one {# repository} other {# repositories}}",
+        "summaryDiff": "{count, plural, one {# commit} other {# commits}} with matching changes in {repos, plural, one {# repository} other {# repositories}}",
+        "loadMore": "Load more results",
+        "truncated": "Showing the newest results only; narrow the search to see more.",
+        "timedOut": "Results may be incomplete; search timed out in: {repos}",
+        "skipped": "{count, plural, one {# repository} other {# repositories}} skipped (branch not found)",
+        "noResults": "No matching commits.",
+        "noSubject": "(no commit message)",
+        "merge": "Merge",
+        "matchedFiles": "{count, plural, one {# file matched} other {# files matched}}"
     },
     "searchMode": {
         "codeSearch": "Code Search",
@@ -271,7 +294,16 @@
             "group": "Match files containing <code>foo</code> <b>and</b> either <code>bar</code> <b>or</b> <code>baz</code>.",
             "not": "Match files containing <code>bar</code> <b>and not</b> <code>foo</code>."
         },
-        "open": "Open Syntax Reference Guide"
+        "open": "Open Syntax Reference Guide",
+        "commits": {
+            "title": "Commit and diff search",
+            "intro": "Add <code>type:commit</code> or <code>type:diff</code> to search the commit history of the default branch (or <code>rev:</code>) instead of code. Filters: <code>author:</code>, <code>after:</code>/<code>since:</code>, <code>before:</code>/<code>until:</code>, <code>message:</code>/<code>msg:</code>, <code>repo:</code>, <code>file:</code> and <code>rev:</code>. <code>or</code>, <code>lang:</code> and <code>sym:</code> are not supported.",
+            "commit": "Commits whose message contains both <code>fix</code> and <code>timeout</code>",
+            "diff": "Commits that added or removed lines containing <code>retryPolicy</code>",
+            "author": "Commits by alice in the last two weeks",
+            "file": "Changes to <code>closeConn</code> in Go files, excluding tests",
+            "message": "Changes to <code>timeout</code> in commits with <code>fix</code> in their message, before June 2025"
+        }
     },
     "browse": {
         "title": "Browse",
@@ -505,7 +537,8 @@
             "listCommits": "Listing commits...",
             "compare": "Comparing revisions...",
             "listTree": "Listing tree...",
-            "loadSkill": "Loading skill..."
+            "loadSkill": "Loading skill...",
+            "searchCommits": "Searching commits..."
         },
         "failedWithError": "{tool} failed with error: {error}",
         "request": "Request ({type})",
@@ -533,7 +566,8 @@
         "lines": "{count, plural, one {# line} other {# lines}}",
         "definitions": "{count, plural, one {# definition} other {# definitions}}",
         "references": "{count, plural, one {# reference} other {# references}}",
-        "changedFiles": "{count, plural, one {# changed file} other {# changed files}}"
+        "changedFiles": "{count, plural, one {# changed file} other {# changed files}}",
+        "searchedCommits": "Searched commits for"
     },
     "preciseNav": {
         "local": "Local",
