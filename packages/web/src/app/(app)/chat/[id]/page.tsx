@@ -9,6 +9,7 @@ import { StatusCodes } from 'http-status-codes';
 import { TopBar } from '../../components/topBar';
 import { ChatName } from '../components/chatName';
 import { ShareChatPopover } from '../components/shareChatPopover';
+import { ExportChatButton } from '../components/exportChatButton';
 import { auth } from '@/auth';
 import { AnimatedResizableHandle } from '@/components/ui/animatedResizableHandle';
 import { ChatSidePanel } from '../components/chatSidePanel';
@@ -145,18 +146,21 @@ export default async function Page(props: PageProps) {
                         isAuthenticated={!!session}
                     />
                 }
-                actions={isOwner ? (
-                    <ShareChatPopover
-                        chatId={params.id}
-                        visibility={visibility}
-                        currentUser={session?.user}
-                        sharedWithUsers={sharedWithUsers}
-                        isChatSharingEnabledInCurrentPlan={hasChatSharingEntitlement}
-                        // Disable chat sharing for the askgh experiment since we
-                        // don't want to allow users to search other members.
-                        isChatSharingEnabled={env.EXPERIMENT_ASK_GH_ENABLED === 'false'}
-                    />
-                ) : undefined}
+                actions={<>
+                    <ExportChatButton chatId={params.id} />
+                    {isOwner && (
+                        <ShareChatPopover
+                            chatId={params.id}
+                            visibility={visibility}
+                            currentUser={session?.user}
+                            sharedWithUsers={sharedWithUsers}
+                            isChatSharingEnabledInCurrentPlan={hasChatSharingEntitlement}
+                            // Disable chat sharing for the askgh experiment since we
+                            // don't want to allow users to search other members.
+                            isChatSharingEnabled={env.EXPERIMENT_ASK_GH_ENABLED === 'false'}
+                        />
+                    )}
+                </>}
             />
             <ResizablePanelGroup
                 direction="horizontal"

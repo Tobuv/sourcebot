@@ -63,6 +63,8 @@ const ChatThreadListItemComponent = forwardRef<HTMLDivElement, ChatThreadListIte
             .map((part) => part.data);
     }, [userMessage]);
 
+    const attachmentNames = useMemo(() => userAttachments.map((attachment) => attachment.name), [userAttachments]);
+
     // Take the assistant message and repair any references that are not properly formatted.
     // This applies to parts that are text (i.e., text & reasoning).
     const assistantMessage = useMemo(() => {
@@ -411,6 +413,9 @@ const ChatThreadListItemComponent = forwardRef<HTMLDivElement, ChatThreadListIte
                                 messageId={assistantMessage.id}
                                 traceId={assistantMessage.metadata?.traceId}
                                 sources={referencedFileSources}
+                                question={userQuestion}
+                                attachmentNames={attachmentNames}
+                                imageCount={userImages.length}
                             />
                         ) : !isStreaming && (
                             <p className="text-destructive">{t('noAnswer')}</p>

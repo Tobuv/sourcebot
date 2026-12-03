@@ -526,6 +526,20 @@
         "noMessages": "no messages",
         "readOnly": "This chat is read-only."
     },
+    "chatExport": {
+        "exportAnswer": "Export answer",
+        "exportChat": "Export chat",
+        "question": "Question",
+        "answer": "Answer",
+        "referencedFiles": "Referenced files",
+        "attachments": "Attachments",
+        "images": "{count, plural, one {# image} other {# images}}",
+        "noAnswer": "No answer",
+        "untitled": "Untitled chat",
+        "answerFileName": "answer",
+        "chatFileName": "chat",
+        "failed": "Failed to export the chat: {reason}"
+    },
     "chatTools": {
         "loading": {
             "readFile": "Reading file...",

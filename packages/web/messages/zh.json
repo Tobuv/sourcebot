@@ -526,6 +526,20 @@
         "noMessages": "暂无消息",
         "readOnly": "此对话为只读。"
     },
+    "chatExport": {
+        "exportAnswer": "导出回答",
+        "exportChat": "导出对话",
+        "question": "问题",
+        "answer": "回答",
+        "referencedFiles": "引用的文件",
+        "attachments": "附件",
+        "images": "{count} 张图片",
+        "noAnswer": "没有回答",
+        "untitled": "未命名对话",
+        "answerFileName": "回答",
+        "chatFileName": "对话",
+        "failed": "导出对话失败：{reason}"
+    },
     "chatTools": {
         "loading": {
             "readFile": "正在读取文件…",

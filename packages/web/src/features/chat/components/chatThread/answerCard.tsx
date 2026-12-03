@@ -3,7 +3,7 @@
 import { useExtractTOCItems } from "../../useTOCItems";
 import { TableOfContents } from "./tableOfContents";
 import { Button } from "@/components/ui/button";
-import { TableOfContentsIcon, ThumbsDown, ThumbsUp } from "lucide-react";
+import { DownloadIcon, TableOfContentsIcon, ThumbsDown, ThumbsUp } from "lucide-react";
 import { Separator } from "@/components/ui/separator";
 import { MarkdownRenderer } from "./markdownRenderer";
 import { forwardRef, memo, useCallback, useImperativeHandle, useRef, useState } from "react";
@@ -13,6 +13,8 @@ import { CopyIconButton } from "@/app/(app)/components/copyIconButton";
 import { useToast } from "@/components/hooks/use-toast";
 import { convertLLMOutputToPortableMarkdown } from "../../utils";
 import { submitFeedback } from "../../actions";
+import { buildQuestionAnswerMarkdown, downloadTextFile, toExportFileName } from "../../exportMarkdown";
+import { useChatExportLabels } from "../../useChatExportLabels";
 import { isServiceError } from "@/lib/utils";
 import { LangfuseWeb } from "langfuse";
 import { env } from "@sourcebot/shared/client";
@@ -26,6 +28,10 @@ interface AnswerCardProps {
     chatId: string;
     traceId?: string;
     sources: FileSource[];
+    /** The question this card answers, used when exporting. */
+    question: string;
+    attachmentNames: string[];
+    imageCount: number;
 }
 
 const langfuseWeb = env.NEXT_PUBLIC_LANGFUSE_PUBLIC_KEY ? new LangfuseWeb({
@@ -39,8 +45,13 @@ const AnswerCardComponent = forwardRef<HTMLDivElement, AnswerCardProps>(({
     chatId,
     traceId,
     sources,
+    question,
+    attachmentNames,
+    imageCount,
 }, forwardedRef) => {
     const t = useTranslations('chatThread');
+    const tExport = useTranslations('chatExport');
+    const exportLabels = useChatExportLabels();
     const markdownRendererRef = useRef<HTMLDivElement>(null);
     // eslint-disable-next-line react-hooks/refs -- ref.current is passed to a custom hook, not used directly in render output
     const { tocItems, activeId } = useExtractTOCItems({ target: markdownRendererRef.current });
@@ -63,6 +74,15 @@ const AnswerCardComponent = forwardRef<HTMLDivElement, AnswerCardProps>(({
         });
         return true;
     }, [answerText, sources, toast, t]);
+
+    const onExportAnswer = useCallback(() => {
+        const markdown = buildQuestionAnswerMarkdown(
+            { question, attachmentNames, imageCount, answerText, sources },
+            window.location.origin,
+            exportLabels,
+        );
+        downloadTextFile(toExportFileName(question, tExport('answerFileName')), markdown);
+    }, [question, attachmentNames, imageCount, answerText, sources, exportLabels, tExport]);
 
     const onFeedback = useCallback(async (feedbackType: 'like' | 'dislike') => {
         setIsSubmittingFeedback(true);
@@ -119,6 +139,24 @@ const AnswerCardComponent = forwardRef<HTMLDivElement, AnswerCardProps>(({
                                     side="bottom"
                                 >
                                     {t('copyAnswer')}
+                                </TooltipContent>
+                            </Tooltip>
+                            <Tooltip>
+                                <TooltipTrigger asChild>
+                                    <Button
+                                        variant="ghost"
+                                        size="sm"
+                                        className="h-6 w-6 text-muted-foreground"
+                                        onClick={onExportAnswer}
+                                        aria-label={tExport('exportAnswer')}
+                                    >
+                                        <DownloadIcon className="h-3 w-3" />
+                                    </Button>
+                                </TooltipTrigger>
+                                <TooltipContent
+                                    side="bottom"
+                                >
+                                    {tExport('exportAnswer')}
                                 </TooltipContent>
                             </Tooltip>
                             {tocItems.length > 0 && (
