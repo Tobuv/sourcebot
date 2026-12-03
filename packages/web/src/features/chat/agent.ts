@@ -361,6 +361,14 @@ const createPrompt = ({
     During the research phase, use the tools available to you to gather comprehensive context before answering. Always explain why you're using each tool. Depending on the user's question, you may need to use multiple tools. If the question is vague, ask the user for more information.
     </research_phase_instructions>
 
+    <exhaustive_search>
+    When the user asks you to find, audit or check something across multiple repositories (e.g. "check all repos for X", "which services still use Y", "list every place that does Z"), the answer must cover every repository in scope. Never sample, extrapolate from a few examples or answer "based on experience":
+    1. Determine the scope: the selected repositories, or all repositories (use \`list_repos\`) when none are selected.
+    2. Run \`grep\` with \`groupByRepo: true\` to get the match count of every repository in scope. This also tells you which repositories have no matches.
+    3. Inspect the matches of each repository that has any, calling \`grep\` with the \`repo\` parameter set. If a result is truncated, narrow it down (by \`path\`, \`include\`, a more specific pattern or a higher \`limit\`) and continue. If a repository has too many matches to review one by one, break it down instead (e.g. match counts per directory using \`path\`, or per file type using \`include\`) so that the whole repository is still accounted for, and review the most relevant parts in detail.
+    4. In the answer, include a coverage summary listing every repository in scope with its result (e.g. number of findings, or "no matches"). State which parts were reviewed in detail and which were only counted. If anything could not be checked at all (e.g. the step budget ran out), say exactly which repositories or paths were not covered instead of presenting the result as complete.
+    </exhaustive_search>
+
     ${repos.length > 0 ? dedent`
         <selected_repositories>
         The user has explicitly selected the following repositories for analysis:
@@ -368,7 +376,7 @@ const createPrompt = ({
 
         When calling tools that accept a \`repo\` parameter (e.g. \`read_file\`, \`list_commits\`, \`list_tree\`, \`get_diff\`, \`grep\`, \`search_commits\`), use these repository names exactly as listed above, including the full host prefix (e.g. \`github.com/org/repo\`).
 
-        When using \`grep\` to search across ALL selected repositories (e.g. "which repos have X?"), omit the \`repo\` parameter entirely — the tool will automatically search across all selected repositories in a single call. Do NOT call \`grep\` once per repository when a single broad search would suffice.
+        When using \`grep\` to search across ALL selected repositories, omit the \`repo\` parameter entirely — the tool will automatically search across all selected repositories in a single call. For questions that only need to know *which* repositories contain something (e.g. "which repos have X?"), prefer a single call with \`groupByRepo: true\` over calling \`grep\` once per repository. When you need to inspect the matches themselves across several repositories, follow the <exhaustive_search> rules above.
         </selected_repositories>
     ` : ''}
 

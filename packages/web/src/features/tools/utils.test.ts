@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import type { z } from 'zod';
 import type { getDiffResponseSchema } from '@/features/git/schemas';
-import { formatDiffAsGitDiff } from './utils';
+import { formatDiffAsGitDiff, getTruncationMessage } from './utils';
 
 type GetDiffResult = z.infer<typeof getDiffResponseSchema>;
 
@@ -201,5 +201,31 @@ describe('formatDiffAsGitDiff', () => {
 `;
 
         expect(formatDiffAsGitDiff(input)).toBe(expected);
+    });
+});
+
+describe('getTruncationMessage', () => {
+    it('lists the repositories that are shown', () => {
+        const message = getTruncationMessage({ shownRepos: ['github.com/a/one', 'github.com/a/two'] });
+        expect(message).toContain('2 repositories: github.com/a/one, github.com/a/two');
+        expect(message).toContain('groupByRepo: true');
+        expect(message).not.toContain('may not be shown');
+    });
+
+    it('lists searched repositories that are missing from the results', () => {
+        const message = getTruncationMessage({
+            shownRepos: ['github.com/a/one'],
+            scopeRepos: ['github.com/a/one', 'github.com/a/two', 'github.com/a/three'],
+        });
+        expect(message).toContain('1 repository: github.com/a/one');
+        expect(message).toContain('may not be shown: github.com/a/two, github.com/a/three');
+    });
+
+    it('omits the missing list when every searched repository is shown', () => {
+        const message = getTruncationMessage({
+            shownRepos: ['github.com/a/one'],
+            scopeRepos: ['github.com/a/one'],
+        });
+        expect(message).not.toContain('may not be shown');
     });
 });

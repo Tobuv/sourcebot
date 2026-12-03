@@ -8,12 +8,14 @@ import { logger } from "./logger";
 import description from "./grep.txt";
 import { CodeHostType } from "@sourcebot/db";
 import { getRepoInfoByName } from "@/actions";
+import { getTruncationMessage } from "./utils";
 
 const DEFAULT_LIMIT = 100;
 const DEFAULT_GROUP_BY_REPO_LIMIT = 10_000;
 const MAX_LINE_LENGTH = 2000;
 const MAX_LINE_SUFFIX = `... (line truncated to ${MAX_LINE_LENGTH} chars)`;
 const TRUNCATION_MESSAGE = `(Results truncated. Consider using a more specific path or pattern, specifying a repo, or increasing the limit.)`;
+
 
 function globToFileRegexp(glob: string): string {
     const re = globToRegexp(glob, { extended: true, globstar: true });
@@ -195,6 +197,13 @@ export const grepDefinition: ToolDefinition<'grep', typeof grepShape, GrepMetada
                 outputLines.push(`  ${repoName}: ${matches} ${matches === 1 ? 'match' : 'matches'} in ${files} ${files === 1 ? 'file' : 'files'}`);
             }
 
+            if (!repo && context.selectedRepos && context.selectedRepos.length > 0) {
+                const noMatches = context.selectedRepos.filter((name) => !repoCounts.has(name));
+                if (noMatches.length > 0) {
+                    outputLines.push(`${response.isSearchExhaustive ? 'No matches' : 'No matches found within the limit'} in ${noMatches.length} of the ${context.selectedRepos.length} searched repositories: ${noMatches.join(', ')}`);
+                }
+            }
+
             if (!response.isSearchExhaustive) {
                 outputLines.push('');
                 outputLines.push(TRUNCATION_MESSAGE);
@@ -232,7 +241,12 @@ export const grepDefinition: ToolDefinition<'grep', typeof grepShape, GrepMetada
 
             if (!response.isSearchExhaustive) {
                 outputLines.push('');
-                outputLines.push(TRUNCATION_MESSAGE);
+                outputLines.push(repo
+                    ? TRUNCATION_MESSAGE
+                    : getTruncationMessage({
+                        shownRepos: Array.from(new Set(response.files.map((file) => file.repository))),
+                        scopeRepos: context.selectedRepos,
+                    }));
             }
 
             const sources: Source[] = files.map((file) => ({
