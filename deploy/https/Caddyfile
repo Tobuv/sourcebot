@@ -1,0 +1,19 @@
+# NexusCode HTTPS 反向代理（用公司域名访问）
+# 域名来自 .env 中的 NEXUSCODE_DOMAIN；证书放在 certs/ 目录，见 README.md。
+
+https://{$NEXUSCODE_DOMAIN} {
+	# server.crt：服务器证书 + 中间证书（完整证书链）；server.key：私钥
+	tls /etc/caddy/certs/server.crt /etc/caddy/certs/server.key
+	# 不限制请求体大小，Ask 的附件按设置中的上限校验；流式回答会实时转发
+	reverse_proxy sourcebot:3000
+}
+
+# 用 IP 或其他地址的 http:// 访问时，跳转到 https://域名
+http:// {
+	redir https://{$NEXUSCODE_DOMAIN}{uri} permanent
+}
+
+# 兼容以前的地址（域名:3000、IP:3000），自动跳转到 https://域名
+http://:3000 {
+	redir https://{$NEXUSCODE_DOMAIN}{uri} permanent
+}

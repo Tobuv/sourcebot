@@ -1,0 +1,30 @@
+# 在 docker-compose.prod.yml 基础上开启 HTTPS（用公司域名访问）。
+# 用法见 README.md；需要 Docker Compose 2.24 及以上（使用了 !reset）。
+services:
+  sourcebot:
+    # NexusCode 不再直接对外开放端口，所有访问都经过 Caddy
+    ports: !reset []
+    environment:
+      - AUTH_URL=https://${NEXUSCODE_DOMAIN:?请在 .env 中设置 NEXUSCODE_DOMAIN（访问用的域名）}
+
+  caddy:
+    image: docker.io/caddy:2
+    restart: always
+    container_name: nexuscode-caddy
+    depends_on:
+      - sourcebot
+    ports:
+      - "443:443"
+      - "80:80"     # http:// 访问自动跳转到 https://
+      - "3000:3000" # 以前的 域名:3000 / IP:3000 地址自动跳转到 https://
+    environment:
+      - NEXUSCODE_DOMAIN=${NEXUSCODE_DOMAIN:?请在 .env 中设置 NEXUSCODE_DOMAIN（访问用的域名）}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./certs:/etc/caddy/certs:ro
+      - caddy_data:/data
+      - caddy_config:/config
+
+volumes:
+  caddy_data:
+  caddy_config:
