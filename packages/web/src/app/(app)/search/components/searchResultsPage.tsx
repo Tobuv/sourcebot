@@ -17,7 +17,6 @@ import { useSearchHistory } from "@/hooks/useSearchHistory";
 import { SearchQueryParams } from "@/lib/types";
 import { createPathWithQueryParams } from "@/lib/utils";
 import { InfoCircledIcon } from "@radix-ui/react-icons";
-import { useLocalStorage } from "usehooks-ts";
 import { AlertTriangleIcon, BugIcon, FilterIcon, RefreshCwIcon } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -220,6 +219,25 @@ interface PanelGroupProps {
     searchStats?: SearchStats;
 }
 
+const FILTER_PANEL_COLLAPSED_STORAGE_KEY = 'isFilterPanelCollapsed';
+
+// Stored as JSON, compatible with the value written by earlier versions.
+const readFilterPanelCollapsed = (): boolean => {
+    try {
+        return JSON.parse(window.localStorage.getItem(FILTER_PANEL_COLLAPSED_STORAGE_KEY) ?? 'false') === true;
+    } catch {
+        return false;
+    }
+}
+
+const writeFilterPanelCollapsed = (isCollapsed: boolean) => {
+    try {
+        window.localStorage.setItem(FILTER_PANEL_COLLAPSED_STORAGE_KEY, JSON.stringify(isCollapsed));
+    } catch {
+        // Storage may be unavailable (e.g. private mode); the state just isn't remembered.
+    }
+}
+
 const PanelGroup = ({
     fileMatches,
     isMoreResultsButtonVisible,
@@ -238,18 +256,33 @@ const PanelGroup = ({
     const searchResultsPanelRef = useRef<SearchResultsPanelHandle>(null);
     const [selectedMatchIndex, setSelectedMatchIndex] = useState(0);
 
-    // Read localStorage only after mounting: the page is also rendered on the
-    // server, where localStorage isn't available.
-    const [isFilterPanelCollapsed, setIsFilterPanelCollapsed] = useLocalStorage('isFilterPanelCollapsed', false, { initializeWithValue: false });
+    // The panel always mounts expanded: the page is also rendered on the server,
+    // where localStorage isn't available. The stored state is applied after mounting.
+    const [isFilterPanelCollapsed, _setIsFilterPanelCollapsed] = useState(false);
+    // The panel calls onExpand while mounting, before the stored state is read;
+    // only persist changes after that so the stored state isn't overwritten.
+    const hasRestoredFilterPanelState = useRef(false);
 
-    // `defaultSize` only applies on mount (always expanded, see above), so apply a
-    // stored collapsed state once it has been read.
-    useEffect(() => {
-        const panel = filterPanelRef.current;
-        if (isFilterPanelCollapsed && panel && !panel.isCollapsed()) {
-            panel.collapse();
+    // A plain state setter rather than usehooks-ts' useLocalStorage: the panel's
+    // callbacks run in a layout effect while mounting, when useLocalStorage's
+    // setter throws "Cannot call an event handler while rendering".
+    const setIsFilterPanelCollapsed = useCallback((isCollapsed: boolean) => {
+        _setIsFilterPanelCollapsed(isCollapsed);
+        if (hasRestoredFilterPanelState.current) {
+            writeFilterPanelCollapsed(isCollapsed);
         }
-    }, [isFilterPanelCollapsed]);
+    }, []);
+
+    useEffect(() => {
+        hasRestoredFilterPanelState.current = true;
+        if (readFilterPanelCollapsed()) {
+            _setIsFilterPanelCollapsed(true);
+            const panel = filterPanelRef.current;
+            if (panel && !panel.isCollapsed()) {
+                panel.collapse();
+            }
+        }
+    }, []);
 
     useHotkeys("mod+b", () => {
         if (isFilterPanelCollapsed) {
