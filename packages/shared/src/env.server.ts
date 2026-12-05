@@ -362,6 +362,21 @@ const options = {
         SCIP_PYTHON_PATH: z.string().default('scip-python'),
         SCIP_JAVA_PATH: z.string().default('scip-java'),
 
+        // Sweep (排查模式): deterministic, coverage-checked audits across repositories.
+        SOURCEBOT_SWEEP_ENABLED: booleanSchema.default('false'),
+        /** Number of repositories processed concurrently (across all runs). */
+        SOURCEBOT_SWEEP_MAX_CONCURRENCY: numberSchema.default(2),
+        /** Files larger than this are skipped with reason `too_large`. */
+        SOURCEBOT_SWEEP_MAX_FILE_BYTES: numberSchema.default(20 * 1024 * 1024),
+        /** Time limit for extracting a single file. */
+        SOURCEBOT_SWEEP_FILE_TIMEOUT_MS: numberSchema.default(10_000),
+        /** Time limit for a single derive / comparison / query SQL statement. */
+        SOURCEBOT_SWEEP_QUERY_TIMEOUT_MS: numberSchema.default(10_000),
+        /** A run fails once it extracts more records than this. */
+        SOURCEBOT_SWEEP_MAX_RECORDS_PER_RUN: numberSchema.default(2_000_000),
+        /** Snapshots are deleted this many hours after a run finishes. */
+        SOURCEBOT_SWEEP_SNAPSHOT_RETENTION_HOURS: numberSchema.default(24),
+
         REDIS_URL: z.string().url().default("redis://localhost:6379"),
         REDIS_REMOVE_ON_COMPLETE: numberSchema.default(0),
         REDIS_REMOVE_ON_FAIL: numberSchema.default(100),

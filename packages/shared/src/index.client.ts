@@ -5,3 +5,5 @@ export {
 export {
     SOURCEBOT_VERSION,
 } from "./version.js";
+export * from "./sweep/plan.js";
+export * from "./sweep/types.js";

@@ -18,6 +18,7 @@ import { PromClient } from './promClient.js';
 import { RepoIndexManager } from "./repoIndexManager.js";
 import { redis } from "./redis.js";
 import { ScipIndexManager } from "./scip/scipIndexManager.js";
+import { SweepManager } from "./sweep/sweepManager.js";
 
 const logger = createLogger('backend-entrypoint');
 
@@ -64,12 +65,14 @@ const repoIndexManager = new RepoIndexManager(prisma, settings, redis, promClien
         await scipIndexManager?.enqueue(repo, commitHash);
     },
 });
+const sweepManager = SweepManager.isEnabled() ? new SweepManager(prisma, redis) : undefined;
 const configManager = new ConfigManager(prisma, connectionManager, env.CONFIG_PATH);
 const auditLogPruner = new AuditLogPruner(prisma);
 
 connectionManager.startScheduler();
 await repoIndexManager.startScheduler();
 await scipIndexManager?.startScheduler();
+await sweepManager?.start();
 auditLogPruner.startScheduler();
 
 if (env.PERMISSION_SYNC_ENABLED === 'true' && !hasEntitlement('permission-syncing')) {
@@ -90,6 +93,7 @@ const api = new Api(
     repoIndexManager,
     accountPermissionSyncer,
     scipIndexManager,
+    sweepManager,
 );
 
 logger.info('Worker started.');
@@ -110,6 +114,7 @@ const listenToShutdownSignals = () => {
 
             await repoIndexManager.dispose()
             await scipIndexManager?.dispose()
+            await sweepManager?.dispose()
             await connectionManager.dispose()
             await repoPermissionSyncer.dispose()
             await accountPermissionSyncer.dispose()

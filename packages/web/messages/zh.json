@@ -1132,5 +1132,125 @@
         "completeFailed": "完成初始化失败，请重试。",
         "completing": "正在完成…",
         "complete": "完成初始化 →"
+    },
+    "sweep": {
+        "tools": {
+            "sweep_plan_submit": "提交了排查方案",
+            "sweep_status": "查看了排查状态",
+            "sweep_sample": "抽样查看了排查记录",
+            "sweep_query": "查询了排查结果"
+        },
+        "mode": {
+            "ask": "问答",
+            "sweep": "排查",
+            "sweepHint": "跨仓库的完整、可核验的排查"
+        },
+        "status": {
+            "DRAFT": "草稿",
+            "RUNNING": "运行中",
+            "REVIEW": "待审核",
+            "ACCEPTED": "已采纳",
+            "CANCELLED": "已取消",
+            "QUEUED": "排队中",
+            "SUCCEEDED": "成功",
+            "PARTIAL": "部分完成",
+            "FAILED": "失败"
+        },
+        "plan": {
+            "version": "方案 v{version}",
+            "hash": "哈希 {hash}",
+            "repos": "仓库",
+            "repoCount": "{count} 个仓库",
+            "include": "包含",
+            "exclude": "排除",
+            "signature": "内容特征",
+            "noSignature": "无 —— 不检查范围外的文件",
+            "knownExclusions": "已知排除",
+            "allowedSkips": "允许的跳过",
+            "stages": "抽取阶段",
+            "countCheck": "数量核对：{expr}",
+            "noCountCheck": "无数量核对 —— 漏抽的记录无法发现",
+            "derive": "派生表：{names}",
+            "comparison": "结果：",
+            "showJson": "查看方案 JSON",
+            "hideJson": "收起方案 JSON"
+        },
+        "run": {
+            "progress": "{done} / {total} 个仓库",
+            "files": "{count} 个文件"
+        },
+        "coverage": {
+            "repos": "仓库",
+            "filesInScope": "范围内文件",
+            "processed": "已处理",
+            "records": "记录",
+            "skipped": "已跳过",
+            "errors": "错误",
+            "countMismatch": "数量不符",
+            "unexplained": "范围外未解释"
+        },
+        "issues": {
+            "none": "没有覆盖缺口",
+            "runError": "运行错误：{error}",
+            "repoGap": "{repo}：{reason}",
+            "hiddenRepo": "你无权访问的仓库",
+            "fileErrors": "{count} 个文件：{reason}",
+            "unexplained": "{count} 个范围外的文件匹配内容特征且未被解释",
+            "deriveError": "派生表 {name} 失败：{error}",
+            "withoutSignature": "{count} 个范围内的文件不匹配内容特征",
+            "zeroRecords": "{count} 个已处理文件没有产生记录",
+            "noCountCheck": "没有数量核对的阶段：{stages}",
+            "skipped": "跳过 {count} 个文件：{reason}"
+        },
+        "records": {
+            "empty": "没有记录",
+            "noRaw": "（无原文）"
+        },
+        "coverageDetails": {
+            "files": "出错或跳过的文件（{count}）",
+            "candidates": "范围外的匹配文件（{count}）",
+            "zeroRecords": "没有记录的已处理文件（{count}）"
+        },
+        "actions": {
+            "confirm": "确认并运行 v{version}",
+            "cancel": "取消运行",
+            "retry": "重试失败的仓库",
+            "accept": "采纳结果",
+            "export": "导出 Excel",
+            "failed": "操作失败：{reason}"
+        },
+        "panel": {
+            "empty": "排查模式：描述要在各仓库中排查的内容。助手会先探索并提出方案，你在这里确认后才会运行。",
+            "loading": "加载中...",
+            "accepted": "已采纳",
+            "report": "报告",
+            "toggle": "展开/收起排查面板",
+            "reviewPlan": "请审阅方案，确认之前不会运行。",
+            "runOf": "方案 v{version} 的运行",
+            "comparisonRows": "结果：{count} 行（显示 {shown} 行）",
+            "review": "审核结果",
+            "analyze": "分析结果",
+            "reviewPrompt": "运行已结束。请检查覆盖情况并抽样核对记录：结果可信吗？方案是否需要修正？",
+            "analyzePrompt": "我已采纳结果。请总结发现的问题，并列出所有覆盖缺口。"
+        },
+        "report": {
+            "openChat": "打开对话",
+            "runs": "运行：",
+            "runLabel": "v{version} · {date}",
+            "tabs": {
+                "results": "结果",
+                "coverage": "覆盖",
+                "records": "记录",
+                "plan": "方案"
+            },
+            "noTables": "没有结果表",
+            "exportCsv": "导出 CSV",
+            "filterRepo": "按仓库筛选",
+            "filterPath": "按路径筛选",
+            "total": "{count} 行",
+            "prev": "上一页",
+            "next": "下一页",
+            "page": "{page} / {pages}"
+        }
     }
 }

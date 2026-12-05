@@ -1132,5 +1132,125 @@
         "completeFailed": "Failed to complete onboarding. Please try again.",
         "completing": "Completing...",
         "complete": "Complete Onboarding →"
+    },
+    "sweep": {
+        "tools": {
+            "sweep_plan_submit": "Submitted sweep plan",
+            "sweep_status": "Checked sweep status",
+            "sweep_sample": "Sampled sweep records",
+            "sweep_query": "Queried sweep results"
+        },
+        "mode": {
+            "ask": "Ask",
+            "sweep": "Sweep",
+            "sweepHint": "Exhaustive, verifiable check across repositories"
+        },
+        "status": {
+            "DRAFT": "Draft",
+            "RUNNING": "Running",
+            "REVIEW": "In review",
+            "ACCEPTED": "Accepted",
+            "CANCELLED": "Cancelled",
+            "QUEUED": "Queued",
+            "SUCCEEDED": "Succeeded",
+            "PARTIAL": "Partial",
+            "FAILED": "Failed"
+        },
+        "plan": {
+            "version": "Plan v{version}",
+            "hash": "hash {hash}",
+            "repos": "Repositories",
+            "repoCount": "{count, plural, one {# repository} other {# repositories}}",
+            "include": "Include",
+            "exclude": "Exclude",
+            "signature": "Content signature",
+            "noSignature": "None – files outside the scope are not checked",
+            "knownExclusions": "Known exclusions",
+            "allowedSkips": "Allowed skips",
+            "stages": "Extraction stages",
+            "countCheck": "Count check: {expr}",
+            "noCountCheck": "No count check – missed records will not be detected",
+            "derive": "Derived tables: {names}",
+            "comparison": "Result:",
+            "showJson": "Show plan JSON",
+            "hideJson": "Hide plan JSON"
+        },
+        "run": {
+            "progress": "{done} / {total} repositories",
+            "files": "{count} files"
+        },
+        "coverage": {
+            "repos": "Repositories",
+            "filesInScope": "Files in scope",
+            "processed": "Processed",
+            "records": "Records",
+            "skipped": "Skipped",
+            "errors": "Errors",
+            "countMismatch": "Count mismatches",
+            "unexplained": "Unexplained outside scope"
+        },
+        "issues": {
+            "none": "No coverage gaps",
+            "runError": "Run error: {error}",
+            "repoGap": "{repo}: {reason}",
+            "hiddenRepo": "A repository you cannot access",
+            "fileErrors": "{count} files: {reason}",
+            "unexplained": "{count} files outside the scope match the content signature and are not explained",
+            "deriveError": "Derived table {name} failed: {error}",
+            "withoutSignature": "{count} files in scope do not match the content signature",
+            "zeroRecords": "{count} processed files produced no records",
+            "noCountCheck": "Stages without a count check: {stages}",
+            "skipped": "{count} files skipped: {reason}"
+        },
+        "records": {
+            "empty": "No records",
+            "noRaw": "(no source text)"
+        },
+        "coverageDetails": {
+            "files": "Files with errors or skipped ({count})",
+            "candidates": "Matching files outside the scope ({count})",
+            "zeroRecords": "Processed files without records ({count})"
+        },
+        "actions": {
+            "confirm": "Confirm and run v{version}",
+            "cancel": "Cancel run",
+            "retry": "Retry failed repositories",
+            "accept": "Accept results",
+            "export": "Export Excel",
+            "failed": "Action failed: {reason}"
+        },
+        "panel": {
+            "empty": "Sweep mode: describe what to check across repositories. The assistant explores and proposes a plan, which you confirm here before it runs.",
+            "loading": "Loading...",
+            "accepted": "Accepted",
+            "report": "Report",
+            "toggle": "Toggle sweep panel",
+            "reviewPlan": "Review the plan. Nothing runs until you confirm it.",
+            "runOf": "Run of plan v{version}",
+            "comparisonRows": "Result: {count} rows (showing {shown})",
+            "review": "Review results",
+            "analyze": "Analyze results",
+            "reviewPrompt": "The run finished. Check the coverage and a sample of the records. Is the result trustworthy, or does the plan need fixing?",
+            "analyzePrompt": "I accepted the results. Summarize the findings and list any coverage gaps."
+        },
+        "report": {
+            "openChat": "Open chat",
+            "runs": "Runs:",
+            "runLabel": "v{version} · {date}",
+            "tabs": {
+                "results": "Results",
+                "coverage": "Coverage",
+                "records": "Records",
+                "plan": "Plan"
+            },
+            "noTables": "No result tables",
+            "exportCsv": "Export CSV",
+            "filterRepo": "Filter by repository",
+            "filterPath": "Filter by path",
+            "total": "{count} rows",
+            "prev": "Previous",
+            "next": "Next",
+            "page": "{page} / {pages}"
+        }
     }
 }

@@ -12,6 +12,7 @@ import {
     searchCommitsDefinition,
 } from "@/features/tools";
 import { ToolContext } from "@/features/tools/types";
+import { SweepToolContext, sweepPlanSubmitDefinition, sweepQueryDefinition, sweepSampleDefinition, sweepStatusDefinition } from "@/features/sweep/tools";
 import { ToolUIPart } from "ai";
 import { SBChatMessageToolTypes } from "./types";
 
@@ -26,6 +27,13 @@ export const createTools = (context: ToolContext) => ({
     [findSymbolDefinitionsDefinition.name]: toVercelAITool(findSymbolDefinitionsDefinition, context),
     [listTreeDefinition.name]: toVercelAITool(listTreeDefinition, context),
     [searchCommitsDefinition.name]: toVercelAITool(searchCommitsDefinition, context),
+});
+
+export const createSweepTools = (context: SweepToolContext) => ({
+    sweep_plan_submit: toVercelAITool(sweepPlanSubmitDefinition(context), {}),
+    sweep_status: toVercelAITool(sweepStatusDefinition(context), {}),
+    sweep_sample: toVercelAITool(sweepSampleDefinition(context), {}),
+    sweep_query: toVercelAITool(sweepQueryDefinition(context), {}),
 });
 
 export type ReadFileToolUIPart = ToolUIPart<{ read_file: SBChatMessageToolTypes['read_file'] }>;

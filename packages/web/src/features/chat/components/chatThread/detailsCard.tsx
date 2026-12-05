@@ -26,6 +26,7 @@ import { SearchCommitsToolComponent } from './tools/searchCommitsToolComponent';
 import { ReadFileToolComponent } from './tools/readFileToolComponent';
 import { LoadSkillToolComponent } from './tools/loadSkillToolComponent';
 import { McpToolComponent } from './tools/mcpToolComponent';
+import { SweepToolComponent } from './tools/sweepToolComponent';
 import { ToolOutputGuard } from './tools/toolOutputGuard';
 import { useTranslations } from "next-intl";
 
@@ -343,6 +344,11 @@ export const StepPartRenderer = ({ part }: { part: SBChatMessagePart }) => {
                     {(output) => <LoadSkillToolComponent {...output} />}
                 </ToolOutputGuard>
             )
+        case 'tool-sweep_plan_submit':
+        case 'tool-sweep_status':
+        case 'tool-sweep_sample':
+        case 'tool-sweep_query':
+            return <SweepToolComponent part={part} />;
         case 'data-source':
         case 'data-attachment':
         case 'data-skill':

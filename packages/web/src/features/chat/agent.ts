@@ -16,7 +16,9 @@ import _dedent from "dedent";
 import { ANSWER_TAG, FILE_REFERENCE_PREFIX } from "./constants";
 import { Source } from "./types";
 import { addLineNumbers, fileReferenceToString } from "./utils";
-import { createTools } from "./tools";
+import { createSweepTools, createTools } from "./tools";
+import { describeChatSweep, SweepToolContext } from "@/features/sweep/tools";
+import { SWEEP_MODE_PROMPT } from "@/features/sweep/prompt";
 import { createCachingPrepareStep, createSystemMessage, getPromptCacheStrategy } from "./promptCaching";
 import { formatAttachmentsForPrompt } from "./attachments";
 import { describeOmittedImages } from "./imageAttachments";
@@ -56,6 +58,8 @@ interface CreateMessageStreamResponseProps {
     skills?: AgentSkill[];
     /** Whether the model accepts image input. Images are replaced by a note otherwise. */
     supportsImageInput?: boolean;
+    /** Set in sweep mode (排查模式): enables the sweep tools and instructions. */
+    sweep?: SweepToolContext;
 }
 
 export type AgentSkill = LoadableSkill & { autoInvoke: boolean };
@@ -73,6 +77,7 @@ export const createMessageStream = async ({
     onError,
     skills = [],
     supportsImageInput = false,
+    sweep,
 }: CreateMessageStreamResponseProps) => {
     const latestMessage = messages[messages.length - 1];
     const sources = latestMessage.parts
@@ -171,6 +176,7 @@ export const createMessageStream = async ({
                     autoInvokableSkills: skills.filter((skill) => skill.autoInvoke),
                     externalTools: mcpConnectors?.tools ?? {},
                     externalServers: mcpConnectors?.servers ?? [],
+                    sweep,
                 });
 
                 await mergeStreamAsync(researchStream, writer, {
@@ -225,6 +231,7 @@ interface AgentOptions {
     /** Tools from third-party MCP servers. */
     externalTools: Record<string, Tool>;
     externalServers: ConnectedMcpServer[];
+    sweep?: SweepToolContext;
 }
 
 const createAgentStream = async ({
@@ -240,6 +247,7 @@ const createAgentStream = async ({
     autoInvokableSkills,
     externalTools,
     externalServers,
+    sweep,
 }: AgentOptions) => {
     // For every file source, resolve the source code so that we can include it in the system prompt.
     const fileSources = inputSources.filter((source) => source.type === 'file');
@@ -271,10 +279,13 @@ const createAgentStream = async ({
         files: resolvedFileSources,
         skills: autoInvokableSkills,
         externalServers,
+        // Tool results are not carried between turns, so the sweep's state is part of the prompt.
+        sweepState: sweep ? await describeChatSweep(sweep) : undefined,
     });
 
     const tools = {
         ...createTools({ source: 'sourcebot-ask-agent', selectedRepos }),
+        ...(sweep ? createSweepTools(sweep) : {}),
         [LOAD_SKILL_TOOL_NAME]: createLoadSkillTool(autoInvokableSkills),
         ...externalTools,
     };
@@ -300,12 +311,13 @@ const createAgentStream = async ({
         ],
         toolChoice: "auto",
         onStepFinish: ({ toolResults }) => {
-            toolResults.forEach(({ output, dynamic }) => {
+            // @note: the sweep tools are optional members of the tool set, which widens the result type.
+            (toolResults as unknown as { output: unknown; dynamic?: boolean }[]).forEach(({ output, dynamic }) => {
                 if (dynamic || isServiceError(output)) {
                     return;
                 }
 
-                output.sources?.forEach(onWriteSource);
+                (output as { sources?: Source[] } | undefined)?.sources?.forEach(onWriteSource);
             });
         },
         experimental_telemetry: {
@@ -327,7 +339,9 @@ const createPrompt = ({
     repos,
     skills,
     externalServers,
+    sweepState,
 }: {
+    sweepState?: string,
     skills: LoadableSkill[],
     externalServers: ConnectedMcpServer[],
     files?: {
@@ -404,6 +418,14 @@ const createPrompt = ({
 
         ${externalServers.map((server) => `- ${server.name}${server.description ? `: ${server.description.replace(/\s+/g, ' ')}` : ''}`).join('\n')}
         </external_tools>
+    ` : ''}
+
+    ${sweepState !== undefined ? dedent`
+        ${SWEEP_MODE_PROMPT}
+
+        <sweep_state>
+        ${sweepState}
+        </sweep_state>
     ` : ''}
 
     <answer_instructions>
