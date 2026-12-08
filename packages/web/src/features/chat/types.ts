@@ -4,7 +4,7 @@ import { HistoryEditor } from "slate-history";
 import { ReactEditor, RenderElementProps } from "slate-react";
 import { z } from "zod";
 import { LanguageModel } from "@sourcebot/schemas/v3/index.type";
-import type { createSweepTools, createTools } from "./tools";
+import { createTools } from "./tools";
 export { sourceSchema } from "@/features/tools/types";
 export type { FileSource, Source } from "@/features/tools/types";
 import type { Source } from "@/features/tools/types";
@@ -75,8 +75,6 @@ export type SBChatMessageToolTypes = {
     [K in keyof ReturnType<typeof createTools>]: InferUITool<ReturnType<typeof createTools>[K]>;
 } & {
     load_skill: InferUITool<ReturnType<typeof createLoadSkillTool>>;
-} & {
-    [K in keyof ReturnType<typeof createSweepTools>]: InferUITool<ReturnType<typeof createSweepTools>[K]>;
 };
 
 export type SBChatMessageDataParts = {
@@ -213,7 +211,5 @@ export type LanguageModelInfo = {
 export const additionalChatRequestParamsSchema = z.object({
     languageModel: languageModelInfoSchema,
     selectedSearchScopes: z.array(searchScopeSchema),
-    /** `sweep` enables the sweep (排查) tools. */
-    mode: z.enum(['ask', 'sweep']).optional(),
 });
 export type AdditionalChatRequestParams = z.infer<typeof additionalChatRequestParamsSchema>;

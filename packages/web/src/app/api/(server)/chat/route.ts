@@ -11,7 +11,6 @@ import { apiHandler } from "@/lib/apiHandler";
 import { ErrorCode } from "@/lib/errorCodes";
 import { notFound, requestBodySchemaValidationError, ServiceError, serviceErrorResponse } from "@/lib/serviceError";
 import { isServiceError } from "@/lib/utils";
-import { isSweepEnabled } from "@/features/sweep/sweep.server";
 import { withOptionalAuth } from "@/middleware/withAuth";
 import * as Sentry from "@sentry/nextjs";
 import { createLogger } from "@sourcebot/shared";
@@ -37,7 +36,7 @@ export const POST = apiHandler(async (req: NextRequest) => {
         return serviceErrorResponse(requestBodySchemaValidationError(parsed.error));
     }
 
-    const { messages, id, selectedSearchScopes, languageModel: _languageModel, mode } = parsed.data;
+    const { messages, id, selectedSearchScopes, languageModel: _languageModel } = parsed.data;
 
     // Validate attachments on the latest message (earlier messages were validated when they were sent).
     const latestMessage = messages[messages.length - 1];
@@ -157,14 +156,6 @@ export const POST = apiHandler(async (req: NextRequest) => {
                 modelName: languageModelConfig.displayName ?? languageModelConfig.model,
                 modelProviderOptions: providerOptions,
                 modelTemperature: temperature,
-                // Sweep mode requires a signed-in user (sweeps are owned by users).
-                sweep: mode === 'sweep' && user && isSweepEnabled() ? {
-                    chatId: id,
-                    selectedRepos: expandedRepos,
-                    user,
-                    org,
-                    prisma,
-                } : undefined,
                 onFinish: async ({ messages }) => {
                     await updateChatMessages({ chatId: id, messages, prisma });
                 },

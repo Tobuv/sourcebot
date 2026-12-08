@@ -12,8 +12,6 @@ import { createGitHubRepoRecord } from './repoCompileUtils.js';
 import { Octokit } from '@octokit/rest';
 import { SINGLE_TENANT_ORG_ID } from './constants.js';
 import z from 'zod';
-import { registerSweepRoutes } from './sweep/api.js';
-import { SweepManager } from './sweep/sweepManager.js';
 
 const logger = createLogger('api');
 const PORT = 3060;
@@ -28,7 +26,6 @@ export class Api {
         private repoIndexManager: RepoIndexManager,
         private accountPermissionSyncer: AccountPermissionSyncer,
         private scipIndexManager?: ScipIndexManager,
-        sweepManager?: SweepManager,
     ) {
         const app = express();
         app.use(express.json());
@@ -46,7 +43,6 @@ export class Api {
         app.post('/api/precise-index-repo', this.preciseIndexRepo.bind(this));
         app.post('/api/trigger-account-permission-sync', this.triggerAccountPermissionSync.bind(this));
         app.post(`/api/experimental/add-github-repo`, this.experimental_addGithubRepo.bind(this));
-        registerSweepRoutes(app, this.prisma, sweepManager);
 
         this.server = app.listen(PORT, () => {
             logger.debug(`API server is running on port ${PORT}`);

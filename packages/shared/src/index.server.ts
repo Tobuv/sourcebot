@@ -59,6 +59,3 @@ export {
 export {
     SOURCEBOT_VERSION,
 } from "./version.js";
-export * from "./sweep/index.js";
-
-export { getRepoPermissionFilterForUser, isRepoPermissionEnforced } from "./permissions.js";

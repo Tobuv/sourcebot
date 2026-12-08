@@ -33,10 +33,6 @@ import { getAskGhLoginWallData } from '../../actions';
 import type { TextAttachment } from "../../attachments";
 import type { ImageAttachment } from "../../imageAttachments";
 import { useTranslations } from "next-intl";
-import { useQueryClient } from '@tanstack/react-query';
-import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
-import { SweepPanel } from '@/features/sweep/components/sweepPanel';
-import { useChatSweep } from '@/features/sweep/sweepClient';
 
 type ChatHistoryState = {
     scrollOffset?: number;
@@ -73,7 +69,6 @@ export const ChatThread = ({
 }: ChatThreadProps) => {
     const t = useTranslations('chatThread');
     const tChat = useTranslations('chat');
-    const tSweep = useTranslations('sweep');
     const [isErrorBannerVisible, setIsErrorBannerVisible] = useState(false);
     const hasSubmittedInputMessage = useRef(false);
     const { scrollRef, contentRef, scrollToBottom, isAtBottom } = useStickToBottom({ initial: false });
@@ -84,12 +79,6 @@ export const ChatThread = ({
     const [isLoginModalOpen, setIsLoginModalOpen] = useState(false);
     const [loginWallProviders, setLoginWallProviders] = useState<IdentityProviderMetadata[]>([]);
     const hasRestoredPendingMessage = useRef(false);
-    const queryClient = useQueryClient();
-    // Sweep mode (排查模式). Defaults to sweep when the chat already has a sweep.
-    const [selectedMode, setSelectedMode] = useState<'ask' | 'sweep' | undefined>(undefined);
-    const { data: chatSweep } = useChatSweep(isAuthenticated ? defaultChatId : undefined);
-    const isSweepAvailable = !!chatSweep?.enabled && isOwner;
-    const mode = isSweepAvailable ? (selectedMode ?? (chatSweep?.view ? 'sweep' : 'ask')) : 'ask';
 
     // Initial state is from attachments that exist in in the chat history.
     const [sources, setSources] = useState<Source[]>(
@@ -147,7 +136,6 @@ export const ChatThread = ({
             body: {
                 selectedSearchScopes,
                 languageModel: selectedLanguageModel,
-                mode,
             } satisfies AdditionalChatRequestParams,
         });
 
@@ -177,7 +165,6 @@ export const ChatThread = ({
         selectedLanguageModel,
         _sendMessage,
         selectedSearchScopes,
-        mode,
         messages.length,
         toast,
         chatId,
@@ -210,10 +197,8 @@ export const ChatThread = ({
 
         if (wasPending && isFinished) {
             router.refresh();
-            // The agent may have submitted a new plan version.
-            queryClient.invalidateQueries({ queryKey: ['sweep', 'by-chat'] });
         }
-    }, [prevStatus, status, router, queryClient]);
+    }, [prevStatus, status, router]);
 
     useEffect(() => {
         if (!inputMessage || hasSubmittedInputMessage.current) {
@@ -441,15 +426,6 @@ export const ChatThread = ({
                             <NotConfiguredErrorBanner className="mb-2" />
                         )}
 
-                        {mode === 'sweep' && (
-                            <SweepPanel
-                                view={chatSweep?.view ?? null}
-                                onAnalyze={(text) => {
-                                    sendMessage(createUIMessage(text, [], selectedSearchScopes));
-                                    scrollToBottom();
-                                }}
-                            />
-                        )}
                         <div className="border rounded-md w-full shadow-sm">
                             <CustomSlateEditor>
                                 <ChatBox
@@ -473,17 +449,6 @@ export const ChatThread = ({
                                         isContextSelectorOpen={isContextSelectorOpen}
                                         onContextSelectorOpenChanged={setIsContextSelectorOpen}
                                     />
-                                    {isSweepAvailable && (
-                                        <ToggleGroup
-                                            type="single"
-                                            className="ml-auto"
-                                            value={mode}
-                                            onValueChange={(value) => value && setSelectedMode(value as 'ask' | 'sweep')}
-                                        >
-                                            <ToggleGroupItem value="ask" className="h-6 px-2 text-xs">{tSweep('mode.ask')}</ToggleGroupItem>
-                                            <ToggleGroupItem value="sweep" className="h-6 px-2 text-xs" title={tSweep('mode.sweepHint')}>{tSweep('mode.sweep')}</ToggleGroupItem>
-                                        </ToggleGroup>
-                                    )}
                                 </div>
                             </CustomSlateEditor>
                         </div>
