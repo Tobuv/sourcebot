@@ -146,4 +146,26 @@ export const registerDeepSearchPaths = (registry: OpenAPIRegistry) => {
             200: { description: 'The new share link.', content: json(z.object({ shareUrl: z.string().optional() })) },
         },
     });
+
+    registry.registerPath({
+        method: 'get',
+        path: '/api/v1/deepsearch/artifacts/{artifactId}',
+        operationId: 'getDeepSearchArtifact',
+        tags: [deepSearchTag.name],
+        summary: 'Download an exported file',
+        description: 'Downloads a file (CSV, TSV, JSON, SVG, text or Markdown) exported by an analysis. Requires access to the conversation; viewers of a shared conversation pass its share token.',
+        request: {
+            params: z.object({ artifactId: z.string() }),
+            query: z.object({
+                shareToken: z.string().optional().describe('The share token, when viewing a shared conversation.'),
+                download: z.enum(['1']).optional().describe('Serve the file as an attachment.'),
+            }),
+        },
+        responses: {
+            200: { description: 'The file content.', content: { 'text/plain': { schema: z.string() } } },
+            401: error('Not authenticated.'),
+            403: error('No access to a repository the conversation draws on (DEEPSEARCH_REPO_ACCESS_DENIED).'),
+            404: error('The file does not exist or you do not have access to its conversation.'),
+        },
+    });
 };

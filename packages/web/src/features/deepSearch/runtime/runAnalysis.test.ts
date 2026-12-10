@@ -1,0 +1,214 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { parseArtifactName } from "../artifacts/types";
+import { Budget } from "./budget";
+import type { RunContext } from "./context";
+import { SourceLedger } from "./ledger";
+
+const mocks = vi.hoisted(() => ({
+    search: vi.fn(),
+    getFileSource: vi.fn(),
+    getRepos: vi.fn(),
+    listCommits: vi.fn(),
+    saveArtifact: vi.fn(),
+    findConversationArtifact: vi.fn(),
+    readArtifactContent: vi.fn(),
+}));
+
+vi.mock('server-only', () => ({ default: vi.fn() }));
+vi.mock('@sourcebot/shared', () => ({
+    createLogger: () => ({ debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() }),
+    env: { DATA_CACHE_DIR: '/tmp' },
+}));
+vi.mock('@/features/search', () => ({ search: mocks.search }));
+vi.mock('@/features/git', () => ({ getFileSource: mocks.getFileSource, listCommits: mocks.listCommits }));
+vi.mock('@/actions', () => ({ getRepos: mocks.getRepos }));
+vi.mock('@/features/codeNav/api', () => ({ findSearchBasedSymbolDefinitions: vi.fn(), findSearchBasedSymbolReferences: vi.fn() }));
+vi.mock('../artifacts/artifacts.server', () => ({
+    saveArtifact: mocks.saveArtifact,
+    findConversationArtifact: mocks.findConversationArtifact,
+    readArtifactContent: mocks.readArtifactContent,
+}));
+
+const { createAnalysisHost, toMatchLines } = await import('./analysisHost');
+const { runAnalysis, readArtifact } = await import('./runAnalysis');
+const { assertValidStorageKey } = await import('../artifacts/storage.server');
+
+const createContext = (scopeRepos: string[] = []): RunContext => ({
+    questionId: 'q1',
+    conversationId: 'c1',
+    userId: 'u1',
+    orgId: 1,
+    scopeRepos,
+    models: {} as RunContext['models'],
+    abortSignal: new AbortController().signal,
+    budget: new Budget({ maxSteps: 100, maxTokens: 1_000_000, maxDurationMs: 600_000, answerThreshold: 0.85 }),
+    ledger: new SourceLedger(),
+    toolCache: new Map(),
+    subagentCalls: { count: 0 },
+});
+
+const searchResponse = {
+    stats: { actualMatchCount: 3 },
+    files: [{
+        repository: 'github.com/acme/app',
+        fileName: { text: 'main.go' },
+        language: 'Go',
+        chunks: [{
+            content: 'a := context.TODO()\nb := 1\nc := context.TODO()',
+            contentStart: { lineNumber: 10 },
+            matchRanges: [{ start: { lineNumber: 10 } }, { start: { lineNumber: 12 } }, { start: { lineNumber: 12 } }],
+        }],
+    }],
+};
+
+beforeEach(() => {
+    Object.values(mocks).forEach((mock) => mock.mockReset());
+});
+
+describe('parseArtifactName', () => {
+    it('accepts plain file names with supported extensions', () => {
+        expect(parseArtifactName(' usage.CSV ')).toEqual({ name: 'usage.CSV', mimeType: 'text/csv' });
+        expect(parseArtifactName('图表 2024.svg')).toEqual({ name: '图表 2024.svg', mimeType: 'image/svg+xml' });
+    });
+
+    it('rejects paths, unsupported types and odd names', () => {
+        for (const name of ['../x.csv', 'a/b.csv', 'page.html', 'run.js', 'noext', '.hidden.csv', '', 'a'.repeat(101) + '.csv']) {
+            expect(parseArtifactName(name)).toHaveProperty('error');
+        }
+    });
+});
+
+describe('assertValidStorageKey', () => {
+    it('only allows simple path segments', () => {
+        expect(() => assertValidStorageKey('q1/abc-123')).not.toThrow();
+        for (const key of ['../etc/passwd', 'q1/../x', '/abs', 'q1//x', 'q1/x.csv']) {
+            expect(() => assertValidStorageKey(key)).toThrow();
+        }
+    });
+});
+
+describe('toMatchLines', () => {
+    it('returns each matching line once, in order', () => {
+        expect(toMatchLines(searchResponse.files[0].chunks)).toEqual([
+            { line: 10, text: 'a := context.TODO()' },
+            { line: 12, text: 'c := context.TODO()' },
+        ]);
+    });
+});
+
+describe('createAnalysisHost', () => {
+    it('restricts searches to the scope and records them in the sources', async () => {
+        mocks.search.mockResolvedValue(searchResponse);
+        const ctx = createContext(['github.com/acme/app']);
+        const host = createAnalysisHost(ctx, { onArtifact: vi.fn() });
+
+        const files = await host.search(['context.TODO', { limit: 50_000, regex: false }]);
+
+        expect(mocks.search).toHaveBeenCalledWith(expect.objectContaining({
+            query: '(context.TODO) reposet:github.com/acme/app',
+            options: expect.objectContaining({ matches: 10_000, isRegexEnabled: false }),
+        }));
+        expect(files).toEqual([{ repo: 'github.com/acme/app', path: 'main.go', language: 'Go', matches: expect.any(Array) }]);
+        expect(ctx.ledger.entries).toEqual([expect.objectContaining({
+            type: 'search', tool: 'run_analysis.search', query: 'context.TODO', resultCount: 3, resultRepos: ['github.com/acme/app'],
+        })]);
+    });
+
+    it('refuses repositories outside the scope and records files read', async () => {
+        const ctx = createContext(['github.com/acme/app']);
+        const host = createAnalysisHost(ctx, { onArtifact: vi.fn() });
+
+        await expect(host.readFile(['github.com/acme/secret', 'x.go'])).rejects.toThrow('outside of the search scope');
+        expect(mocks.getFileSource).not.toHaveBeenCalled();
+
+        mocks.getFileSource.mockResolvedValue({ repo: 'github.com/acme/app', path: 'main.go', language: 'Go', source: 'package main' });
+        await expect(host.readFile(['github.com/acme/app', 'main.go'])).resolves.toMatchObject({ content: 'package main' });
+        expect(ctx.ledger.hasFile('github.com/acme/app', 'main.go')).toBe(true);
+    });
+
+    it('only lists indexed repositories in scope', async () => {
+        mocks.getRepos.mockResolvedValue([
+            { repoName: 'github.com/acme/app', codeHostType: 'github', indexedAt: new Date(), isArchived: false, isFork: false },
+            { repoName: 'github.com/acme/secret', codeHostType: 'github', indexedAt: new Date(), isArchived: false, isFork: false },
+            { repoName: 'github.com/acme/new', codeHostType: 'github', isArchived: false, isFork: false },
+        ]);
+        const host = createAnalysisHost(createContext(['github.com/acme/app', 'github.com/acme/new']), { onArtifact: vi.fn() });
+        const repos = await host.listRepos([]) as { name: string }[];
+        expect(repos.map((repo) => repo.name)).toEqual(['github.com/acme/app']);
+    });
+
+    it('validates arguments', async () => {
+        const host = createAnalysisHost(createContext(), { onArtifact: vi.fn() });
+        await expect(host.search([42])).rejects.toThrow('query must be a non-empty string');
+        await expect(host.search(['x', { limit: -1 }])).rejects.toThrow('limit must be a positive number');
+        await expect(host.listCommits(['repo', 'not options'])).rejects.toThrow('options must be an object');
+    });
+
+    it('writes JSON values as files of the current question', async () => {
+        const artifact = { id: 'a1', name: 'data.json', mimeType: 'application/json', size: 10 };
+        mocks.saveArtifact.mockResolvedValue(artifact);
+        const onArtifact = vi.fn();
+        const host = createAnalysisHost(createContext(), { onArtifact });
+
+        await expect(host.writeFile(['data.json', { a: 1 }])).resolves.toEqual(artifact);
+        expect(mocks.saveArtifact).toHaveBeenCalledWith({ questionId: 'q1', name: 'data.json', content: '{\n  "a": 1\n}' });
+        expect(onArtifact).toHaveBeenCalledWith(artifact);
+    });
+});
+
+describe('runAnalysis', () => {
+    it('runs the code against the host and reports the result, logs and exported files', async () => {
+        const artifact = { id: 'a1', name: 'counts.csv', mimeType: 'text/csv', size: 20 };
+        const result = await runAnalysis({
+            description: 'Count matches',
+            code: `
+                const files = await sb.search('x');
+                console.log('files', files.length);
+                await sb.writeFile('counts.csv', 'repo,count');
+                return { files: files.length };
+            `,
+        }, createContext(), (onArtifact) => ({
+            search: async () => [{ repo: 'r' }, { repo: 's' }],
+            writeFile: async () => {
+                onArtifact(artifact);
+                return artifact;
+            },
+        }));
+
+        expect(result.metadata).toMatchObject({
+            description: 'Count matches',
+            ok: true,
+            hostCalls: 2,
+            logs: ['files 2'],
+            artifacts: [artifact],
+        });
+        expect(JSON.parse(result.metadata.resultPreview!)).toEqual({ files: 2 });
+        expect(result.output).toContain('Result:');
+        expect(result.output).toContain('- counts.csv (text/csv, 20 B, id a1)');
+    });
+
+    it('reports errors so that the model can fix the code', async () => {
+        const result = await runAnalysis({ description: 'Broken', code: 'return undefinedVariable;' }, createContext(), () => ({}));
+        expect(result.metadata.ok).toBe(false);
+        expect(result.output).toContain('The analysis failed');
+        expect(result.output).toContain('undefinedVariable');
+    });
+});
+
+describe('readArtifact', () => {
+    it('reads a file of the conversation and truncates long content', async () => {
+        mocks.findConversationArtifact.mockResolvedValue({ id: 'a1', name: 'big.csv', mimeType: 'text/csv', size: 30_000, storageKey: 'q1/x' });
+        mocks.readArtifactContent.mockResolvedValue('x'.repeat(30_000));
+
+        const result = await readArtifact({ artifact: 'big.csv' }, createContext());
+
+        expect(mocks.findConversationArtifact).toHaveBeenCalledWith('c1', 'big.csv');
+        expect(result.metadata).toEqual({ id: 'a1', name: 'big.csv', mimeType: 'text/csv', size: 30_000, truncated: true });
+        expect(result.output).toContain('[Truncated: 10000 more characters.');
+    });
+
+    it('fails for unknown files', async () => {
+        mocks.findConversationArtifact.mockResolvedValue(null);
+        await expect(readArtifact({ artifact: 'nope.csv' }, createContext())).rejects.toThrow('No exported file "nope.csv"');
+    });
+});

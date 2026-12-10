@@ -478,7 +478,9 @@
             "loadSkill": "正在加载技能…",
             "searchCommits": "正在搜索提交…",
             "codeFinder": "正在定位代码…",
-            "readConversation": "正在读取会话…"
+            "readConversation": "正在读取会话…",
+            "runAnalysis": "正在运行分析…",
+            "readArtifact": "正在读取导出文件…"
         },
         "failedWithError": "{tool} 执行失败：{error}",
         "request": "请求（{type}）",
@@ -515,7 +517,17 @@
         "codeFinderUnverifiedHint": "子智能体报告了这个文件，但在工具结果里没有看到过它。",
         "readConversation": "读取会话",
         "readConversationUntitled": "未命名会话",
-        "readConversationStats": "{questions} 个问题 · {repos} 个仓库"
+        "readConversationStats": "{questions} 个问题 · {repos} 个仓库",
+        "analysisRan": "运行分析",
+        "analysisStats": "{seconds} 秒 · {calls} 次调用",
+        "analysisFailed": "失败",
+        "analysisShowCode": "查看代码",
+        "analysisHideCode": "收起代码",
+        "analysisResult": "结果",
+        "analysisLogs": "控制台输出",
+        "analysisFiles": "导出的文件",
+        "readArtifact": "读取导出文件",
+        "readArtifactTruncated": "已截断"
     },
     "preciseNav": {
         "local": "局部",
@@ -1107,7 +1119,9 @@
         },
         "quotaExceeded": "深度搜索配额已用完，请稍后再试。",
         "quotaExceededUntil": "深度搜索配额已用完，{date} 后可以再发起一次。",
-        "noRepoAccess": "这个会话用到了你没有权限访问的仓库，因此无法查看。"
+        "noRepoAccess": "这个会话用到了你没有权限访问的仓库，因此无法查看。",
+        "exportedFiles": "导出的文件（{count}）",
+        "downloadArtifact": "下载 {name}"
     },
     "deepSearchSettings": {
         "title": "深度搜索",

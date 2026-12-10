@@ -20,6 +20,8 @@ import type { LedgerEntry, QuestionSnapshot } from "../types";
 import { addDeepSearchQuestion, cancelDeepSearchConversation } from "../client";
 import { ComposerSubmission, DeepSearchComposer } from "./deepSearchComposer";
 import { SourcesPanel } from "./sourcesPanel";
+import { ArtifactLinkProvider } from "./artifactLinks";
+import { ArtifactsPanel } from "./artifactList";
 import { isActiveQuestionState, useQuestionSnapshot } from "./useQuestionSnapshot";
 
 interface DeepSearchThreadProps {
@@ -140,31 +142,38 @@ export const DeepSearchThread = ({
             <div className="relative h-full w-full p-4 overflow-hidden min-h-0">
                 <div ref={scrollRef} className="h-full w-full overflow-y-auto overflow-x-hidden">
                     <div ref={contentRef}>
-                        {views.map((view, index) => {
-                            const isLive = isActiveQuestionState(view.state);
-                            return (
-                                <Fragment key={view.question.id}>
-                                    <ChatThreadListItem
-                                        index={index}
-                                        userMessage={view.userMessage}
-                                        assistantMessage={view.assistantMessage}
-                                        isStreaming={isLive}
-                                        sources={sources}
-                                        showNoAnswerMessage={false}
-                                        outcome={view.state === 'ERROR' ? 'failed' : view.state === 'CANCELED' ? 'canceled' : 'completed'}
-                                        afterDetails={
-                                            <QuestionStatus
-                                                view={view}
-                                                onCancel={canAskFollowUp ? onCancel : undefined}
-                                                isCanceling={isCanceling}
-                                            />
-                                        }
-                                        afterAnswer={<SourcesPanel sources={view.sources} />}
-                                    />
-                                    {index !== views.length - 1 && <Separator className="my-12" />}
-                                </Fragment>
-                            );
-                        })}
+                        <ArtifactLinkProvider shareToken={shareToken}>
+                            {views.map((view, index) => {
+                                const isLive = isActiveQuestionState(view.state);
+                                return (
+                                    <Fragment key={view.question.id}>
+                                        <ChatThreadListItem
+                                            index={index}
+                                            userMessage={view.userMessage}
+                                            assistantMessage={view.assistantMessage}
+                                            isStreaming={isLive}
+                                            sources={sources}
+                                            showNoAnswerMessage={false}
+                                            outcome={view.state === 'ERROR' ? 'failed' : view.state === 'CANCELED' ? 'canceled' : 'completed'}
+                                            afterDetails={
+                                                <QuestionStatus
+                                                    view={view}
+                                                    onCancel={canAskFollowUp ? onCancel : undefined}
+                                                    isCanceling={isCanceling}
+                                                />
+                                            }
+                                            afterAnswer={
+                                                <>
+                                                    <ArtifactsPanel artifacts={view.question.artifacts} />
+                                                    <SourcesPanel sources={view.sources} />
+                                                </>
+                                            }
+                                        />
+                                        {index !== views.length - 1 && <Separator className="my-12" />}
+                                    </Fragment>
+                                );
+                            })}
+                        </ArtifactLinkProvider>
                     </div>
                 </div>
                 {(!isAtBottom && isResearching) && (

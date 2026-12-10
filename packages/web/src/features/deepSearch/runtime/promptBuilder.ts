@@ -7,6 +7,7 @@ import type { ConnectedMcpServer } from "@/features/agentKit/mcpConnectors/mcpCo
 import type { DeepSearchMessage, LedgerEntry } from "../types";
 import { CODE_FINDER_TOOL_NAME } from "../codeFinder/types";
 import { READ_CONVERSATION_TOOL_NAME } from "../conversationReader/types";
+import { READ_ARTIFACT_TOOL_NAME, RUN_ANALYSIS_TOOL_NAME } from "../analysis/types";
 
 const dedent = _dedent.withOptions({ alignValues: true });
 
@@ -64,6 +65,8 @@ export const buildSystemPrompt = ({
 
     If the question references another Deep Search conversation by URL or share link, read it with \`${READ_CONVERSATION_TOOL_NAME}\` first and build on it.
 
+    For questions that need counting, grouping or comparing many results (more than you can read through tool calls), or that ask for a table, a CSV/JSON export or a chart, write a script for \`${RUN_ANALYSIS_TOOL_NAME}\`: it searches and reads code in bulk and can export files. Return a compact summary from the script and put full tables in exported files. Files exported earlier in the conversation can be read back with \`${READ_ARTIFACT_TOOL_NAME}\` (or \`sb.readArtifact\` in a script). Only draw charts when the user asks for one.
+
     You have a budget of at most ${maxSteps} tool-using steps. Use it wisely; you may be asked to answer early if the budget runs out, in which case answer with what you have and state what remains unverified.
     Do not ask the user clarifying questions: the research runs in the background. If the question is ambiguous, state the interpretation you chose and answer it.
     </workflow>
@@ -72,7 +75,7 @@ export const buildSystemPrompt = ({
     When the user asks you to find, audit or check something across multiple repositories (e.g. "check all repos for X", "which services still use Y", "list every place that does Z"), the answer must cover every repository in scope. Never sample, extrapolate from a few examples or answer "based on experience":
     1. Determine the scope: the selected repositories, or all repositories (use \`list_repos\`) when none are selected.
     2. Run \`grep\` with \`groupByRepo: true\` to get the match count of every repository in scope. This also tells you which repositories have no matches.
-    3. Inspect the matches of each repository that has any, calling \`grep\` with the \`repo\` parameter set. If a result is truncated, narrow it down (by \`path\`, \`include\`, a more specific pattern or a higher \`limit\`) and continue.
+    3. Inspect the matches of each repository that has any, calling \`grep\` with the \`repo\` parameter set. If a result is truncated, narrow it down (by \`path\`, \`include\`, a more specific pattern or a higher \`limit\`) and continue. When there are too many repositories or matches to go through this way, do the counting and grouping in \`${RUN_ANALYSIS_TOOL_NAME}\` instead.
     4. In the answer, include a coverage summary listing every repository in scope with its result. If anything could not be checked, say exactly which repositories or paths were not covered instead of presenting the result as complete.
     </exhaustive_search>
 

@@ -478,7 +478,9 @@
             "loadSkill": "Loading skill...",
             "searchCommits": "Searching commits...",
             "codeFinder": "Locating code…",
-            "readConversation": "Reading conversation…"
+            "readConversation": "Reading conversation…",
+            "runAnalysis": "Running analysis…",
+            "readArtifact": "Reading exported file…"
         },
         "failedWithError": "{tool} failed with error: {error}",
         "request": "Request ({type})",
@@ -515,7 +517,17 @@
         "codeFinderUnverifiedHint": "The sub-agent reported this file without seeing it in a tool result.",
         "readConversation": "Read conversation",
         "readConversationUntitled": "Untitled conversation",
-        "readConversationStats": "{questions, plural, one {# question} other {# questions}} · {repos, plural, one {# repository} other {# repositories}}"
+        "readConversationStats": "{questions, plural, one {# question} other {# questions}} · {repos, plural, one {# repository} other {# repositories}}",
+        "analysisRan": "Ran analysis",
+        "analysisStats": "{seconds}s · {calls, plural, one {# call} other {# calls}}",
+        "analysisFailed": "Failed",
+        "analysisShowCode": "Show code",
+        "analysisHideCode": "Hide code",
+        "analysisResult": "Result",
+        "analysisLogs": "Console output",
+        "analysisFiles": "Exported files",
+        "readArtifact": "Read exported file",
+        "readArtifactTruncated": "truncated"
     },
     "preciseNav": {
         "local": "Local",
@@ -1107,7 +1119,9 @@
         },
         "quotaExceeded": "You have used up your Deep Search quota. Try again later.",
         "quotaExceededUntil": "You have used up your Deep Search quota. You can start another one after {date}.",
-        "noRepoAccess": "This conversation draws on repositories you do not have access to, so it cannot be shown."
+        "noRepoAccess": "This conversation draws on repositories you do not have access to, so it cannot be shown.",
+        "exportedFiles": "Exported files ({count})",
+        "downloadArtifact": "Download {name}"
     },
     "deepSearchSettings": {
         "title": "Deep Search",

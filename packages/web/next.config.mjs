@@ -13,6 +13,10 @@ const nextConfig = {
     // @see: https://env.t3.gg/docs/nextjs#create-your-schema
     transpilePackages: ["@t3-oss/env-core"],
 
+    // The QuickJS sandbox ships its WebAssembly inlined in a large CommonJS file:
+    // load it from node_modules instead of bundling it.
+    serverExternalPackages: ["quickjs-emscripten-core", "@jitl/quickjs-singlefile-cjs-release-sync"],
+
     async rewrites() {
         return [
             // Expose OAuth discovery documents at canonical RFC paths (without /api/ee prefix)

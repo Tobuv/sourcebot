@@ -15,6 +15,7 @@ import { __unsafePrisma } from "@/prisma";
 import { checkDeepSearchAccess, DeepSearchAccessContext, EntitlementUsage, getEffectivePermissions, getEntitlementUsage } from "./access";
 import { getLatestSnapshot, publishSnapshot } from "./runtime/events";
 import { getLedgerRepos } from "./runtime/ledger";
+import { deleteArtifactFiles, readArtifactContent } from "./artifacts/artifacts.server";
 import { findInaccessibleRepoAccess, repoAccessDenied } from "./repoAccess";
 import type {
     AddQuestionRequest,
@@ -475,8 +476,44 @@ export const deleteConversation = (conversationId: string) => sew(() =>
         }
         await cancelActiveQuestions(ctx, conversation);
         await ctx.prisma.deepSearchConversation.delete({ where: { id: conversationId } });
+        // Rows are deleted by cascade; the stored files are not.
+        await deleteArtifactFiles(conversation.questions.flatMap((question) => question.artifacts.map((artifact) => artifact.storageKey)));
         await audit(ctx, 'deepsearch.deleted', conversationId);
         return { deleted: true };
+    }));
+
+/**
+ * Returns an artifact and its content if the caller may view its
+ * conversation (as the owner, a user it was shared with, or with the share
+ * token). The same repository checks as for the conversation apply.
+ */
+export const getArtifactForViewer = ({ artifactId, shareToken }: { artifactId: string, shareToken?: string }) => sew(() =>
+    withOptionalAuth(async (ctx) => {
+        const denied = await checkDeepSearchAccess(ctx, 'read');
+        if (denied) {
+            return denied;
+        }
+        const artifact = await __unsafePrisma.deepSearchArtifact.findFirst({
+            where: { id: artifactId, question: { conversation: { orgId: ctx.org.id } } },
+            include: { question: { select: { conversationId: true } } },
+        });
+        if (!artifact) {
+            return notFound('Artifact not found');
+        }
+        const viewable = await loadViewableConversation(ctx, shareToken
+            ? { shareToken }
+            : { conversationId: artifact.question.conversationId });
+        if ('statusCode' in viewable) {
+            return viewable;
+        }
+        if (viewable.conversation.id !== artifact.question.conversationId) {
+            return notFound('Artifact not found');
+        }
+        return {
+            name: artifact.name,
+            mimeType: artifact.mimeType,
+            content: await readArtifactContent(artifact),
+        };
     }));
 
 /**

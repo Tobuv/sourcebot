@@ -4377,6 +4377,91 @@
           }
         }
       }
+    },
+    "/api/v1/deepsearch/artifacts/{artifactId}": {
+      "get": {
+        "operationId": "getDeepSearchArtifact",
+        "tags": [
+          "Deep Search"
+        ],
+        "summary": "Download an exported file",
+        "description": "Downloads a file (CSV, TSV, JSON, SVG, text or Markdown) exported by an analysis. Requires access to the conversation; viewers of a shared conversation pass its share token.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "artifactId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "description": "The share token, when viewing a shared conversation."
+            },
+            "required": false,
+            "description": "The share token, when viewing a shared conversation.",
+            "name": "shareToken",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "1"
+              ],
+              "description": "Serve the file as an attachment."
+            },
+            "required": false,
+            "description": "Serve the file as an attachment.",
+            "name": "download",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The file content.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicApiServiceError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "No access to a repository the conversation draws on (DEEPSEARCH_REPO_ACCESS_DENIED).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicApiServiceError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The file does not exist or you do not have access to its conversation.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicApiServiceError"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   }
 }

@@ -28,6 +28,8 @@ import { LoadSkillToolComponent } from './tools/loadSkillToolComponent';
 import { McpToolComponent } from './tools/mcpToolComponent';
 import { CodeFinderToolComponent } from './tools/codeFinderToolComponent';
 import { ReadConversationToolComponent } from './tools/readConversationToolComponent';
+import { RunAnalysisToolComponent } from './tools/runAnalysisToolComponent';
+import { ReadArtifactToolComponent } from './tools/readArtifactToolComponent';
 import { ToolOutputGuard } from './tools/toolOutputGuard';
 import { useTranslations } from "next-intl";
 
@@ -361,6 +363,24 @@ export const StepPartRenderer = ({ part }: { part: SBChatMessagePart }) => {
                     loadingText={tTools('loading.readConversation')}
                 >
                     {(output) => <ReadConversationToolComponent {...output} />}
+                </ToolOutputGuard>
+            )
+        case 'tool-run_analysis':
+            return (
+                <ToolOutputGuard
+                    part={part}
+                    loadingText={tTools('loading.runAnalysis')}
+                >
+                    {(output) => <RunAnalysisToolComponent {...output} />}
+                </ToolOutputGuard>
+            )
+        case 'tool-read_artifact':
+            return (
+                <ToolOutputGuard
+                    part={part}
+                    loadingText={tTools('loading.readArtifact')}
+                >
+                    {(output) => <ReadArtifactToolComponent {...output} />}
                 </ToolOutputGuard>
             )
         case 'data-source':

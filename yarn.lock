@@ -3034,6 +3034,22 @@ __metadata:
   languageName: node
   linkType: hard
 
+"@jitl/quickjs-ffi-types@npm:0.32.0":
+  version: 0.32.0
+  resolution: "@jitl/quickjs-ffi-types@npm:0.32.0"
+  checksum: 10c0/80a35558d1d466115366999cebde2aa5aa3f78297d69db1d3c662f021e39ec3b2d89b6b8b85d4defa41a4ea24b94a6fd528ddc227cd2e67fb16edb3b43a9e84f
+  languageName: node
+  linkType: hard
+
+"@jitl/quickjs-singlefile-cjs-release-sync@npm:0.32.0":
+  version: 0.32.0
+  resolution: "@jitl/quickjs-singlefile-cjs-release-sync@npm:0.32.0"
+  dependencies:
+    "@jitl/quickjs-ffi-types": "npm:0.32.0"
+  checksum: 10c0/433d506e92947076772b9a3651de9f668c43a0b80b1327541e0d3610052a70be30a804315bb307797caa0483400bc4682287d6d59376bd034ea3f4ec336d2835
+  languageName: node
+  linkType: hard
+
 "@jridgewell/gen-mapping@npm:^0.3.12":
   version: 0.3.13
   resolution: "@jridgewell/gen-mapping@npm:0.3.13"
@@ -8819,6 +8835,7 @@ __metadata:
     "@hookform/resolvers": "npm:^3.9.0"
     "@iconify/react": "npm:^5.1.0"
     "@iizukak/codemirror-lang-wgsl": "npm:^0.3.0"
+    "@jitl/quickjs-singlefile-cjs-release-sync": "npm:0.32.0"
     "@modelcontextprotocol/sdk": "npm:^1.29.0"
     "@openrouter/ai-sdk-provider": "npm:^2.2.3"
     "@opentelemetry/api-logs": "npm:^0.203.0"
@@ -8948,6 +8965,7 @@ __metadata:
     postcss: "npm:^8.5.10"
     pretty-bytes: "npm:^6.1.1"
     psl: "npm:^1.15.0"
+    quickjs-emscripten-core: "npm:0.32.0"
     raw-loader: "npm:^4.0.2"
     react: "npm:19.2.4"
     react-day-picker: "npm:^9.14.0"
@@ -19615,6 +19633,15 @@ __metadata:
   version: 1.2.3
   resolution: "queue-microtask@npm:1.2.3"
   checksum: 10c0/900a93d3cdae3acd7d16f642c29a642aea32c2026446151f0778c62ac089d4b8e6c986811076e1ae180a694cedf077d453a11b58ff0a865629a4f82ab558e102
+  languageName: node
+  linkType: hard
+
+"quickjs-emscripten-core@npm:0.32.0":
+  version: 0.32.0
+  resolution: "quickjs-emscripten-core@npm:0.32.0"
+  dependencies:
+    "@jitl/quickjs-ffi-types": "npm:0.32.0"
+  checksum: 10c0/3d38df2cc6408b4bd343a955b5f435f0b26b5ed2692f0f878d5dbe1fa5bcc7e9ae0e914ea2cea04e4abd3a03691d3e4ee0e6244b9ce761374c73bf132b2c3958
   languageName: node
   linkType: hard
 
