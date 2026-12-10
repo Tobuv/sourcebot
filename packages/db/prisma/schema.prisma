@@ -301,6 +301,7 @@ model Org {
   deepSearchConversations DeepSearchConversation[]
   deepSearchGuidance      DeepSearchGuidance[]
   deepSearchEntitlements  DeepSearchEntitlement[]
+  deepSearchUsageEvents   DeepSearchUsageEvent[]
 }
 
 enum OrgRole {
@@ -390,6 +391,7 @@ model User {
   deepSearchGuidance            DeepSearchGuidance[]
   deepSearchEntitlementGrants   DeepSearchEntitlementGrant[]
   deepSearchPermissionOverride  DeepSearchPermissionOverride?
+  deepSearchUsageEvents         DeepSearchUsageEvent[]
 
   /// The search scopes (repositories and search contexts) Deep Search preselects
   /// for this user. A JSON array of SearchScope objects.
@@ -800,8 +802,9 @@ model DeepSearchConversation {
   /// redirect old `/chat/{id}` links and to make the migration idempotent.
   legacyChatId String? @unique
 
-  questions  DeepSearchQuestion[]
-  sharedWith DeepSearchConversationAccess[]
+  questions    DeepSearchQuestion[]
+  sharedWith   DeepSearchConversationAccess[]
+  slackThreads DeepSearchSlackThread[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -966,4 +969,48 @@ model DeepSearchPermissionOverride {
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+}
+
+/// Deep Search usage that is not a question, e.g. a code_finder call made
+/// through MCP. Counts towards entitlements with its weight.
+model DeepSearchUsageEvent {
+  id String @id @default(cuid())
+
+  org    Org    @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  orgId  Int
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId String
+
+  /// What was used, e.g. `code_finder`.
+  kind   String
+  /// Where the request came from, e.g. `mcp`.
+  source String
+  /// How much the event counts towards entitlements (a question counts 1).
+  weight Float
+
+  inputTokens  Int @default(0)
+  outputTokens Int @default(0)
+
+  createdAt DateTime @default(now())
+
+  @@index([userId, createdAt])
+}
+
+/// A Slack thread in which a Deep Search conversation takes place: mentions of
+/// the bot in the thread become follow-up questions, and answers are posted to it.
+model DeepSearchSlackThread {
+  id String @id @default(cuid())
+
+  conversation   DeepSearchConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  conversationId String
+
+  teamId    String
+  channelId String
+  /// The `ts` of the thread's root message.
+  threadTs  String
+
+  createdAt DateTime @default(now())
+
+  @@unique([teamId, channelId, threadTs])
+  @@index([conversationId])
 }

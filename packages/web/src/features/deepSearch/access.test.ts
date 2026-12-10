@@ -53,4 +53,14 @@ describe('computeEntitlementUsage', () => {
         const usage = computeEntitlementUsage(daily, null, [], NOW);
         expect(usage).toMatchObject({ used: 0, resetsAt: undefined });
     });
+
+    test('adds weighted events (e.g. code_finder) to the questions', () => {
+        const usage = computeEntitlementUsage(daily, null, [ago(HOUR)], NOW, [
+            { createdAt: ago(2 * HOUR), weight: 0.1 },
+            { createdAt: ago(3 * HOUR), weight: 0.1 },
+            { createdAt: ago(30 * HOUR), weight: 0.1 },
+        ]);
+        expect(usage.used).toBe(1.2);
+        expect(usage.resetsAt).toEqual(new Date(ago(3 * HOUR).getTime() + WINDOW_MS.DAY));
+    });
 });

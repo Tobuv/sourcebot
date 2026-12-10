@@ -289,6 +289,12 @@ const options = {
         DEEPSEARCH_MAX_TOKENS: numberSchema.default(4_000_000),
         // Fraction of any budget (steps / tokens / duration) after which the agent must answer.
         DEEPSEARCH_ANSWER_PHASE_THRESHOLD: numberSchema.default(0.85),
+        // Slack integration: mention the Slack app in a channel to ask Deep Search. Enabled when both are set.
+        // @see: docs/docs/features/deep-search/slack.mdx
+        DEEPSEARCH_SLACK_BOT_TOKEN: z.string().optional(),
+        DEEPSEARCH_SLACK_SIGNING_SECRET: z.string().optional(),
+        // Base URL of the Slack Web API (override for testing or proxies).
+        DEEPSEARCH_SLACK_API_URL: z.string().url().default('https://slack.com/api'),
 
         DEBUG_WRITE_CHAT_MESSAGES_TO_FILE: booleanSchema.default('false'),
         DEBUG_ENABLE_REACT_SCAN: booleanSchema.default('false'),

@@ -1,0 +1,82 @@
+---
+title: Deep Search over MCP
+sidebarTitle: MCP
+---
+
+The [Sourcebot MCP server](/docs/features/mcp-server) exposes Deep Search to MCP clients such as Claude Code, Cursor or Copilot, so that coding agents can hand complex questions about your codebase to Deep Search.
+
+## Endpoints
+
+| Endpoint | Tools |
+|:---|:---|
+| `/api/mcp` | Every tool: code search and navigation tools, and the Deep Search tools below. |
+| `/api/mcp/deepsearch` | Only the Deep Search tools. Use it when the client already has other code tools, to keep its tool list short. |
+
+Both endpoints use the Streamable HTTP transport and the same [authorization](/docs/features/mcp-server#authorization) (OAuth or API key). For example, with Claude Code:
+
+```sh
+claude mcp add --transport http sourcebot-deepsearch https://sb.example.com/api/mcp/deepsearch \
+    --header "Authorization: Bearer <api key>"
+```
+
+## Tools
+
+The tools run as the authenticated user, with their [Deep Search permissions](/docs/features/deep-search/administration#permissions) and quota. A tool is only listed when the user may use it: `deepsearch_read` and `deepsearch_list` need permission to view Deep Searches, `deepsearch` and `code_finder` need permission to run them. When Deep Search is turned off, or the client is not signed in, no Deep Search tool is listed.
+
+### `deepsearch`
+
+Asks Deep Search a question, in a new conversation or as a follow-up in an existing one. Research typically takes one to five minutes: the tool waits up to about 50 seconds for the answer, and otherwise returns the conversation id so that the client can call `deepsearch_read` later.
+
+| Name | Required | Description |
+|:---|:---|:---|
+| `question` | yes | The question to research. |
+| `conversation` | no | The id or URL of one of your conversations to ask a follow-up question in. |
+| `repos` | no | Repositories to limit a new conversation to (e.g. `github.com/org/repo`). Defaults to every repository you can access. |
+| `wait` | no | Whether to wait for the answer (default: `true`). |
+
+The answer is returned as Markdown in which citations are links to the code. Questions use the language model of your most recent conversation (or the configured default) and count towards your quota like questions asked in the app.
+
+### `deepsearch_read`
+
+Reads a conversation: every question with its answer, exported files and the sources consulted, or the progress of a question that is still running.
+
+| Name | Required | Description |
+|:---|:---|:---|
+| `conversation` | yes | The conversation id, its URL, or a share link. |
+
+Share links work for anyone who can open them in the app (see [Sharing](/docs/features/deep-search/sharing)).
+
+### `deepsearch_list`
+
+Lists your own conversations, most recently updated first.
+
+| Name | Required | Description |
+|:---|:---|:---|
+| `query` | no | Only list conversations whose title, questions or answers contain this text (at least 3 characters). |
+| `limit` | no | Maximum number of conversations (1–50, default: 20). |
+
+### `code_finder`
+
+Locates code in one repository with the Code Finder sub-agent and returns a summary with the relevant files and line ranges. It is faster and cheaper than a full Deep Search: each call counts as a tenth of a question towards your quota.
+
+| Name | Required | Description |
+|:---|:---|:---|
+| `query` | yes | What to locate, in natural language. |
+| `repo` | yes | The repository to search (e.g. `github.com/org/repo`). |
+| `revision` | no | Branch, tag or commit. Defaults to the default branch. |
+
+## Disabling tools
+
+To hide tools from every MCP client, list them in the [config file](/docs/configuration/config-file):
+
+```json
+{
+    "mcp": {
+        "tools": {
+            "disabled": ["code_finder", "deepsearch"]
+        }
+    }
+}
+```
+
+This applies to both endpoints and to any tool of the MCP server, not only the Deep Search tools.

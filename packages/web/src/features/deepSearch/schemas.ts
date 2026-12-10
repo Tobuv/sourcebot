@@ -9,7 +9,7 @@ export const createConversationRequestSchema = z.object({
     searchScopes: z.array(searchScopeSchema).optional().describe("Repositories and search contexts to limit the research to. Defaults to every repository you can access."),
     repos: z.array(z.string()).optional().describe("Shorthand for repository search scopes (repository names, e.g. `github.com/org/repo`)."),
     mentions: z.array(mentionSchema).optional().describe("Repositories and files @-mentioned in the question."),
-    languageModelKey: z.string().optional().describe("The language model to use. Defaults to the configured Deep Search model."),
+    languageModelKey: z.string().optional().describe("The language model to use. Defaults to the model of your most recent conversation, or else the configured Deep Search model."),
 });
 export type CreateConversationRequest = z.infer<typeof createConversationRequestSchema>;
 

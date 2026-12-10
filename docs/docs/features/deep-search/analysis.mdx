@@ -1,0 +1,43 @@
+---
+title: Batch analysis and exported files
+sidebarTitle: Batch analysis
+---
+
+Some questions need more than a few searches: "count the TODO comments per repository and language", "which services still call the v1 API, as a CSV", "plot the number of commits per month". For these, the Deep Search agent writes a short JavaScript program that runs in a sandbox, processes thousands of results, and can export files.
+
+Each analysis appears as a step of the research, with its description, code, result, console output and exported files. Exported files are listed below the answer and can be downloaded or, for SVG charts, previewed.
+
+## What the sandbox can do
+
+Programs run in [QuickJS](https://bellard.org/quickjs/) inside WebAssembly. They have no access to the file system, the network, environment variables or the host process. They can only call the following functions, which run as the user who asked the question, within the conversation's search scope:
+
+| Function | Description |
+|:---|:---|
+| `sb.search(query, options)` | Code search (up to 10,000 matches). |
+| `sb.readFile(repo, path, ref)` | Reads a file (up to 1 MB). |
+| `sb.listRepos(filter)` | Lists repositories. |
+| `sb.findDefinitions(symbol, options)` / `sb.findReferences(symbol, options)` | Code navigation. |
+| `sb.listCommits(repo, options)` | Commit history (up to 1,000 commits). |
+| `sb.writeFile(name, content)` | Exports a file. |
+| `sb.readArtifact(idOrName)` | Reads a file exported earlier in the conversation. |
+
+Searches and files read by a program are listed in the answer's sources like any other search.
+
+## Limits
+
+| Limit | Value |
+|:---|:---|
+| Memory | 128 MB per run |
+| CPU time | 60 seconds per run |
+| Wall time | 5 minutes per run |
+| Host function calls | 500 per run |
+| Analyses | 30 per question |
+| Exported files | `.csv`, `.tsv`, `.json`, `.svg`, `.txt`, `.md`; up to 5 MB each and 20 per question |
+
+## Exported files
+
+Exported files belong to the conversation: whoever can open the conversation (including through a [share link](/docs/features/deep-search/sharing)) can download them. They are also available to follow-up questions, so you can ask the agent to refine or chart a CSV it exported earlier.
+
+Files are stored in `DATA_CACHE_DIR/deepsearch/artifacts` and deleted with their conversation. They are served with a restrictive Content Security Policy, so an SVG cannot run scripts when opened.
+
+Files can also be downloaded through the REST API at `GET /api/v1/deepsearch/artifacts/{id}`, and are listed by the MCP tool [`deepsearch_read`](/docs/features/deep-search/mcp#deepsearch_read).

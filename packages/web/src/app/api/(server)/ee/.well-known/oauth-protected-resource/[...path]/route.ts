@@ -7,7 +7,8 @@ import { OAUTH_NOT_SUPPORTED_ERROR_MESSAGE } from '@/ee/features/oauth/constants
 // For a resource at /api/mcp, the well-known URI is /.well-known/oauth-protected-resource/api/mcp.
 // @see: https://datatracker.ietf.org/doc/html/rfc9728#section-3
 const PROTECTED_RESOURCES = new Set([
-    'api/mcp'
+    'api/mcp',
+    'api/mcp/deepsearch',
 ]);
 
 // eslint-disable-next-line authz/require-auth-wrapper -- RFC 9728 public metadata endpoint

@@ -62,6 +62,21 @@ The following environment variables allow you to configure your Sourcebot deploy
 | `DISABLE_API_KEY_USAGE_FOR_NON_OWNER_USERS` | `false` | <p>When enabled, only organization owners can create or use API keys. Non-owner members will receive a `403` error if they attempt to create or authenticate with an API key. If you only want to restrict creation (not usage), use `DISABLE_API_KEY_CREATION_FOR_NON_OWNER_USERS` instead.</p> |
 
 
+### Deep Search Environment Variables
+| Variable | Default | Description |
+| :------- | :------ | :---------- |
+| `DEEPSEARCH_WORKER_ENABLED` | `true` | <p>Whether this instance runs Deep Search research. Set to `false` on instances that should only serve the web app when dedicated instances run the research.</p> |
+| `DEEPSEARCH_WORKER_CONCURRENCY` | `4` | <p>Number of questions researched at the same time by each instance.</p> |
+| `DEEPSEARCH_MAX_CONCURRENT_RUNS_PER_USER` | `2` | <p>Number of questions a user can have running at the same time.</p> |
+| `DEEPSEARCH_MAX_STEP_COUNT` | `150` | <p>Maximum number of steps of a question.</p> |
+| `DEEPSEARCH_MAX_TOKENS` | `4000000` | <p>Maximum number of tokens (input and output) used by a question, including sub-agents.</p> |
+| `DEEPSEARCH_MAX_DURATION_MS` | `900000` (15 minutes) | <p>Maximum duration of a question.</p> |
+| `DEEPSEARCH_ANSWER_PHASE_THRESHOLD` | `0.85` | <p>Fraction of any of the limits above after which the agent stops researching and answers.</p> |
+| `DEEPSEARCH_SLACK_BOT_TOKEN` | `-` | <p>Bot token of the [Slack app](/docs/features/deep-search/slack). The Slack integration is enabled when this and `DEEPSEARCH_SLACK_SIGNING_SECRET` are set.</p> |
+| `DEEPSEARCH_SLACK_SIGNING_SECRET` | `-` | <p>Signing secret of the [Slack app](/docs/features/deep-search/slack), used to verify requests from Slack.</p> |
+| `DEEPSEARCH_SLACK_API_URL` | `https://slack.com/api` | <p>Base URL of the Slack Web API, e.g. to go through a proxy.</p> |
+
+
 ### Review Agent Environment Variables
 | Variable | Default | Description |
 | :------- | :------ | :---------- |

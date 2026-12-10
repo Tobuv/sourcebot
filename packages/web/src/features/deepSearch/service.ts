@@ -158,7 +158,25 @@ const loadOwnedConversation = async (ctx: DeepSearchAccessContext, conversationI
     return conversation;
 };
 
-const resolveLanguageModelKey = async (requested: string | undefined): Promise<string | ServiceError> => {
+/**
+ * The key of the model of the user's most recent conversation, if that model
+ * is still configured. Used as the default for clients that do not choose a
+ * model (REST, MCP, Slack), so they use the model the user picked in the app.
+ */
+export const getLastUsedLanguageModelKey = async (ctx: Pick<DeepSearchAccessContext, 'org' | 'user'>, configuredKeys: string[]) => {
+    if (!ctx.user) {
+        return undefined;
+    }
+    const recent = await __unsafePrisma.deepSearchConversation.findMany({
+        where: { orgId: ctx.org.id, createdById: ctx.user.id, languageModelKey: { not: null } },
+        orderBy: { createdAt: 'desc' },
+        take: 10,
+        select: { languageModelKey: true },
+    });
+    return recent.map((conversation) => conversation.languageModelKey!).find((key) => configuredKeys.includes(key));
+};
+
+const resolveLanguageModelKey = async (ctx: DeepSearchAccessContext, requested: string | undefined): Promise<string | ServiceError> => {
     const models = await getConfiguredLanguageModels();
     if (models.length === 0) {
         return {
@@ -168,6 +186,10 @@ const resolveLanguageModelKey = async (requested: string | undefined): Promise<s
         };
     }
     if (!requested) {
+        const lastUsed = await getLastUsedLanguageModelKey(ctx, models.map(getLanguageModelKey));
+        if (lastUsed) {
+            return lastUsed;
+        }
         const preferred = models.find((model) => (model as { deepSearchRole?: string }).deepSearchRole === 'main') ?? models[0];
         return getLanguageModelKey(preferred);
     }
@@ -242,7 +264,7 @@ export const createConversation = (request: CreateConversationRequest, { source 
             return denied;
         }
 
-        const languageModelKey = await resolveLanguageModelKey(request.languageModelKey);
+        const languageModelKey = await resolveLanguageModelKey(ctx, request.languageModelKey);
         if (typeof languageModelKey !== 'string') {
             return languageModelKey;
         }
@@ -439,6 +461,10 @@ const cancelActiveQuestions = async (ctx: DeepSearchAccessContext, conversation:
                 sources: [],
                 stepCount: 0,
             }).catch(() => undefined);
+            // The worker never sees a question canceled before it started; tell Slack here.
+            void import('./slack/events.server')
+                .then(({ notifySlackQuestionFinished }) => notifySlackQuestionFinished(question.id))
+                .catch((error) => logger.warn(`Failed to notify Slack about ${question.id}`, error));
         }
     }
     return active.length;

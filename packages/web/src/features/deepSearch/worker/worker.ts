@@ -6,6 +6,7 @@ import { DEEPSEARCH_CANCEL_CHANNEL, DEEPSEARCH_QUEUE_NAME } from "../constants";
 import { createRedisConnection } from "../redis.server";
 import { publishSnapshot } from "../runtime/events";
 import { runQuestion } from "../runtime/runQuestion";
+import { notifySlackQuestionFinished } from "../slack/events.server";
 import type { DeepSearchJobData } from "./queue";
 
 const logger = createLogger('deepsearch-worker');
@@ -40,6 +41,8 @@ const processJob = async (job: Job<DeepSearchJobData>) => {
         await runQuestion(questionId, controller.signal);
     } finally {
         runningControllers.delete(questionId);
+        // Questions asked from Slack get their answer posted to the thread.
+        await notifySlackQuestionFinished(questionId).catch((error) => logger.error(`Failed to notify Slack about ${questionId}`, error));
     }
 };
 

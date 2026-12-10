@@ -21,7 +21,42 @@ Deep Search **uses a language model provider you configure**, so you control whe
 - **Runs as you.** The agent only reads repositories you have access to.
 - **Shows its work.** Each answer lists the searches the agent performed and the files it examined, and the details panel shows every step of the research.
 - **Follow-up questions.** Ask follow-up questions in the same conversation; the agent keeps the earlier questions and answers as context.
-- **Scope.** Limit a question to specific repositories or search contexts, and `@`-mention files to point the agent at them.
+- **Builds on earlier research.** Paste the link of another Deep Search conversation (or a share link) into a question and the agent reads it. It only sees conversations you can open, and verifies the claims it relies on.
+- **Scope.** Limit a question to specific repositories or search contexts, and `@`-mention files to point the agent at them. Repositories you recently committed to are suggested first. You can set [default search scopes](#preferences) for new conversations.
+- **Budget.** Each question is limited in steps, tokens and time (see the `DEEPSEARCH_*` [environment variables](/docs/configuration/environment-variables#deep-search-environment-variables)). Close to the limit, the agent stops researching and answers with what it found.
+
+## Tools of the agent
+
+Besides the code search and navigation tools also offered by the [MCP server](/docs/features/mcp-server), the agent can:
+
+- **Delegate to Code Finder.** A fast sub-agent that locates code in one repository (several searches and file reads) and reports the relevant files and line ranges. The agent uses it to keep its own context focused, often for several repositories in parallel. Code Finder uses the language model marked `deepSearchRole: "fast"`, if any.
+- **Run batch analyses.** For questions about many files or matches (inventories, counts, comparisons), the agent writes JavaScript that runs in a sandbox and can export CSV, JSON, SVG and other files. See [Batch analysis and exported files](/docs/features/deep-search/analysis).
+- **Use your MCP servers.** Tools of [MCP servers you connect](/docs/features/deep-search/mcp-servers) are available to the agent.
+
+## Guidance
+
+Give the agent standing instructions, such as conventions, terminology or where to look first, at three levels: global, workspace and personal. See [Guidance](/docs/features/deep-search/guidance).
+
+## Preferences
+
+In **Settings → Deep Search → Preferences**, choose the repositories and search contexts new conversations start with. When set, every new conversation in the app starts with this scope; changes made in a conversation do not change the default. Conversations created through the API, MCP or Slack are not affected.
+
+## Other ways to use Deep Search
+
+<Columns cols={2}>
+<Card title="MCP" icon="plug" href="/docs/features/deep-search/mcp" horizontal="true">
+    Ask Deep Search from Claude Code, Cursor and other MCP clients.
+</Card>
+<Card title="Slack" icon="slack" href="/docs/features/deep-search/slack" horizontal="true">
+    Mention the Slack app in a channel to ask a question.
+</Card>
+<Card title="REST API" icon="code" href="/docs/api-reference" horizontal="true">
+    Create conversations, poll or stream progress, and read answers.
+</Card>
+<Card title="Administration" icon="shield" href="/docs/features/deep-search/administration" horizontal="true">
+    Permissions, quotas and usage.
+</Card>
+</Columns>
 
 ## Sharing
 

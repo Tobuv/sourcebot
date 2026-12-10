@@ -1,0 +1,29 @@
+---
+title: Guidance
+---
+
+Guidance is standing instructions for the Deep Search agent, like an `AGENTS.md` file: conventions, terminology, where things live, which branch to prefer, or how to format answers. It is added to the agent's instructions for every question.
+
+There are three levels, combined in this order. When they conflict, the more specific level wins:
+
+| Level | Applies to | Set by |
+|:---|:---|:---|
+| Global | Every workspace of the instance | The `deepSearch.guidance` field of the [config file](/docs/configuration/config-file) |
+| Workspace | Every member of the workspace | Owners, in **Settings → Deep Search → Guidance** |
+| Personal | Only you | Each member, in **Settings → Deep Search → Guidance** |
+
+Each level can be up to 20,000 characters. Members who are not owners can read the workspace guidance but not change it.
+
+```json
+{
+    "deepSearch": {
+        "guidance": "Services live in `services/<name>`. Prefer the `main` branch. Our RPC framework is called Tobuv RPC."
+    }
+}
+```
+
+Guidance applies to questions asked from anywhere: the app, the API, [MCP](/docs/features/deep-search/mcp) and [Slack](/docs/features/deep-search/slack). Personal guidance is that of the person who asked the question.
+
+<Tip>
+Keep guidance short and factual. Facts about the code ("authentication lives in `pkg/auth`") help the agent find its way faster; long style guides mostly cost tokens.
+</Tip>

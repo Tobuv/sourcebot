@@ -1,0 +1,41 @@
+---
+title: Administration
+---
+
+Owners manage Deep Search in **Settings → Deep Search**. The same rules apply wherever Deep Search is used: the app, the [REST API](/docs/api-reference), [MCP](/docs/features/deep-search/mcp) and [Slack](/docs/features/deep-search/slack).
+
+## General
+
+- **Enable Deep Search.** When off, nobody can run or view Deep Searches, including through the API, and the MCP tools are hidden.
+- **Link sharing.** Lets owners of a conversation share it through a link. See [Sharing](/docs/features/deep-search/sharing).
+- **Default permissions by role.** Two permissions: **View** (open conversations) and **Run** (ask questions). By default, owners and members can do both and guests neither. Anonymous visitors can never use Deep Search.
+
+## Permissions
+
+On the **Members** tab, override the role defaults for individual members, for example to let only some members run Deep Searches.
+
+## Quotas
+
+Quotas limit how many questions a member can ask in a rolling window (an hour, a day, a week or 30 days).
+
+- The **default** quota applies to every member without an assigned quota. Without a default quota, members without an assigned quota are unlimited.
+- Assign a different quota to a member on the **Members** tab, which also shows their current usage and when it frees up.
+- **Reset usage** lets a member start again from zero without waiting for the window to pass.
+
+Every question counts as one, including follow-up questions and questions asked through the API, MCP or Slack. A [`code_finder`](/docs/features/deep-search/mcp#code_finder) MCP call counts as a tenth of a question. Questions that failed before the agent took a single step (for example because the language model was unreachable) do not count.
+
+Members also cannot run more than `DEEPSEARCH_MAX_CONCURRENT_RUNS_PER_USER` (default 2) questions at the same time.
+
+When a member is over their quota, new questions are rejected with HTTP status `429` and a message saying when they can ask again.
+
+## Usage
+
+The **Usage** tab shows, for the last 7, 30 or 90 days: the number of questions (completed, failed, canceled), tokens used, active users, average duration and number of steps, a daily chart, and breakdowns by source (app, API, MCP, Slack), by language model and by user.
+
+## Limits of a question
+
+Each question is limited by environment variables (see [Deep Search environment variables](/docs/configuration/environment-variables#deep-search-environment-variables)): steps (`DEEPSEARCH_MAX_STEP_COUNT`), tokens (`DEEPSEARCH_MAX_TOKENS`) and duration (`DEEPSEARCH_MAX_DURATION_MS`). When a question reaches `DEEPSEARCH_ANSWER_PHASE_THRESHOLD` (85% by default) of any limit, the agent stops researching and answers.
+
+## Audit log
+
+Creating, canceling, deleting and sharing conversations, as well as changes to settings, permissions, quotas and workspace guidance, are recorded in the [audit log](/docs/configuration/audit-logs).

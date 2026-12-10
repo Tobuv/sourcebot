@@ -91,7 +91,7 @@ export const getDeepSearchAdminData = async (): Promise<DeepSearchAdminData | Se
         const settings = getDeepSearchSettings(org);
         const now = new Date();
 
-        const [entitlements, memberships, overrides, grants, questions] = await Promise.all([
+        const [entitlements, memberships, overrides, grants, questions, usageEvents] = await Promise.all([
             __unsafePrisma.deepSearchEntitlement.findMany({
                 where: { orgId },
                 include: { _count: { select: { grants: true } } },
@@ -114,6 +114,10 @@ export const getDeepSearchAdminData = async (): Promise<DeepSearchAdminData | Se
                 },
                 select: { askedById: true, createdAt: true, inputTokens: true, outputTokens: true },
             }),
+            __unsafePrisma.deepSearchUsageEvent.findMany({
+                where: { orgId, createdAt: { gte: new Date(now.getTime() - STATS_WINDOW_MS) } },
+                select: { userId: true, createdAt: true, weight: true, inputTokens: true, outputTokens: true },
+            }),
         ]);
 
         const overrideByUser = new Map(overrides.map((override) => [override.userId, override]));
@@ -126,6 +130,12 @@ export const getDeepSearchAdminData = async (): Promise<DeepSearchAdminData | Se
             list.push(question);
             questionsByUser.set(question.askedById!, list);
         }
+        const eventsByUser = new Map<string, typeof usageEvents>();
+        for (const event of usageEvents) {
+            const list = eventsByUser.get(event.userId) ?? [];
+            list.push(event);
+            eventsByUser.set(event.userId, list);
+        }
 
         const members: AdminMember[] = memberships.map(({ user, role }) => {
             const override = overrideByUser.get(user.id);
@@ -133,6 +143,7 @@ export const getDeepSearchAdminData = async (): Promise<DeepSearchAdminData | Se
             const assigned = grant?.entitlementId ? entitlementById.get(grant.entitlementId) : undefined;
             const applied = assigned ?? defaultEntitlement;
             const userQuestions = questionsByUser.get(user.id) ?? [];
+            const userEvents = eventsByUser.get(user.id) ?? [];
             const base = settings.rolePermissions[role];
             return {
                 userId: user.id,
@@ -148,11 +159,11 @@ export const getDeepSearchAdminData = async (): Promise<DeepSearchAdminData | Se
                 },
                 assignedEntitlementId: assigned?.id ?? null,
                 usage: applied
-                    ? computeEntitlementUsage(applied, grant?.usageResetAt, userQuestions.map((question) => question.createdAt), now)
+                    ? computeEntitlementUsage(applied, grant?.usageResetAt, userQuestions.map((question) => question.createdAt), now, userEvents)
                     : undefined,
                 usageResetAt: grant?.usageResetAt ?? null,
                 recentQuestions: userQuestions.length,
-                recentTokens: userQuestions.reduce((sum, question) => sum + question.inputTokens + question.outputTokens, 0),
+                recentTokens: [...userQuestions, ...userEvents].reduce((sum, item) => sum + item.inputTokens + item.outputTokens, 0),
             };
         });
 

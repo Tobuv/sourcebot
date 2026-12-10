@@ -75,18 +75,28 @@ export const computeEntitlementUsage = (
     usageResetAt: Date | null | undefined,
     questionTimes: Date[],
     now: Date,
+    weightedEvents: WeightedUsageEvent[] = [],
 ): EntitlementUsage => {
     const from = getUsageWindowStart(entitlement.window, usageResetAt, now);
-    const counted = questionTimes.filter((time) => time >= from && time <= now).sort((a, b) => a.getTime() - b.getTime());
+    const inWindow = (time: Date) => time >= from && time <= now;
+    const counted = [
+        ...questionTimes.filter(inWindow).map((time) => ({ time, weight: 1 })),
+        ...weightedEvents.filter((event) => inWindow(event.createdAt) && event.weight > 0).map((event) => ({ time: event.createdAt, weight: event.weight })),
+    ].sort((a, b) => a.time.getTime() - b.time.getTime());
+    const used = counted.reduce((sum, event) => sum + event.weight, 0);
     return {
         entitlementId: entitlement.id,
         name: entitlement.name,
         limit: entitlement.limit,
         window: entitlement.window,
-        used: counted.length,
-        resetsAt: counted.length > 0 ? new Date(counted[0].getTime() + WINDOW_MS[entitlement.window]) : undefined,
+        // Weighted events can make usage fractional; round to avoid float noise.
+        used: Math.round(used * 100) / 100,
+        resetsAt: counted.length > 0 ? new Date(counted[0].time.getTime() + WINDOW_MS[entitlement.window]) : undefined,
     };
 };
+
+/** Usage that is not a question (e.g. a code_finder MCP call), counted with a weight. */
+export type WeightedUsageEvent = { createdAt: Date, weight: number };
 
 /** Questions that count towards entitlements: those that never ran because of an error on our side do not. */
 export const COUNTED_QUESTION_FILTER = { NOT: { state: 'ERROR' as const, stepCount: 0 } };
@@ -109,17 +119,24 @@ export const getEntitlementUsage = async (orgId: number, userId: string, now = n
         return undefined;
     }
 
-    const counted = await __unsafePrisma.deepSearchQuestion.findMany({
-        where: {
-            askedById: userId,
-            createdAt: { gte: getUsageWindowStart(entitlement.window, grant?.usageResetAt, now) },
-            conversation: { orgId },
-            ...COUNTED_QUESTION_FILTER,
-        },
-        select: { createdAt: true },
-    });
+    const from = getUsageWindowStart(entitlement.window, grant?.usageResetAt, now);
+    const [counted, events] = await Promise.all([
+        __unsafePrisma.deepSearchQuestion.findMany({
+            where: {
+                askedById: userId,
+                createdAt: { gte: from },
+                conversation: { orgId },
+                ...COUNTED_QUESTION_FILTER,
+            },
+            select: { createdAt: true },
+        }),
+        __unsafePrisma.deepSearchUsageEvent.findMany({
+            where: { userId, orgId, createdAt: { gte: from } },
+            select: { createdAt: true, weight: true },
+        }),
+    ]);
 
-    return computeEntitlementUsage(entitlement, grant?.usageResetAt, counted.map((question) => question.createdAt), now);
+    return computeEntitlementUsage(entitlement, grant?.usageResetAt, counted.map((question) => question.createdAt), now, events);
 };
 
 /**

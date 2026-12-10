@@ -21,6 +21,10 @@ Sourcebot MCP uses a [Streamable HTTP](https://modelcontextprotocol.io/specifica
 
 You can read more about the options in the [authorization](#authorization) section.
 
+<Tip>
+    A second endpoint, `/api/mcp/deepsearch`, serves only the Deep Search tools. See [Deep Search over MCP](/docs/features/deep-search/mcp).
+</Tip>
+
 <Note>
     If [anonymous access](https://docs.sourcebot.dev/docs/configuration/auth/access-settings#anonymous-access) is enabled on your Sourcebot instance, no OAuth token or API key is required. You can connect directly to the MCP endpoint without any authorization.
 </Note>
@@ -412,4 +416,22 @@ Parameters:
 |:---------|:---------|:------------|
 | `symbol` | yes | The symbol name to find references to. |
 | `repo` | yes | Repository name to scope the search to. Use the full name including host (e.g. `github.com/org/repo`). |
+
+### Deep Search tools
+
+`deepsearch`, `deepsearch_read`, `deepsearch_list` and `code_finder` let clients ask [Deep Search](/docs/features/deep-search/overview) questions and read its answers. They are listed only for users allowed to use Deep Search. See [Deep Search over MCP](/docs/features/deep-search/mcp) for their parameters.
+
+## Disabling tools
+
+To hide tools from every MCP client, list their names in the `mcp.tools.disabled` field of the [config file](/docs/configuration/config-file):
+
+```json
+{
+    "mcp": {
+        "tools": {
+            "disabled": ["get_diff", "code_finder"]
+        }
+    }
+}
+```
 

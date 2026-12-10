@@ -2739,7 +2739,7 @@
                   },
                   "languageModelKey": {
                     "type": "string",
-                    "description": "The language model to use. Defaults to the configured Deep Search model."
+                    "description": "The language model to use. Defaults to the model of your most recent conversation, or else the configured Deep Search model."
                   }
                 },
                 "required": [

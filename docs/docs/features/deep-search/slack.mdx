@@ -1,0 +1,57 @@
+---
+title: Deep Search in Slack
+sidebarTitle: Slack
+---
+
+Mention the Sourcebot Slack app in a channel to ask Deep Search a question. The app replies in the message's thread when the answer is ready; mention it again in the thread to ask a follow-up question in the same conversation.
+
+- **Runs as you.** Slack users are matched to Sourcebot users by email address. Questions run with that user's repository access, [Deep Search permissions and quota](/docs/features/deep-search/administration), exactly as in the app. Users without a Sourcebot account with the same email cannot ask questions.
+- **One conversation per thread.** The first mention in a thread starts a conversation, which you can also open in the app. Only the person who started it can ask follow-up questions in the thread; others can start their own by mentioning the app outside the thread.
+- **Answers in Slack.** Answers are converted to Slack formatting, with citations linking to the code in Sourcebot. Long answers are shortened, with a link to the full answer.
+
+<Warning>
+Answers are posted to the channel, where everyone in the channel can read them, including people who cannot access the repositories the answer is based on. Only add the app to channels whose members may see the code it answers about.
+</Warning>
+
+## Setup
+
+1. [Create a Slack app](https://api.slack.com/apps?new_app=1) from a manifest, replacing `sb.example.com` with the address of your Sourcebot instance:
+
+    ```yaml
+    display_information:
+      name: Sourcebot
+      description: Ask Deep Search about your code
+    features:
+      bot_user:
+        display_name: Sourcebot
+        always_online: true
+    oauth_config:
+      scopes:
+        bot:
+          - app_mentions:read
+          - chat:write
+          - users:read
+          - users:read.email
+    settings:
+      event_subscriptions:
+        request_url: https://sb.example.com/api/slack/events
+        bot_events:
+          - app_mention
+    ```
+
+    Sourcebot must be reachable from Slack at this address. Slack verifies the request URL once the environment variables below are set; if verification fails when you create the app, retry it in **Event Subscriptions** afterwards.
+
+2. Install the app to your workspace.
+
+3. Set the following [environment variables](/docs/configuration/environment-variables#deep-search-environment-variables) and restart Sourcebot:
+
+    | Variable | Value |
+    |:---|:---|
+    | `DEEPSEARCH_SLACK_BOT_TOKEN` | The **Bot User OAuth Token** (`xoxb-…`) from **OAuth & Permissions**. |
+    | `DEEPSEARCH_SLACK_SIGNING_SECRET` | The **Signing Secret** from **Basic Information**. |
+
+4. Invite the app to a channel (`/invite @Sourcebot`) and mention it with a question.
+
+## Security
+
+Every request to `/api/slack/events` must carry a valid Slack signature made with the signing secret and must be less than five minutes old; other requests are rejected. The endpoint returns `404` when the integration is not configured.

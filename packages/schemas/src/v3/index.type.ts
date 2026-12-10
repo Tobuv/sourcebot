@@ -64,6 +64,20 @@ export interface SourcebotConfig {
    */
   mcpServers?: McpServer[];
   /**
+   * Configures the MCP server exposed by Sourcebot at `/api/mcp` (all tools) and `/api/mcp/deepsearch` (Deep Search tools only).
+   */
+  mcp?: {
+    /**
+     * Configures the tools of the MCP server.
+     */
+    tools?: {
+      /**
+       * Names of MCP tools to hide from every client, e.g. `deepsearch` or `code_finder`.
+       */
+      disabled?: string[];
+    };
+  };
+  /**
    * Configures Deep Search.
    */
   deepSearch?: {

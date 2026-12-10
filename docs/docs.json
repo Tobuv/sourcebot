@@ -75,6 +75,11 @@
                                 "pages": [
                                     "docs/features/deep-search/overview",
                                     "docs/features/deep-search/sharing",
+                                    "docs/features/deep-search/guidance",
+                                    "docs/features/deep-search/analysis",
+                                    "docs/features/deep-search/mcp",
+                                    "docs/features/deep-search/slack",
+                                    "docs/features/deep-search/administration",
                                     "docs/features/deep-search/add-model-providers",
                                     "docs/features/deep-search/mcp-servers"
                                 ]
