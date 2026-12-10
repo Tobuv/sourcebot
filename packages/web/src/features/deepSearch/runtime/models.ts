@@ -37,9 +37,9 @@ export const resolveRunModels = async (languageModelKey: string | null | undefin
     }
 
     const mainConfig = (languageModelKey ? configured.find((model) => getLanguageModelKey(model) === languageModelKey) : undefined)
-        ?? configured.find((model) => (model as { deepSearchRole?: string }).deepSearchRole === 'main')
+        ?? configured.find((model) => model.deepSearchRole === 'main')
         ?? configured[0];
-    const fastConfig = configured.find((model) => (model as { deepSearchRole?: string }).deepSearchRole === 'fast')
+    const fastConfig = configured.find((model) => model.deepSearchRole === 'fast')
         ?? mainConfig;
 
     const main = await toRunModel(mainConfig);

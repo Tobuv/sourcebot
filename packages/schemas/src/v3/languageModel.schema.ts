@@ -18,6 +18,14 @@ const schema = {
           "type": "string",
           "description": "Optional display name."
         },
+        "deepSearchRole": {
+          "type": "string",
+          "enum": [
+            "main",
+            "fast"
+          ],
+          "description": "The role of this model in Deep Search. `main` marks the default model of the Deep Search agent (when the user does not pick one); `fast` marks the model used by sub-agents (e.g. Code Finder) and for generating titles. Without a `fast` model, the main model is used."
+        },
         "imageInput": {
           "type": "boolean",
           "default": false,
@@ -201,6 +209,14 @@ const schema = {
           "type": "string",
           "description": "Optional display name."
         },
+        "deepSearchRole": {
+          "type": "string",
+          "enum": [
+            "main",
+            "fast"
+          ],
+          "description": "The role of this model in Deep Search. `main` marks the default model of the Deep Search agent (when the user does not pick one); `fast` marks the model used by sub-agents (e.g. Code Finder) and for generating titles. Without a `fast` model, the main model is used."
+        },
         "imageInput": {
           "type": "boolean",
           "default": false,
@@ -344,6 +360,14 @@ const schema = {
           "type": "string",
           "description": "Optional display name."
         },
+        "deepSearchRole": {
+          "type": "string",
+          "enum": [
+            "main",
+            "fast"
+          ],
+          "description": "The role of this model in Deep Search. `main` marks the default model of the Deep Search agent (when the user does not pick one); `fast` marks the model used by sub-agents (e.g. Code Finder) and for generating titles. Without a `fast` model, the main model is used."
+        },
         "imageInput": {
           "type": "boolean",
           "default": false,
@@ -484,6 +508,14 @@ const schema = {
           "type": "string",
           "description": "Optional display name."
         },
+        "deepSearchRole": {
+          "type": "string",
+          "enum": [
+            "main",
+            "fast"
+          ],
+          "description": "The role of this model in Deep Search. `main` marks the default model of the Deep Search agent (when the user does not pick one); `fast` marks the model used by sub-agents (e.g. Code Finder) and for generating titles. Without a `fast` model, the main model is used."
+        },
         "imageInput": {
           "type": "boolean",
           "default": false,
@@ -595,6 +627,14 @@ const schema = {
         "displayName": {
           "type": "string",
           "description": "Optional display name."
+        },
+        "deepSearchRole": {
+          "type": "string",
+          "enum": [
+            "main",
+            "fast"
+          ],
+          "description": "The role of this model in Deep Search. `main` marks the default model of the Deep Search agent (when the user does not pick one); `fast` marks the model used by sub-agents (e.g. Code Finder) and for generating titles. Without a `fast` model, the main model is used."
         },
         "imageInput": {
           "type": "boolean",
@@ -725,6 +765,14 @@ const schema = {
           "type": "string",
           "description": "Optional display name."
         },
+        "deepSearchRole": {
+          "type": "string",
+          "enum": [
+            "main",
+            "fast"
+          ],
+          "description": "The role of this model in Deep Search. `main` marks the default model of the Deep Search agent (when the user does not pick one); `fast` marks the model used by sub-agents (e.g. Code Finder) and for generating titles. Without a `fast` model, the main model is used."
+        },
         "imageInput": {
           "type": "boolean",
           "default": false,
@@ -854,6 +902,14 @@ const schema = {
         "displayName": {
           "type": "string",
           "description": "Optional display name."
+        },
+        "deepSearchRole": {
+          "type": "string",
+          "enum": [
+            "main",
+            "fast"
+          ],
+          "description": "The role of this model in Deep Search. `main` marks the default model of the Deep Search agent (when the user does not pick one); `fast` marks the model used by sub-agents (e.g. Code Finder) and for generating titles. Without a `fast` model, the main model is used."
         },
         "imageInput": {
           "type": "boolean",
@@ -994,6 +1050,14 @@ const schema = {
           "type": "string",
           "description": "Optional display name."
         },
+        "deepSearchRole": {
+          "type": "string",
+          "enum": [
+            "main",
+            "fast"
+          ],
+          "description": "The role of this model in Deep Search. `main` marks the default model of the Deep Search agent (when the user does not pick one); `fast` marks the model used by sub-agents (e.g. Code Finder) and for generating titles. Without a `fast` model, the main model is used."
+        },
         "imageInput": {
           "type": "boolean",
           "default": false,
@@ -1111,6 +1175,14 @@ const schema = {
         "displayName": {
           "type": "string",
           "description": "Optional display name."
+        },
+        "deepSearchRole": {
+          "type": "string",
+          "enum": [
+            "main",
+            "fast"
+          ],
+          "description": "The role of this model in Deep Search. `main` marks the default model of the Deep Search agent (when the user does not pick one); `fast` marks the model used by sub-agents (e.g. Code Finder) and for generating titles. Without a `fast` model, the main model is used."
         },
         "imageInput": {
           "type": "boolean",
@@ -1243,6 +1315,14 @@ const schema = {
         "displayName": {
           "type": "string",
           "description": "Optional display name."
+        },
+        "deepSearchRole": {
+          "type": "string",
+          "enum": [
+            "main",
+            "fast"
+          ],
+          "description": "The role of this model in Deep Search. `main` marks the default model of the Deep Search agent (when the user does not pick one); `fast` marks the model used by sub-agents (e.g. Code Finder) and for generating titles. Without a `fast` model, the main model is used."
         },
         "imageInput": {
           "type": "boolean",
@@ -1414,6 +1494,14 @@ const schema = {
           "type": "string",
           "description": "Optional display name."
         },
+        "deepSearchRole": {
+          "type": "string",
+          "enum": [
+            "main",
+            "fast"
+          ],
+          "description": "The role of this model in Deep Search. `main` marks the default model of the Deep Search agent (when the user does not pick one); `fast` marks the model used by sub-agents (e.g. Code Finder) and for generating titles. Without a `fast` model, the main model is used."
+        },
         "imageInput": {
           "type": "boolean",
           "default": false,
@@ -1530,6 +1618,14 @@ const schema = {
           "type": "string",
           "description": "Optional display name."
         },
+        "deepSearchRole": {
+          "type": "string",
+          "enum": [
+            "main",
+            "fast"
+          ],
+          "description": "The role of this model in Deep Search. `main` marks the default model of the Deep Search agent (when the user does not pick one); `fast` marks the model used by sub-agents (e.g. Code Finder) and for generating titles. Without a `fast` model, the main model is used."
+        },
         "imageInput": {
           "type": "boolean",
           "default": false,
@@ -1643,6 +1739,14 @@ const schema = {
         "displayName": {
           "type": "string",
           "description": "Optional display name."
+        },
+        "deepSearchRole": {
+          "type": "string",
+          "enum": [
+            "main",
+            "fast"
+          ],
+          "description": "The role of this model in Deep Search. `main` marks the default model of the Deep Search agent (when the user does not pick one); `fast` marks the model used by sub-agents (e.g. Code Finder) and for generating titles. Without a `fast` model, the main model is used."
         },
         "imageInput": {
           "type": "boolean",
@@ -1827,6 +1931,14 @@ const schema = {
           "type": "string",
           "description": "Optional display name."
         },
+        "deepSearchRole": {
+          "type": "string",
+          "enum": [
+            "main",
+            "fast"
+          ],
+          "description": "The role of this model in Deep Search. `main` marks the default model of the Deep Search agent (when the user does not pick one); `fast` marks the model used by sub-agents (e.g. Code Finder) and for generating titles. Without a `fast` model, the main model is used."
+        },
         "imageInput": {
           "type": "boolean",
           "default": false,
@@ -1970,6 +2082,14 @@ const schema = {
           "type": "string",
           "description": "Optional display name."
         },
+        "deepSearchRole": {
+          "type": "string",
+          "enum": [
+            "main",
+            "fast"
+          ],
+          "description": "The role of this model in Deep Search. `main` marks the default model of the Deep Search agent (when the user does not pick one); `fast` marks the model used by sub-agents (e.g. Code Finder) and for generating titles. Without a `fast` model, the main model is used."
+        },
         "imageInput": {
           "type": "boolean",
           "default": false,
@@ -2110,6 +2230,14 @@ const schema = {
           "type": "string",
           "description": "Optional display name."
         },
+        "deepSearchRole": {
+          "type": "string",
+          "enum": [
+            "main",
+            "fast"
+          ],
+          "description": "The role of this model in Deep Search. `main` marks the default model of the Deep Search agent (when the user does not pick one); `fast` marks the model used by sub-agents (e.g. Code Finder) and for generating titles. Without a `fast` model, the main model is used."
+        },
         "imageInput": {
           "type": "boolean",
           "default": false,
@@ -2221,6 +2349,14 @@ const schema = {
         "displayName": {
           "type": "string",
           "description": "Optional display name."
+        },
+        "deepSearchRole": {
+          "type": "string",
+          "enum": [
+            "main",
+            "fast"
+          ],
+          "description": "The role of this model in Deep Search. `main` marks the default model of the Deep Search agent (when the user does not pick one); `fast` marks the model used by sub-agents (e.g. Code Finder) and for generating titles. Without a `fast` model, the main model is used."
         },
         "imageInput": {
           "type": "boolean",
@@ -2351,6 +2487,14 @@ const schema = {
           "type": "string",
           "description": "Optional display name."
         },
+        "deepSearchRole": {
+          "type": "string",
+          "enum": [
+            "main",
+            "fast"
+          ],
+          "description": "The role of this model in Deep Search. `main` marks the default model of the Deep Search agent (when the user does not pick one); `fast` marks the model used by sub-agents (e.g. Code Finder) and for generating titles. Without a `fast` model, the main model is used."
+        },
         "imageInput": {
           "type": "boolean",
           "default": false,
@@ -2480,6 +2624,14 @@ const schema = {
         "displayName": {
           "type": "string",
           "description": "Optional display name."
+        },
+        "deepSearchRole": {
+          "type": "string",
+          "enum": [
+            "main",
+            "fast"
+          ],
+          "description": "The role of this model in Deep Search. `main` marks the default model of the Deep Search agent (when the user does not pick one); `fast` marks the model used by sub-agents (e.g. Code Finder) and for generating titles. Without a `fast` model, the main model is used."
         },
         "imageInput": {
           "type": "boolean",
@@ -2620,6 +2772,14 @@ const schema = {
           "type": "string",
           "description": "Optional display name."
         },
+        "deepSearchRole": {
+          "type": "string",
+          "enum": [
+            "main",
+            "fast"
+          ],
+          "description": "The role of this model in Deep Search. `main` marks the default model of the Deep Search agent (when the user does not pick one); `fast` marks the model used by sub-agents (e.g. Code Finder) and for generating titles. Without a `fast` model, the main model is used."
+        },
         "imageInput": {
           "type": "boolean",
           "default": false,
@@ -2737,6 +2897,14 @@ const schema = {
         "displayName": {
           "type": "string",
           "description": "Optional display name."
+        },
+        "deepSearchRole": {
+          "type": "string",
+          "enum": [
+            "main",
+            "fast"
+          ],
+          "description": "The role of this model in Deep Search. `main` marks the default model of the Deep Search agent (when the user does not pick one); `fast` marks the model used by sub-agents (e.g. Code Finder) and for generating titles. Without a `fast` model, the main model is used."
         },
         "imageInput": {
           "type": "boolean",
@@ -2869,6 +3037,14 @@ const schema = {
         "displayName": {
           "type": "string",
           "description": "Optional display name."
+        },
+        "deepSearchRole": {
+          "type": "string",
+          "enum": [
+            "main",
+            "fast"
+          ],
+          "description": "The role of this model in Deep Search. `main` marks the default model of the Deep Search agent (when the user does not pick one); `fast` marks the model used by sub-agents (e.g. Code Finder) and for generating titles. Without a `fast` model, the main model is used."
         },
         "imageInput": {
           "type": "boolean",
@@ -3040,6 +3216,14 @@ const schema = {
           "type": "string",
           "description": "Optional display name."
         },
+        "deepSearchRole": {
+          "type": "string",
+          "enum": [
+            "main",
+            "fast"
+          ],
+          "description": "The role of this model in Deep Search. `main` marks the default model of the Deep Search agent (when the user does not pick one); `fast` marks the model used by sub-agents (e.g. Code Finder) and for generating titles. Without a `fast` model, the main model is used."
+        },
         "imageInput": {
           "type": "boolean",
           "default": false,
@@ -3155,6 +3339,14 @@ const schema = {
         "displayName": {
           "type": "string",
           "description": "Optional display name."
+        },
+        "deepSearchRole": {
+          "type": "string",
+          "enum": [
+            "main",
+            "fast"
+          ],
+          "description": "The role of this model in Deep Search. `main` marks the default model of the Deep Search agent (when the user does not pick one); `fast` marks the model used by sub-agents (e.g. Code Finder) and for generating titles. Without a `fast` model, the main model is used."
         },
         "imageInput": {
           "type": "boolean",

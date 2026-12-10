@@ -721,6 +721,10 @@ export interface AmazonBedrockLanguageModel {
    */
   displayName?: string;
   /**
+   * The role of this model in Deep Search. `main` marks the default model of the Deep Search agent (when the user does not pick one); `fast` marks the model used by sub-agents (e.g. Code Finder) and for generating titles. Without a `fast` model, the main model is used.
+   */
+  deepSearchRole?: "main" | "fast";
+  /**
    * Whether the model accepts image input. When true, users can attach images to Ask Sourcebot messages sent to this model.
    */
   imageInput?: boolean;
@@ -825,6 +829,10 @@ export interface AnthropicLanguageModel {
    */
   displayName?: string;
   /**
+   * The role of this model in Deep Search. `main` marks the default model of the Deep Search agent (when the user does not pick one); `fast` marks the model used by sub-agents (e.g. Code Finder) and for generating titles. Without a `fast` model, the main model is used.
+   */
+  deepSearchRole?: "main" | "fast";
+  /**
    * Whether the model accepts image input. When true, users can attach images to Ask Sourcebot messages sent to this model.
    */
   imageInput?: boolean;
@@ -883,6 +891,10 @@ export interface AzureLanguageModel {
    * Optional display name.
    */
   displayName?: string;
+  /**
+   * The role of this model in Deep Search. `main` marks the default model of the Deep Search agent (when the user does not pick one); `fast` marks the model used by sub-agents (e.g. Code Finder) and for generating titles. Without a `fast` model, the main model is used.
+   */
+  deepSearchRole?: "main" | "fast";
   /**
    * Whether the model accepts image input. When true, users can attach images to Ask Sourcebot messages sent to this model.
    */
@@ -943,6 +955,10 @@ export interface DeepSeekLanguageModel {
    */
   displayName?: string;
   /**
+   * The role of this model in Deep Search. `main` marks the default model of the Deep Search agent (when the user does not pick one); `fast` marks the model used by sub-agents (e.g. Code Finder) and for generating titles. Without a `fast` model, the main model is used.
+   */
+  deepSearchRole?: "main" | "fast";
+  /**
    * Whether the model accepts image input. When true, users can attach images to Ask Sourcebot messages sent to this model.
    */
   imageInput?: boolean;
@@ -985,6 +1001,10 @@ export interface GoogleGenerativeAILanguageModel {
    * Optional display name.
    */
   displayName?: string;
+  /**
+   * The role of this model in Deep Search. `main` marks the default model of the Deep Search agent (when the user does not pick one); `fast` marks the model used by sub-agents (e.g. Code Finder) and for generating titles. Without a `fast` model, the main model is used.
+   */
+  deepSearchRole?: "main" | "fast";
   /**
    * Whether the model accepts image input. When true, users can attach images to Ask Sourcebot messages sent to this model.
    */
@@ -1037,6 +1057,10 @@ export interface GoogleVertexAnthropicLanguageModel {
    */
   displayName?: string;
   /**
+   * The role of this model in Deep Search. `main` marks the default model of the Deep Search agent (when the user does not pick one); `fast` marks the model used by sub-agents (e.g. Code Finder) and for generating titles. Without a `fast` model, the main model is used.
+   */
+  deepSearchRole?: "main" | "fast";
+  /**
    * Whether the model accepts image input. When true, users can attach images to Ask Sourcebot messages sent to this model.
    */
   imageInput?: boolean;
@@ -1087,6 +1111,10 @@ export interface GoogleVertexLanguageModel {
    * Optional display name.
    */
   displayName?: string;
+  /**
+   * The role of this model in Deep Search. `main` marks the default model of the Deep Search agent (when the user does not pick one); `fast` marks the model used by sub-agents (e.g. Code Finder) and for generating titles. Without a `fast` model, the main model is used.
+   */
+  deepSearchRole?: "main" | "fast";
   /**
    * Whether the model accepts image input. When true, users can attach images to Ask Sourcebot messages sent to this model.
    */
@@ -1147,6 +1175,10 @@ export interface MistralLanguageModel {
    */
   displayName?: string;
   /**
+   * The role of this model in Deep Search. `main` marks the default model of the Deep Search agent (when the user does not pick one); `fast` marks the model used by sub-agents (e.g. Code Finder) and for generating titles. Without a `fast` model, the main model is used.
+   */
+  deepSearchRole?: "main" | "fast";
+  /**
    * Whether the model accepts image input. When true, users can attach images to Ask Sourcebot messages sent to this model.
    */
   imageInput?: boolean;
@@ -1189,6 +1221,10 @@ export interface OpenAILanguageModel {
    * Optional display name.
    */
   displayName?: string;
+  /**
+   * The role of this model in Deep Search. `main` marks the default model of the Deep Search agent (when the user does not pick one); `fast` marks the model used by sub-agents (e.g. Code Finder) and for generating titles. Without a `fast` model, the main model is used.
+   */
+  deepSearchRole?: "main" | "fast";
   /**
    * Whether the model accepts image input. When true, users can attach images to Ask Sourcebot messages sent to this model.
    */
@@ -1240,6 +1276,10 @@ export interface OpenAICompatibleLanguageModel {
    * Optional display name.
    */
   displayName?: string;
+  /**
+   * The role of this model in Deep Search. `main` marks the default model of the Deep Search agent (when the user does not pick one); `fast` marks the model used by sub-agents (e.g. Code Finder) and for generating titles. Without a `fast` model, the main model is used.
+   */
+  deepSearchRole?: "main" | "fast";
   /**
    * Whether the model accepts image input. When true, users can attach images to Ask Sourcebot messages sent to this model.
    */
@@ -1314,6 +1354,10 @@ export interface OpenRouterLanguageModel {
    */
   displayName?: string;
   /**
+   * The role of this model in Deep Search. `main` marks the default model of the Deep Search agent (when the user does not pick one); `fast` marks the model used by sub-agents (e.g. Code Finder) and for generating titles. Without a `fast` model, the main model is used.
+   */
+  deepSearchRole?: "main" | "fast";
+  /**
    * Whether the model accepts image input. When true, users can attach images to Ask Sourcebot messages sent to this model.
    */
   imageInput?: boolean;
@@ -1356,6 +1400,10 @@ export interface XaiLanguageModel {
    * Optional display name.
    */
   displayName?: string;
+  /**
+   * The role of this model in Deep Search. `main` marks the default model of the Deep Search agent (when the user does not pick one); `fast` marks the model used by sub-agents (e.g. Code Finder) and for generating titles. Without a `fast` model, the main model is used.
+   */
+  deepSearchRole?: "main" | "fast";
   /**
    * Whether the model accepts image input. When true, users can attach images to Ask Sourcebot messages sent to this model.
    */

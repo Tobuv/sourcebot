@@ -190,7 +190,7 @@ const resolveLanguageModelKey = async (ctx: DeepSearchAccessContext, requested: 
         if (lastUsed) {
             return lastUsed;
         }
-        const preferred = models.find((model) => (model as { deepSearchRole?: string }).deepSearchRole === 'main') ?? models[0];
+        const preferred = models.find((model) => model.deepSearchRole === 'main') ?? models[0];
         return getLanguageModelKey(preferred);
     }
     if (!models.some((model) => getLanguageModelKey(model) === requested)) {
