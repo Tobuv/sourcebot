@@ -1,0 +1,44 @@
+import type { LanguageModelV3 } from "@ai-sdk/provider";
+import type { JSONValue } from "ai";
+import type { ToolResult } from "@/features/tools/types";
+import { Budget } from "./budget";
+import { SourceLedger } from "./ledger";
+
+export type RunModel = {
+    model: LanguageModelV3;
+    /** The key of the model config (see getLanguageModelKey). */
+    key: string;
+    displayName: string;
+    providerOptions?: Record<string, Record<string, JSONValue>>;
+    temperature?: number;
+};
+
+/**
+ * Everything a Deep Search run (or one of its sub-runs) needs. Sub-agents and
+ * the analysis sandbox receive a child context: same identity and scope, a
+ * slice of the remaining budget, and their own ledger which is merged back.
+ */
+export type RunContext = {
+    questionId: string;
+    userId: string;
+    orgId: number;
+    /** Repositories the run may access. Empty means every repository the user can see. */
+    scopeRepos: string[];
+    models: {
+        main: RunModel;
+        fast: RunModel;
+    };
+    abortSignal: AbortSignal;
+    budget: Budget;
+    ledger: SourceLedger;
+    /** Results of idempotent tool calls made during the run, keyed by name + input. */
+    toolCache: Map<string, ToolResult<unknown>>;
+    /** Number of sub-agent calls made during the run. */
+    subagentCalls: { count: number };
+};
+
+export const createChildContext = (parent: RunContext, budgetShare: number, overrides: Parameters<Budget['child']>[1] = {}): RunContext => ({
+    ...parent,
+    budget: parent.budget.child(budgetShare, overrides),
+    ledger: new SourceLedger(),
+});

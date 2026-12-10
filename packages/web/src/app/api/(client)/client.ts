@@ -24,14 +24,9 @@ import {
 } from "@/features/git";
 import type { PermissionSyncStatusResponse } from "../(server)/ee/permissionSyncStatus/api";
 import type { AccountSyncStatusResponse } from "../(server)/ee/accountPermissionSyncJobStatus/api";
-import type {
-    SearchChatShareableMembersQueryParams,
-    SearchChatShareableMembersResponse,
-} from "../(server)/ee/chat/[chatId]/searchMembers/route";
-import type { ListSkillsResponse } from "../(server)/chat/skills/route";
-import type { ListCustomModelsResponse } from "@/features/chat/customModels/customModelUtils";
+import type { ListSkillsResponse } from "../(server)/skills/route";
+import type { ListCustomModelsResponse } from "@/features/llm/customModels/customModelUtils";
 import type { CommitSearchRequest, CommitSearchResponse } from "@/features/commitSearch/types";
-import type { GetAttachmentLimitsResponse } from "../(server)/chat/attachment_limits/route";
 
 export const search = async (body: SearchRequest): Promise<SearchResponse | ServiceError> => {
     const result = await fetch("/api/search", {
@@ -181,27 +176,8 @@ export const getAccountSyncStatus = async (jobId: string): Promise<AccountSyncSt
     return result as AccountSyncStatusResponse | ServiceError;
 }
 
-export const searchChatShareableMembers = async (
-    params: SearchChatShareableMembersQueryParams & { chatId: string },
-    signal?: AbortSignal
-): Promise<SearchChatShareableMembersResponse | ServiceError> => {
-    const url = new URL(`/api/ee/chat/${params.chatId}/searchMembers`, window.location.origin);
-    if (params.query) {
-        url.searchParams.set('query', params.query);
-    }
-
-    const result = await fetch(url, {
-        method: "GET",
-        headers: {
-            "X-Sourcebot-Client-Source": "sourcebot-web-client",
-        },
-        signal,
-    }).then(response => response.json());
-
-    return result as SearchChatShareableMembersResponse | ServiceError;
-}
 export const listSkills = async (): Promise<ListSkillsResponse | ServiceError> => {
-    const result = await fetch("/api/chat/skills", {
+    const result = await fetch("/api/skills", {
         method: "GET",
         headers: {
             "X-Sourcebot-Client-Source": "sourcebot-web-client",
@@ -235,13 +211,3 @@ export const searchCommits = async (body: CommitSearchRequest): Promise<CommitSe
     return result as CommitSearchResponse | ServiceError;
 }
 
-export const getAttachmentLimits = async (): Promise<GetAttachmentLimitsResponse | ServiceError> => {
-    const result = await fetch("/api/chat/attachment_limits", {
-        method: "GET",
-        headers: {
-            "X-Sourcebot-Client-Source": "sourcebot-web-client",
-        },
-    }).then(response => response.json());
-
-    return result as GetAttachmentLimitsResponse | ServiceError;
-}

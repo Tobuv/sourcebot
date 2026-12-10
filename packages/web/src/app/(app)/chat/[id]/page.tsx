@@ -1,188 +1,34 @@
-import { getRepos, getSearchContexts } from '@/actions';
-import { getUserChatHistory, getChatInfo, claimAnonymousChats, getSharedWithUsersForChat } from '@/features/chat/actions';
-import { getConfiguredLanguageModelsInfo } from "@/features/chat/utils.server";
-import { ServiceErrorException } from '@/lib/serviceError';
-import { isServiceError } from '@/lib/utils';
-import { ChatThreadPanel } from './components/chatThreadPanel';
-import { notFound } from 'next/navigation';
-import { StatusCodes } from 'http-status-codes';
-import { TopBar } from '../../components/topBar';
-import { ChatName } from '../components/chatName';
-import { ShareChatPopover } from '../components/shareChatPopover';
-import { ExportChatButton } from '../components/exportChatButton';
-import { auth } from '@/auth';
-import { AnimatedResizableHandle } from '@/components/ui/animatedResizableHandle';
-import { ChatSidePanel } from '../components/chatSidePanel';
-import { ResizablePanelGroup } from '@/components/ui/resizable';
-import { __unsafePrisma } from '@/prisma';
-import { ChatVisibility } from '@sourcebot/db';
-import { Metadata } from 'next';
-import { SBChatMessage } from '@/features/chat/types';
-import { env, hasEntitlement } from '@sourcebot/shared';
-import { getTranslations } from "next-intl/server";
+import { redirect } from "next/navigation";
+import { auth } from "@/auth";
+import { __unsafePrisma } from "@/prisma";
 
 interface PageProps {
-    params: Promise<{
-        id: string;
-    }>;
+    params: Promise<{ id: string }>;
 }
 
-export const generateMetadata = async ({ params }: PageProps): Promise<Metadata> => {
+/**
+ * Ask has been replaced by Deep Search. Old chat links open the conversation the
+ * chat was migrated to: public chats through their share link (as anyone with
+ * the chat link could view them), others through the regular page, which checks
+ * access.
+ */
+export default async function Page({ params }: PageProps) {
     const { id } = await params;
-    const t = await getTranslations('chat');
+    const [session, conversation] = await Promise.all([
+        auth(),
+        __unsafePrisma.deepSearchConversation.findUnique({
+            where: { legacyChatId: id },
+            select: { id: true, createdById: true, shareToken: true },
+        }),
+    ]);
 
-    const chat = await __unsafePrisma.chat.findUnique({
-        where: {
-            id,
-        },
-    });
-
-    if (!chat) {
-        return {
-            title: `${t('metaTitle')} | NexusCode`,
-        };
+    if (!conversation) {
+        redirect('/deepsearch');
     }
 
-    // Only show detailed metadata for public chats
-    if (chat.visibility !== ChatVisibility.PUBLIC) {
-        return {
-            title: `${t('metaPrivateTitle')} | NexusCode`,
-            description: t('metaLoginToView'),
-        };
+    const isOwner = !!session?.user && session.user.id === conversation.createdById;
+    if (conversation.shareToken && !isOwner) {
+        redirect(`/deepsearch/shared/${conversation.shareToken}`);
     }
-
-    const chatName = chat.name ?? t('untitled');
-    const messages = chat.messages as unknown as SBChatMessage[];
-    const firstUserMessage = messages.find(m => m.role === 'user');
-
-    let description = t('metaDescription');
-    if (firstUserMessage) {
-        const textPart = firstUserMessage.parts.find(p => p.type === 'text');
-        if (textPart && textPart.type === 'text') {
-            description = textPart.text.length > 160
-                ? textPart.text.substring(0, 160).trim() + '...'
-                : textPart.text;
-        }
-    }
-
-    return {
-        title: `${chatName} | NexusCode`,
-        description,
-        openGraph: {
-            title: chatName,
-            description,
-            type: 'website',
-        },
-        twitter: {
-            card: 'summary_large_image',
-            title: chatName,
-            description,
-        },
-    };
-}
-
-export default async function Page(props: PageProps) {
-    const params = await props.params;
-    const session = await auth();
-
-    // Claim any anonymous chats created by this user before they signed in.
-    // This must happen before getChatInfo so the chat ownership is updated.
-    if (session) {
-        const claimResult = await claimAnonymousChats();
-        if (isServiceError(claimResult)) {
-            throw new ServiceErrorException(claimResult);
-        }
-    }
-
-    const languageModels = await getConfiguredLanguageModelsInfo();
-    const repos = await getRepos();
-    const searchContexts = await getSearchContexts();
-    const chatInfo = await getChatInfo({ chatId: params.id });
-    const chatHistory = session ? await getUserChatHistory() : [];
-
-    if (isServiceError(chatHistory)) {
-        throw new ServiceErrorException(chatHistory);
-    }
-
-    if (isServiceError(repos)) {
-        throw new ServiceErrorException(repos);
-    }
-
-    if (isServiceError(searchContexts)) {
-        throw new ServiceErrorException(searchContexts);
-    }
-
-    if (isServiceError(chatInfo)) {
-        if (chatInfo.statusCode === StatusCodes.NOT_FOUND) {
-            return notFound();
-        }
-
-        throw new ServiceErrorException(chatInfo);
-    }
-
-    const { messages, name, visibility, isOwner } = chatInfo;
-
-    const sharedWithUsers = (session && isOwner) ? await getSharedWithUsersForChat({ chatId: params.id }) : [];
-
-    if (isServiceError(sharedWithUsers)) {
-        throw new ServiceErrorException(sharedWithUsers);
-    }
-    
-
-    const indexedRepos = repos.filter((repo) => repo.indexedAt !== undefined);
-
-    const hasChatSharingEntitlement = hasEntitlement('chat-sharing');
-
-    return (
-        <div className="flex flex-col h-screen w-screen">
-            <TopBar
-                homePath="/chat"
-                session={session}
-                centerContent={
-                    <ChatName
-                        name={name}
-                        id={params.id}
-                        isOwner={isOwner}
-                        isAuthenticated={!!session}
-                    />
-                }
-                actions={<>
-                    <ExportChatButton chatId={params.id} />
-                    {isOwner && (
-                        <ShareChatPopover
-                            chatId={params.id}
-                            visibility={visibility}
-                            currentUser={session?.user}
-                            sharedWithUsers={sharedWithUsers}
-                            isChatSharingEnabledInCurrentPlan={hasChatSharingEntitlement}
-                            // Disable chat sharing for the askgh experiment since we
-                            // don't want to allow users to search other members.
-                            isChatSharingEnabled={env.EXPERIMENT_ASK_GH_ENABLED === 'false'}
-                        />
-                    )}
-                </>}
-            />
-            <ResizablePanelGroup
-                direction="horizontal"
-            >
-                <ChatSidePanel
-                    order={1}
-                    chatHistory={chatHistory}
-                    isAuthenticated={!!session}
-                    isCollapsedInitially={true}
-                />
-                <AnimatedResizableHandle />
-                <ChatThreadPanel
-                    languageModels={languageModels}
-                    repos={indexedRepos}
-                    searchContexts={searchContexts}
-                    messages={messages}
-                    order={2}
-                    isOwner={isOwner}
-                    isAuthenticated={!!session}
-                    chatName={name ?? undefined}
-                />
-            </ResizablePanelGroup>
-        </div>
-    )
+    redirect(`/deepsearch/${conversation.id}`);
 }

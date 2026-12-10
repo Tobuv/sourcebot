@@ -1,16 +1,12 @@
 'use client';
 
 import Image from 'next/image';
-import { SearchModeSelector } from "@/app/(app)/components/searchModeSelector";
-import { Separator } from "@/components/ui/separator";
-import { ChatBox } from "@/features/chat/components/chatBox";
-import { ChatBoxToolbar } from "@/features/chat/components/chatBox/chatBoxToolbar";
-import { LoginModal } from "@/app/components/loginModal";
-import { NotConfiguredErrorBanner } from "@/features/chat/components/notConfiguredErrorBanner";
-import { LanguageModelInfo, RepoSearchScope } from "@/features/chat/types";
-import { useCreateNewChatThread } from "@/features/chat/useCreateNewChatThread";
-import { getRepoImageSrc } from '@/lib/utils';
 import { useMemo, useState } from "react";
+import { LoginModal } from "@/app/components/loginModal";
+import { NewConversation } from "@/features/deepSearch/components/newConversation";
+import { LanguageModelInfo, RepoSearchScope } from "@/features/deepSearch/message/types";
+import type { IdentityProviderMetadata } from "@/lib/identityProviders";
+import { getRepoImageSrc } from '@/lib/utils';
 
 interface LandingPageProps {
     languageModels: LanguageModelInfo[];
@@ -19,6 +15,10 @@ interface LandingPageProps {
     imageUrl?: string | null;
     repoId: number;
     isAuthenticated: boolean;
+    /** Whether the signed-in viewer may start Deep Searches. */
+    canWrite: boolean;
+    /** Sign-in options shown to anonymous visitors when they ask a question. */
+    loginProviders: IdentityProviderMetadata[];
 }
 
 export const LandingPage = ({
@@ -28,12 +28,12 @@ export const LandingPage = ({
     imageUrl,
     repoId,
     isAuthenticated,
+    canWrite,
+    loginProviders,
 }: LandingPageProps) => {
-    const { createNewChatThread, isLoading, loginWall } = useCreateNewChatThread({ isAuthenticated });
-    const [isContextSelectorOpen, setIsContextSelectorOpen] = useState(false);
-    const isChatBoxDisabled = languageModels.length === 0;
+    const [isLoginOpen, setIsLoginOpen] = useState(false);
 
-    const selectedSearchScopes = useMemo(() => [
+    const searchScopes = useMemo(() => [
         {
             type: 'repo',
             name: repoDisplayName ?? repoName,
@@ -47,9 +47,7 @@ export const LandingPage = ({
 
     return (
         <div className="min-h-screen flex flex-col items-center justify-center p-4">
-            {/* Centered Content - Repository Info + ChatBox */}
             <div className="flex flex-col items-center gap-8 w-full max-w-[800px]">
-                {/* Repository Info */}
                 <div className="flex items-center gap-4">
                     {imageSrc && (
                         <Image
@@ -64,50 +62,21 @@ export const LandingPage = ({
                     <h1 className="text-2xl font-bold">{displayName}</h1>
                 </div>
 
-                {/* ChatBox */}
-                <div className="w-full">
-                    <div className="border rounded-md w-full shadow-sm">
-                        <ChatBox
-                            onSubmit={(children, _editor, attachments, images) => {
-                                createNewChatThread(children, selectedSearchScopes, attachments, images);
-                            }}
-                            className="min-h-[50px]"
-                            isRedirecting={isLoading}
-                            languageModels={languageModels}
-                            selectedSearchScopes={selectedSearchScopes}
-                            searchContexts={[]}
-                            isDisabled={isChatBoxDisabled}
-                        />
-                        <Separator />
-                        <div className="relative">
-                            <div className="w-full flex flex-row items-center bg-accent rounded-b-md px-2">
-                                <ChatBoxToolbar
-                                    languageModels={languageModels}
-                                    repos={[]}
-                                    searchContexts={[]}
-                                    selectedSearchScopes={selectedSearchScopes}
-                                    onSelectedSearchScopesChange={() => { }}
-                                    isContextSelectorOpen={isContextSelectorOpen}
-                                    onContextSelectorOpenChanged={setIsContextSelectorOpen}
-                                />
-                                <SearchModeSelector
-                                    searchMode="agentic"
-                                    className="ml-auto"
-                                />
-                            </div>
-                        </div>
-                    </div>
-
-                    {isChatBoxDisabled && (
-                        <NotConfiguredErrorBanner className="mt-4" />
-                    )}
-                </div>
+                <NewConversation
+                    languageModels={languageModels}
+                    repos={[]}
+                    searchContexts={[]}
+                    // Anonymous visitors can type a question; asking it prompts them to sign in.
+                    canWrite={isAuthenticated ? canWrite : true}
+                    fixedSearchScopes={searchScopes}
+                    onSignInRequired={isAuthenticated ? undefined : () => setIsLoginOpen(true)}
+                />
             </div>
 
             <LoginModal
-                isOpen={loginWall.isOpen}
-                onOpenChange={loginWall.onOpenChange}
-                providers={loginWall.providers}
+                isOpen={isLoginOpen}
+                onOpenChange={setIsLoginOpen}
+                providers={loginProviders}
                 callbackUrl={typeof window !== 'undefined' ? window.location.href : ''}
             />
         </div>

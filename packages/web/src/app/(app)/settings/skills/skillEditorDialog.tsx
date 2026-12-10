@@ -8,7 +8,7 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
-import { createSkill, updateSkill } from "@/features/chat/skills/actions";
+import { createSkill, updateSkill } from "@/features/skills/actions";
 import {
     SKILL_DESCRIPTION_MAX_LENGTH,
     SKILL_INSTRUCTIONS_MAX_LENGTH,
@@ -17,7 +17,7 @@ import {
     SkillInput,
     skillInputSchema,
     toSkillName,
-} from "@/features/chat/skills/skillUtils";
+} from "@/features/skills/skillUtils";
 import { isServiceError } from "@/lib/utils";
 import { Loader2 } from "lucide-react";
 import { useState } from "react";

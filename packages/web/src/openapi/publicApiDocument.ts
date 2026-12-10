@@ -32,6 +32,7 @@ import {
     publicVersionResponseSchema,
 } from './publicApiSchemas.js';
 import dedent from 'dedent';
+import { deepSearchTag, registerDeepSearchPaths } from './deepSearchPaths';
 
 const searchTag = { name: 'Search & Navigation', description: 'Code search and symbol navigation endpoints.' };
 const reposTag = { name: 'Repositories', description: 'Repository listing and metadata endpoints.' };
@@ -536,6 +537,8 @@ export function createPublicOpenApiDocument(version: string) {
         },
     });
 
+    registerDeepSearchPaths(registry);
+
     const generator = new OpenApiGeneratorV3(registry.definitions);
 
     const document = generator.generateDocument({
@@ -545,7 +548,7 @@ export function createPublicOpenApiDocument(version: string) {
             version,
             description: 'OpenAPI description for the public NexusCode REST endpoints used for search, repository listing, and file browsing. Authentication is instance-dependent: API keys are the standard integration mechanism, OAuth bearer tokens are EE-only, and some instances may allow anonymous access.',
         },
-        tags: [searchTag, reposTag, gitTag, systemTag, eeTag],
+        tags: [searchTag, reposTag, gitTag, systemTag, deepSearchTag, eeTag],
         security: [
             { [securitySchemeNames.bearerToken]: [] },
             { [securitySchemeNames.apiKeyHeader]: [] },

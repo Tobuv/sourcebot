@@ -71,12 +71,12 @@
                                 ]
                             },
                             {
-                                "group": "Ask Sourcebot",
+                                "group": "Deep Search",
                                 "pages": [
-                                    "docs/features/ask/overview",
-                                    "docs/features/ask/chat-sharing",
-                                    "docs/features/ask/add-model-providers",
-                                    "docs/features/ask/mcp-servers"
+                                    "docs/features/deep-search/overview",
+                                    "docs/features/deep-search/sharing",
+                                    "docs/features/deep-search/add-model-providers",
+                                    "docs/features/deep-search/mcp-servers"
                                 ]
                             },
                             "docs/features/mcp-server",

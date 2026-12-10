@@ -8,7 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
-import { createCustomModel, testCustomModel, TestCustomModelResult, updateCustomModel } from "@/features/chat/customModels/actions";
+import { createCustomModel, testCustomModel, TestCustomModelResult, updateCustomModel } from "@/features/llm/customModels/actions";
 import {
     CUSTOM_MODEL_PROVIDER_INFO,
     CUSTOM_MODEL_PROVIDERS,
@@ -16,7 +16,7 @@ import {
     CustomModelInput,
     customModelInputSchema,
     CustomModelProvider,
-} from "@/features/chat/customModels/customModelUtils";
+} from "@/features/llm/customModels/customModelUtils";
 import { cn, isServiceError } from "@/lib/utils";
 import { CheckCircle2, Loader2, XCircle } from "lucide-react";
 import { useState } from "react";

@@ -15,8 +15,8 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { deleteSkill } from "@/features/chat/skills/actions";
-import { parseSkillMarkdown, serializeSkillMarkdown, SkillInfo } from "@/features/chat/skills/skillUtils";
+import { deleteSkill } from "@/features/skills/actions";
+import { parseSkillMarkdown, serializeSkillMarkdown, SkillInfo } from "@/features/skills/skillUtils";
 import { isServiceError, unwrapServiceError } from "@/lib/utils";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { DownloadIcon, EyeIcon, PencilIcon, Plus, SparklesIcon, Trash2Icon, UploadIcon } from "lucide-react";

@@ -24,6 +24,8 @@ export type SearchCommitsMetadata = {
     searchedRepoCount: number;
     isTruncated: boolean;
     timedOutRepos: string[];
+    /** The repositories the returned commits belong to. */
+    repos: string[];
 };
 
 export const searchCommitsDefinition: ToolDefinition<"search_commits", typeof searchCommitsShape, SearchCommitsMetadata> = {
@@ -72,6 +74,7 @@ export const searchCommitsDefinition: ToolDefinition<"search_commits", typeof se
                 searchedRepoCount: response.searchedRepoCount,
                 isTruncated: response.isTruncated,
                 timedOutRepos: response.timedOutRepos,
+                repos: [...new Set(response.results.map((result) => result.repo))],
             },
         };
     },

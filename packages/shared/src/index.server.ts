@@ -58,4 +58,4 @@ export {
 } from "./smtp.js";
 export {
     SOURCEBOT_VERSION,
-} from "./version.js";
+} from "./version.js";export { buildRedisTlsOptions } from "./redis.js";

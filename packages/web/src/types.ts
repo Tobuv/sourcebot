@@ -8,6 +8,16 @@ export const orgMetadataSchema = z.object({
      * validated with `attachmentLimitsSchema` when read and written.
      */
     chatAttachmentLimits: z.record(z.string(), z.number()).optional(),
+    /** Deep Search settings (Settings → Deep Search). See `features/deepSearch/settings.ts` for defaults. */
+    deepSearch: z.object({
+        enabled: z.boolean().optional(),
+        sharingEnabled: z.boolean().optional(),
+        rolePermissions: z.record(z.string(), z.object({
+            read: z.boolean(),
+            write: z.boolean(),
+        })).optional(),
+        codeFinderUsageWeight: z.number().optional(),
+    }).optional(),
 })
 
 export const demoSearchScopeSchema = z.object({

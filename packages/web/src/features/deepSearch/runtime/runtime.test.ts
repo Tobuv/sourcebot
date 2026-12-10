@@ -1,0 +1,176 @@
+import { describe, expect, it, vi } from "vitest";
+import type { ModelMessage } from "ai";
+import { Budget } from "./budget";
+import { SourceLedger } from "./ledger";
+import { checkRepoScope, truncateToolOutput } from "./toolMiddleware";
+import { getAnswerText } from "./answer";
+import { isTruncatedStep } from "./errors";
+import type { DeepSearchMessage } from "../types";
+import { ANSWER_NOW_MESSAGE, compactToolResults, COMPACTED_TOOL_OUTPUT_PREFIX, createDeepSearchPrepareStep } from "./prepareStep";
+
+vi.mock('@sourcebot/shared', () => ({
+    createLogger: () => ({ debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() }),
+    env: {},
+}));
+
+const limits = { maxSteps: 10, maxTokens: 1000, maxDurationMs: 10_000, answerThreshold: 0.8 };
+
+describe('Budget', () => {
+    it('requires an answer once any limit crosses the threshold', () => {
+        let now = 0;
+        const budget = new Budget(limits, () => now);
+        expect(budget.mustAnswer).toBe(false);
+        for (let i = 0; i < 8; i++) budget.recordStep();
+        expect(budget.mustAnswer).toBe(true);
+        expect(budget.exhausted).toBe(false);
+
+        const timeBudget = new Budget(limits, () => now);
+        now = 8_000;
+        expect(timeBudget.mustAnswer).toBe(true);
+        now = 10_000;
+        expect(timeBudget.exhausted).toBe(true);
+    });
+
+    it('tracks tokens', () => {
+        const budget = new Budget(limits);
+        budget.recordUsage({ inputTokens: 600, outputTokens: 400 });
+        expect(budget.tokensExceeded).toBe(true);
+        expect(budget.usage.totalTokens).toBe(1000);
+    });
+
+    it('creates child budgets from what is left', () => {
+        const budget = new Budget(limits);
+        for (let i = 0; i < 4; i++) budget.recordStep();
+        const child = budget.child(0.5, { maxSteps: 3 });
+        expect(child.limits.maxSteps).toBe(3);
+        expect(child.limits.maxTokens).toBe(500);
+    });
+});
+
+describe('SourceLedger', () => {
+    it('deduplicates files and matches references loosely', () => {
+        const ledger = new SourceLedger();
+        const file = { type: 'file' as const, repo: 'github.com/acme/web', path: 'src/auth.ts', revision: 'HEAD', name: 'auth.ts' };
+        ledger.addSource(file);
+        ledger.addSource(file);
+        ledger.addSearch({ tool: 'grep', query: 'login', repo: 'github.com/acme/api', resultCount: 3 });
+        expect(ledger.fileEntries).toHaveLength(1);
+        expect(ledger.entries).toHaveLength(2);
+        expect(ledger.hasFile('github.com/acme/web', 'src/auth.ts')).toBe(true);
+        expect(ledger.hasFile('github.com/acme/web', 'src/other.ts')).toBe(false);
+        expect(ledger.repos.sort()).toEqual(['github.com/acme/api', 'github.com/acme/web']);
+    });
+
+    it('merges child ledgers', () => {
+        const parent = new SourceLedger();
+        const child = new SourceLedger();
+        child.addSearch({ tool: 'grep', query: 'x' });
+        parent.merge(child);
+        expect(parent.entries).toHaveLength(1);
+    });
+});
+
+describe('tool middleware helpers', () => {
+    it('rejects repositories outside of the scope', () => {
+        expect(checkRepoScope({ repo: 'a' }, [])).toBeUndefined();
+        expect(checkRepoScope({ repo: 'a' }, ['a', 'b'])).toBeUndefined();
+        expect(checkRepoScope({ repo: 'c' }, ['a', 'b'])).toContain('"c"');
+        expect(checkRepoScope({}, ['a'])).toBeUndefined();
+    });
+
+    it('truncates long outputs with a hint', () => {
+        expect(truncateToolOutput('abc', 10)).toBe('abc');
+        const truncated = truncateToolOutput('x'.repeat(20), 10);
+        expect(truncated.startsWith('x'.repeat(10))).toBe(true);
+        expect(truncated).toContain('10 more characters');
+    });
+});
+
+const toolMessage = (id: string, size: number): ModelMessage => ({
+    role: 'tool',
+    content: [{ type: 'tool-result', toolCallId: id, toolName: 'grep', output: { type: 'text', value: 'y'.repeat(size) } }],
+});
+
+describe('prepareStep', () => {
+    it('compacts old, large tool results only', () => {
+        const messages: ModelMessage[] = [
+            { role: 'user', content: 'q' },
+            toolMessage('1', 5000),
+            toolMessage('2', 10),
+            toolMessage('3', 5000),
+        ];
+        const compacted = compactToolResults(messages, 1);
+        expect(JSON.stringify(compacted[1])).toContain(COMPACTED_TOOL_OUTPUT_PREFIX);
+        expect(compacted[2]).toEqual(messages[2]);
+        expect(compacted[3]).toEqual(messages[3]);
+    });
+
+    it('forces the answer phase when the budget is nearly exhausted', () => {
+        const budget = new Budget(limits);
+        const prepareStep = createDeepSearchPrepareStep({ budget, compactionThresholdTokens: 1_000_000 });
+        const messages: ModelMessage[] = [{ role: 'user', content: 'q' }];
+        expect(prepareStep({ messages })).toEqual({ messages });
+
+        for (let i = 0; i < 9; i++) budget.recordStep();
+        const result = prepareStep({ messages });
+        expect(result.toolChoice).toBe('none');
+        expect(result.messages[result.messages.length - 1]).toEqual({ role: 'user', content: ANSWER_NOW_MESSAGE });
+    });
+
+    it('keeps compacted messages stable across steps', () => {
+        const budget = new Budget(limits);
+        const prepareStep = createDeepSearchPrepareStep({ budget, compactionThresholdTokens: 1000, keepRecentMessages: 1 });
+        const messages: ModelMessage[] = [{ role: 'user', content: 'q' }, toolMessage('1', 5000), toolMessage('2', 5000)];
+        const first = prepareStep({ messages }).messages;
+        expect(JSON.stringify(first[1])).toContain(COMPACTED_TOOL_OUTPUT_PREFIX);
+        const second = prepareStep({ messages: [...messages, { role: 'user', content: 'next' }] }).messages;
+        expect(second[1]).toEqual(first[1]);
+        expect(second).toHaveLength(4);
+    });
+});
+
+describe('getAnswerText', () => {
+    const message = (parts: unknown[]) => ({ id: 'm', role: 'assistant', parts }) as unknown as DeepSearchMessage;
+
+    it('returns the tagged answer', () => {
+        expect(getAnswerText(message([
+            { type: 'text', text: 'Looking around.' },
+            { type: 'tool-grep', toolCallId: '1', state: 'output-available', input: {}, output: '' },
+            { type: 'text', text: '<!--answer-->\nThe answer.' },
+        ]))).toBe('The answer.');
+    });
+
+    it('ignores narration followed by a tool call', () => {
+        expect(getAnswerText(message([
+            { type: 'text', text: "I'll explore the repository first." },
+            { type: 'tool-list_tree', toolCallId: '1', state: 'input-streaming', input: {} },
+        ]))).toBeUndefined();
+    });
+
+    it('falls back to the final untagged text after the last tool call', () => {
+        expect(getAnswerText(message([
+            { type: 'tool-grep', toolCallId: '1', state: 'output-available', input: {}, output: '' },
+            { type: 'text', text: 'Final answer without tag.' },
+        ]))).toBe('Final answer without tag.');
+    });
+
+    it('returns undefined for an empty message', () => {
+        expect(getAnswerText(message([]))).toBeUndefined();
+    });
+});
+
+describe('isTruncatedStep', () => {
+    it('flags a step whose tool call was cut off', () => {
+        expect(isTruncatedStep({ finishReason: 'other', content: [{ type: 'text' }, { type: 'tool-call', invalid: true }] })).toBe(true);
+    });
+
+    it('flags an empty step without a finish reason', () => {
+        expect(isTruncatedStep({ finishReason: 'other', content: [] })).toBe(true);
+    });
+
+    it('accepts complete steps', () => {
+        expect(isTruncatedStep({ finishReason: 'tool-calls', content: [{ type: 'tool-call', invalid: true }] })).toBe(false);
+        expect(isTruncatedStep({ finishReason: 'other', content: [{ type: 'text' }] })).toBe(false);
+        expect(isTruncatedStep({ finishReason: 'stop', content: [] })).toBe(false);
+    });
+});

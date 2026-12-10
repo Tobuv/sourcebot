@@ -1,7 +1,7 @@
 import { expect, test, vi, beforeEach, describe } from 'vitest';
 import { Session } from 'next-auth';
 import { notAuthenticated } from '../lib/serviceError';
-import { getAuthContext, getAuthenticatedUser, withAuth, withOptionalAuth } from './withAuth';
+import { getAuthContext, getAuthenticatedUser, getBackgroundIdentity, runAsUser, withAuth, withOptionalAuth } from './withAuth';
 import { MOCK_API_KEY, MOCK_OAUTH_TOKEN, MOCK_ORG, MOCK_USER_WITH_ACCOUNTS, prisma } from '../__mocks__/prisma';
 import { OrgRole } from '@sourcebot/db';
 import { ErrorCode } from '../lib/errorCodes';
@@ -75,6 +75,34 @@ beforeEach(() => {
     mocks.headers.mockResolvedValue(new Headers());
     // Reset env flags between tests
     Object.keys(mocks.env).forEach(key => delete mocks.env[key]);
+});
+
+describe('runAsUser', () => {
+    test('resolves the background identity without a session or headers', async () => {
+        prisma.user.findUnique.mockResolvedValue({ ...MOCK_USER_WITH_ACCOUNTS, id: 'bg-user' });
+        const result = await runAsUser({ userId: 'bg-user' }, () => getAuthenticatedUser());
+        expect(result?.user.id).toBe('bg-user');
+        expect(result?.source).toBe('background');
+        expect(mocks.auth).not.toHaveBeenCalled();
+        expect(mocks.headers).not.toHaveBeenCalled();
+    });
+
+    test('does not leak the identity outside of the callback', async () => {
+        await runAsUser({ userId: 'bg-user' }, async () => {
+            expect(getBackgroundIdentity()?.userId).toBe('bg-user');
+        });
+        expect(getBackgroundIdentity()).toBeUndefined();
+        const result = await getAuthenticatedUser();
+        expect(result).toBeUndefined();
+    });
+
+    test('isolates concurrent runs', async () => {
+        const seen = await Promise.all(['a', 'b'].map((userId) => runAsUser({ userId }, async () => {
+            await new Promise((resolve) => setTimeout(resolve, userId === 'a' ? 10 : 0));
+            return getBackgroundIdentity()?.userId;
+        })));
+        expect(seen).toEqual(['a', 'b']);
+    });
 });
 
 describe('getAuthenticatedUser', () => {

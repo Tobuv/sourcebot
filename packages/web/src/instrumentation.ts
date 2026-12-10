@@ -28,6 +28,19 @@ export async function register() {
 
     if (process.env.NEXT_RUNTIME === 'nodejs') {
         await import('./initialize');
+
+        // Copies Ask chats into Deep Search. Runs in the background; it is idempotent.
+        const { migrateLegacyChats } = await import('./features/deepSearch/migration/migrateLegacyChats');
+        void migrateLegacyChats().catch((error) => {
+            console.error('Failed to migrate Ask chats to Deep Search', error);
+        });
+
+        if (process.env.DEEPSEARCH_WORKER_ENABLED !== 'false') {
+            const { startDeepSearchWorker } = await import('./features/deepSearch/worker/worker');
+            await startDeepSearchWorker().catch((error) => {
+                console.error('Failed to start the Deep Search worker', error);
+            });
+        }
     }
 }
 

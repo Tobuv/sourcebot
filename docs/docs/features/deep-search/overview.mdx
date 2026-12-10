@@ -1,0 +1,41 @@
+---
+title: Overview
+---
+
+Deep Search answers complex questions about your codebase in natural language. An agent plans its research, searches code, reads files, follows code navigation references and commit history, and then writes an answer with inline citations to the code it read.
+
+Deep Search **uses a language model provider you configure**, so you control where your data is sent.
+
+<Columns cols={2}>
+<Card title="Configure language models" icon="robot" href="/docs/configuration/language-model-providers" horizontal="true">
+    Connect a language model so Deep Search can run.
+</Card>
+<Card title="Index repos" icon="book" href="/docs/connections/overview" horizontal="true">
+    Index the repositories you want to ask questions about.
+</Card>
+</Columns>
+
+## How it works
+
+- **Runs in the background.** A question keeps running if you close the page. Open the conversation again to see the progress, or stop the research at any time; the progress made so far is kept.
+- **Runs as you.** The agent only reads repositories you have access to.
+- **Shows its work.** Each answer lists the searches the agent performed and the files it examined, and the details panel shows every step of the research.
+- **Follow-up questions.** Ask follow-up questions in the same conversation; the agent keeps the earlier questions and answers as context.
+- **Scope.** Limit a question to specific repositories or search contexts, and `@`-mention files to point the agent at them.
+
+## Sharing
+
+Conversations can be shared through a link. See [Sharing](/docs/features/deep-search/sharing).
+
+## Migrating from Ask
+
+Deep Search replaces Ask. When Sourcebot starts, existing Ask chats are copied into Deep Search automatically:
+
+- Each message and its reply become a question in a Deep Search conversation, with the same title and owner.
+- Old `/chat/...` links redirect to the migrated conversation.
+- Public chats get a share link. These links only work once link sharing is enabled (see [Sharing](/docs/features/deep-search/sharing)); until then only the owner can open them.
+- Users a chat was shared with keep access to it.
+- Files and images attached to Ask messages are not migrated; only the question text is kept.
+- Private chats created by anonymous users are not migrated, since nobody could open them.
+
+The Ask data is left in place, so the migration can be re-run safely.

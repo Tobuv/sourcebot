@@ -1,9 +1,9 @@
 {
   "openapi": "3.0.3",
   "info": {
-    "title": "Sourcebot Public API",
+    "title": "NexusCode Public API",
     "version": "v4.17.4",
-    "description": "OpenAPI description for the public Sourcebot REST endpoints used for search, repository listing, and file browsing. Authentication is instance-dependent: API keys are the standard integration mechanism, OAuth bearer tokens are EE-only, and some instances may allow anonymous access."
+    "description": "OpenAPI description for the public NexusCode REST endpoints used for search, repository listing, and file browsing. Authentication is instance-dependent: API keys are the standard integration mechanism, OAuth bearer tokens are EE-only, and some instances may allow anonymous access."
   },
   "tags": [
     {
@@ -21,6 +21,10 @@
     {
       "name": "System",
       "description": "System health and version endpoints."
+    },
+    {
+      "name": "Deep Search",
+      "description": "Agentic code research. Questions are researched asynchronously: create a conversation, then poll it (or subscribe to its event stream) until the question reaches a terminal state."
     },
     {
       "name": "Enterprise (EE)",
@@ -419,7 +423,7 @@
           "errorCode",
           "message"
         ],
-        "description": "Structured error response returned by Sourcebot public API endpoints."
+        "description": "Structured error response returned by NexusCode public API endpoints."
       },
       "PublicSearchRequest": {
         "type": "object",
@@ -1341,7 +1345,7 @@
           "Repositories"
         ],
         "summary": "List repositories",
-        "description": "Returns a paginated list of repositories indexed by this Sourcebot instance.",
+        "description": "Returns a paginated list of repositories indexed by this NexusCode instance.",
         "parameters": [
           {
             "schema": {
@@ -1457,11 +1461,11 @@
         "tags": [
           "System"
         ],
-        "summary": "Get Sourcebot version",
-        "description": "Returns the currently running Sourcebot version string.",
+        "summary": "Get NexusCode version",
+        "description": "Returns the currently running NexusCode version string.",
         "responses": {
           "200": {
-            "description": "Current Sourcebot version.",
+            "description": "Current NexusCode version.",
             "content": {
               "application/json": {
                 "schema": {
@@ -2587,6 +2591,1765 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/PublicApiServiceError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/deepsearch/conversations": {
+      "post": {
+        "operationId": "createDeepSearchConversation",
+        "tags": [
+          "Deep Search"
+        ],
+        "summary": "Create a conversation",
+        "description": "Creates a conversation and starts researching its first question. Returns immediately with the question in the QUEUED state.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "question": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 20000,
+                    "description": "The question to research. Be detailed and specific."
+                  },
+                  "searchScopes": {
+                    "type": "array",
+                    "items": {
+                      "oneOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "type": {
+                              "type": "string",
+                              "enum": [
+                                "repo"
+                              ]
+                            },
+                            "value": {
+                              "type": "string"
+                            },
+                            "name": {
+                              "type": "string"
+                            },
+                            "codeHostType": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "type",
+                            "value",
+                            "name",
+                            "codeHostType"
+                          ]
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "type": {
+                              "type": "string",
+                              "enum": [
+                                "reposet"
+                              ]
+                            },
+                            "value": {
+                              "type": "string"
+                            },
+                            "name": {
+                              "type": "string"
+                            },
+                            "repoCount": {
+                              "type": "number"
+                            }
+                          },
+                          "required": [
+                            "type",
+                            "value",
+                            "name",
+                            "repoCount"
+                          ]
+                        }
+                      ]
+                    },
+                    "description": "Repositories and search contexts to limit the research to. Defaults to every repository you can access."
+                  },
+                  "repos": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "description": "Shorthand for repository search scopes (repository names, e.g. `github.com/org/repo`)."
+                  },
+                  "mentions": {
+                    "type": "array",
+                    "items": {
+                      "oneOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "type": {
+                              "type": "string",
+                              "enum": [
+                                "file"
+                              ]
+                            },
+                            "repo": {
+                              "type": "string"
+                            },
+                            "path": {
+                              "type": "string"
+                            },
+                            "revision": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "type",
+                            "repo",
+                            "path"
+                          ]
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "type": {
+                              "type": "string",
+                              "enum": [
+                                "repo"
+                              ]
+                            },
+                            "repo": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "type",
+                            "repo"
+                          ]
+                        }
+                      ]
+                    },
+                    "description": "Repositories and files @-mentioned in the question."
+                  },
+                  "languageModelKey": {
+                    "type": "string",
+                    "description": "The language model to use. Defaults to the configured Deep Search model."
+                  }
+                },
+                "required": [
+                  "question"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "The conversation was created and its question scheduled.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "title": {
+                      "type": "string"
+                    },
+                    "url": {
+                      "type": "string"
+                    },
+                    "shareUrl": {
+                      "type": "string"
+                    },
+                    "isOwner": {
+                      "type": "boolean"
+                    },
+                    "searchScopes": {
+                      "type": "array",
+                      "items": {
+                        "oneOf": [
+                          {
+                            "type": "object",
+                            "properties": {
+                              "type": {
+                                "type": "string",
+                                "enum": [
+                                  "repo"
+                                ]
+                              },
+                              "value": {
+                                "type": "string"
+                              },
+                              "name": {
+                                "type": "string"
+                              },
+                              "codeHostType": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "type",
+                              "value",
+                              "name",
+                              "codeHostType"
+                            ]
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "type": {
+                                "type": "string",
+                                "enum": [
+                                  "reposet"
+                                ]
+                              },
+                              "value": {
+                                "type": "string"
+                              },
+                              "name": {
+                                "type": "string"
+                              },
+                              "repoCount": {
+                                "type": "number"
+                              }
+                            },
+                            "required": [
+                              "type",
+                              "value",
+                              "name",
+                              "repoCount"
+                            ]
+                          }
+                        ]
+                      }
+                    },
+                    "languageModelKey": {
+                      "type": "string"
+                    },
+                    "createdAt": {
+                      "type": "string"
+                    },
+                    "updatedAt": {
+                      "type": "string"
+                    },
+                    "questions": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "index": {
+                            "type": "number"
+                          },
+                          "question": {
+                            "type": "string"
+                          },
+                          "mentions": {
+                            "type": "array",
+                            "items": {
+                              "oneOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "type": {
+                                      "type": "string",
+                                      "enum": [
+                                        "file"
+                                      ]
+                                    },
+                                    "repo": {
+                                      "type": "string"
+                                    },
+                                    "path": {
+                                      "type": "string"
+                                    },
+                                    "revision": {
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": [
+                                    "type",
+                                    "repo",
+                                    "path"
+                                  ]
+                                },
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "type": {
+                                      "type": "string",
+                                      "enum": [
+                                        "repo"
+                                      ]
+                                    },
+                                    "repo": {
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": [
+                                    "type",
+                                    "repo"
+                                  ]
+                                }
+                              ]
+                            }
+                          },
+                          "state": {
+                            "type": "string",
+                            "enum": [
+                              "QUEUED",
+                              "PROCESSING",
+                              "COMPLETED",
+                              "ERROR",
+                              "CANCELED"
+                            ]
+                          },
+                          "error": {
+                            "type": "object",
+                            "properties": {
+                              "code": {
+                                "type": "string",
+                                "enum": [
+                                  "ERROR_INTERNAL",
+                                  "ERROR_QUOTA_EXCEEDED",
+                                  "ERROR_ENTITLEMENT_EXCEEDED",
+                                  "ERROR_TOKEN_LIMIT_EXCEEDED",
+                                  "ERROR_MODEL_NOT_CONFIGURED"
+                                ]
+                              },
+                              "message": {
+                                "type": "string"
+                              },
+                              "retryAfter": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "code",
+                              "message"
+                            ]
+                          },
+                          "answer": {
+                            "type": "string",
+                            "description": "The answer (markdown). Present once the question is completed."
+                          },
+                          "sources": {
+                            "type": "array",
+                            "items": {
+                              "oneOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "type": {
+                                      "type": "string",
+                                      "enum": [
+                                        "search"
+                                      ]
+                                    },
+                                    "tool": {
+                                      "type": "string"
+                                    },
+                                    "query": {
+                                      "type": "string"
+                                    },
+                                    "repo": {
+                                      "type": "string"
+                                    },
+                                    "resultCount": {
+                                      "type": "number"
+                                    }
+                                  },
+                                  "required": [
+                                    "type",
+                                    "tool",
+                                    "query"
+                                  ]
+                                },
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "type": {
+                                      "type": "string",
+                                      "enum": [
+                                        "file"
+                                      ]
+                                    },
+                                    "repo": {
+                                      "type": "string"
+                                    },
+                                    "path": {
+                                      "type": "string"
+                                    },
+                                    "revision": {
+                                      "type": "string"
+                                    },
+                                    "name": {
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": [
+                                    "type",
+                                    "repo",
+                                    "path",
+                                    "revision",
+                                    "name"
+                                  ]
+                                }
+                              ]
+                            },
+                            "description": "The searches performed and files read while researching."
+                          },
+                          "artifacts": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "id": {
+                                  "type": "string"
+                                },
+                                "name": {
+                                  "type": "string"
+                                },
+                                "mimeType": {
+                                  "type": "string"
+                                },
+                                "size": {
+                                  "type": "number"
+                                },
+                                "url": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "id",
+                                "name",
+                                "mimeType",
+                                "size",
+                                "url"
+                              ]
+                            }
+                          },
+                          "stepCount": {
+                            "type": "number"
+                          },
+                          "usage": {
+                            "type": "object",
+                            "properties": {
+                              "inputTokens": {
+                                "type": "number"
+                              },
+                              "outputTokens": {
+                                "type": "number"
+                              }
+                            },
+                            "required": [
+                              "inputTokens",
+                              "outputTokens"
+                            ]
+                          },
+                          "source": {
+                            "type": "string"
+                          },
+                          "createdAt": {
+                            "type": "string"
+                          },
+                          "startedAt": {
+                            "type": "string"
+                          },
+                          "finishedAt": {
+                            "type": "string"
+                          },
+                          "messages": {
+                            "type": "array",
+                            "items": {
+                              "nullable": true
+                            }
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "index",
+                          "question",
+                          "mentions",
+                          "state",
+                          "sources",
+                          "artifacts",
+                          "stepCount",
+                          "usage",
+                          "source",
+                          "createdAt"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "url",
+                    "isOwner",
+                    "searchScopes",
+                    "createdAt",
+                    "updatedAt",
+                    "questions"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request body.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicApiServiceError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicApiServiceError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Deep Search is disabled or you do not have permission to run Deep Searches.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicApiServiceError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Entitlement or concurrency limit exceeded (DEEPSEARCH_ENTITLEMENT_EXCEEDED, DEEPSEARCH_CONCURRENCY_LIMIT).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicApiServiceError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "operationId": "listDeepSearchConversations",
+        "tags": [
+          "Deep Search"
+        ],
+        "summary": "List conversations",
+        "description": "Lists your conversations, most recently updated first. Use `query` to search titles, questions and answers.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 3,
+              "description": "Text matched against titles, questions and answers (at least 3 characters)."
+            },
+            "required": false,
+            "description": "Text matched against titles, questions and answers (at least 3 characters).",
+            "name": "query",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 50,
+              "default": 20
+            },
+            "required": false,
+            "name": "limit",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "description": "Return conversations updated before the conversation with this id."
+            },
+            "required": false,
+            "description": "Return conversations updated before the conversation with this id.",
+            "name": "cursor",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Conversation summaries.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "conversations": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "title": {
+                            "type": "string"
+                          },
+                          "url": {
+                            "type": "string"
+                          },
+                          "latestQuestion": {
+                            "type": "string"
+                          },
+                          "latestState": {
+                            "type": "string",
+                            "enum": [
+                              "QUEUED",
+                              "PROCESSING",
+                              "COMPLETED",
+                              "ERROR",
+                              "CANCELED"
+                            ]
+                          },
+                          "createdAt": {
+                            "type": "string"
+                          },
+                          "updatedAt": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "url",
+                          "createdAt",
+                          "updatedAt"
+                        ]
+                      }
+                    },
+                    "nextCursor": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "conversations"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicApiServiceError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/deepsearch/conversations/{conversationId}": {
+      "get": {
+        "operationId": "getDeepSearchConversation",
+        "tags": [
+          "Deep Search"
+        ],
+        "summary": "Get a conversation",
+        "description": "Returns a conversation with its questions. Poll this endpoint until the latest question is COMPLETED, ERROR or CANCELED. Errors are reported in `questions[].error` with a code such as ERROR_TOKEN_LIMIT_EXCEEDED.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "conversationId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "messages"
+              ],
+              "description": "Include the agent's message parts (tool calls, reasoning)."
+            },
+            "required": false,
+            "description": "Include the agent's message parts (tool calls, reasoning).",
+            "name": "include",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The conversation.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "title": {
+                      "type": "string"
+                    },
+                    "url": {
+                      "type": "string"
+                    },
+                    "shareUrl": {
+                      "type": "string"
+                    },
+                    "isOwner": {
+                      "type": "boolean"
+                    },
+                    "searchScopes": {
+                      "type": "array",
+                      "items": {
+                        "oneOf": [
+                          {
+                            "type": "object",
+                            "properties": {
+                              "type": {
+                                "type": "string",
+                                "enum": [
+                                  "repo"
+                                ]
+                              },
+                              "value": {
+                                "type": "string"
+                              },
+                              "name": {
+                                "type": "string"
+                              },
+                              "codeHostType": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "type",
+                              "value",
+                              "name",
+                              "codeHostType"
+                            ]
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "type": {
+                                "type": "string",
+                                "enum": [
+                                  "reposet"
+                                ]
+                              },
+                              "value": {
+                                "type": "string"
+                              },
+                              "name": {
+                                "type": "string"
+                              },
+                              "repoCount": {
+                                "type": "number"
+                              }
+                            },
+                            "required": [
+                              "type",
+                              "value",
+                              "name",
+                              "repoCount"
+                            ]
+                          }
+                        ]
+                      }
+                    },
+                    "languageModelKey": {
+                      "type": "string"
+                    },
+                    "createdAt": {
+                      "type": "string"
+                    },
+                    "updatedAt": {
+                      "type": "string"
+                    },
+                    "questions": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "index": {
+                            "type": "number"
+                          },
+                          "question": {
+                            "type": "string"
+                          },
+                          "mentions": {
+                            "type": "array",
+                            "items": {
+                              "oneOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "type": {
+                                      "type": "string",
+                                      "enum": [
+                                        "file"
+                                      ]
+                                    },
+                                    "repo": {
+                                      "type": "string"
+                                    },
+                                    "path": {
+                                      "type": "string"
+                                    },
+                                    "revision": {
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": [
+                                    "type",
+                                    "repo",
+                                    "path"
+                                  ]
+                                },
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "type": {
+                                      "type": "string",
+                                      "enum": [
+                                        "repo"
+                                      ]
+                                    },
+                                    "repo": {
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": [
+                                    "type",
+                                    "repo"
+                                  ]
+                                }
+                              ]
+                            }
+                          },
+                          "state": {
+                            "type": "string",
+                            "enum": [
+                              "QUEUED",
+                              "PROCESSING",
+                              "COMPLETED",
+                              "ERROR",
+                              "CANCELED"
+                            ]
+                          },
+                          "error": {
+                            "type": "object",
+                            "properties": {
+                              "code": {
+                                "type": "string",
+                                "enum": [
+                                  "ERROR_INTERNAL",
+                                  "ERROR_QUOTA_EXCEEDED",
+                                  "ERROR_ENTITLEMENT_EXCEEDED",
+                                  "ERROR_TOKEN_LIMIT_EXCEEDED",
+                                  "ERROR_MODEL_NOT_CONFIGURED"
+                                ]
+                              },
+                              "message": {
+                                "type": "string"
+                              },
+                              "retryAfter": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "code",
+                              "message"
+                            ]
+                          },
+                          "answer": {
+                            "type": "string",
+                            "description": "The answer (markdown). Present once the question is completed."
+                          },
+                          "sources": {
+                            "type": "array",
+                            "items": {
+                              "oneOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "type": {
+                                      "type": "string",
+                                      "enum": [
+                                        "search"
+                                      ]
+                                    },
+                                    "tool": {
+                                      "type": "string"
+                                    },
+                                    "query": {
+                                      "type": "string"
+                                    },
+                                    "repo": {
+                                      "type": "string"
+                                    },
+                                    "resultCount": {
+                                      "type": "number"
+                                    }
+                                  },
+                                  "required": [
+                                    "type",
+                                    "tool",
+                                    "query"
+                                  ]
+                                },
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "type": {
+                                      "type": "string",
+                                      "enum": [
+                                        "file"
+                                      ]
+                                    },
+                                    "repo": {
+                                      "type": "string"
+                                    },
+                                    "path": {
+                                      "type": "string"
+                                    },
+                                    "revision": {
+                                      "type": "string"
+                                    },
+                                    "name": {
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": [
+                                    "type",
+                                    "repo",
+                                    "path",
+                                    "revision",
+                                    "name"
+                                  ]
+                                }
+                              ]
+                            },
+                            "description": "The searches performed and files read while researching."
+                          },
+                          "artifacts": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "id": {
+                                  "type": "string"
+                                },
+                                "name": {
+                                  "type": "string"
+                                },
+                                "mimeType": {
+                                  "type": "string"
+                                },
+                                "size": {
+                                  "type": "number"
+                                },
+                                "url": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "id",
+                                "name",
+                                "mimeType",
+                                "size",
+                                "url"
+                              ]
+                            }
+                          },
+                          "stepCount": {
+                            "type": "number"
+                          },
+                          "usage": {
+                            "type": "object",
+                            "properties": {
+                              "inputTokens": {
+                                "type": "number"
+                              },
+                              "outputTokens": {
+                                "type": "number"
+                              }
+                            },
+                            "required": [
+                              "inputTokens",
+                              "outputTokens"
+                            ]
+                          },
+                          "source": {
+                            "type": "string"
+                          },
+                          "createdAt": {
+                            "type": "string"
+                          },
+                          "startedAt": {
+                            "type": "string"
+                          },
+                          "finishedAt": {
+                            "type": "string"
+                          },
+                          "messages": {
+                            "type": "array",
+                            "items": {
+                              "nullable": true
+                            }
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "index",
+                          "question",
+                          "mentions",
+                          "state",
+                          "sources",
+                          "artifacts",
+                          "stepCount",
+                          "usage",
+                          "source",
+                          "createdAt"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "url",
+                    "isOwner",
+                    "searchScopes",
+                    "createdAt",
+                    "updatedAt",
+                    "questions"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Conversation not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicApiServiceError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "deleteDeepSearchConversation",
+        "tags": [
+          "Deep Search"
+        ],
+        "summary": "Delete a conversation",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "conversationId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Deleted.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "deleted": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "deleted"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Only the owner can delete a conversation.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicApiServiceError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Conversation not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicApiServiceError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/deepsearch/conversations/{conversationId}/questions": {
+      "post": {
+        "operationId": "addDeepSearchQuestion",
+        "tags": [
+          "Deep Search"
+        ],
+        "summary": "Ask a follow-up question",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "conversationId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "question": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 20000,
+                    "description": "The follow-up question."
+                  },
+                  "mentions": {
+                    "type": "array",
+                    "items": {
+                      "oneOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "type": {
+                              "type": "string",
+                              "enum": [
+                                "file"
+                              ]
+                            },
+                            "repo": {
+                              "type": "string"
+                            },
+                            "path": {
+                              "type": "string"
+                            },
+                            "revision": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "type",
+                            "repo",
+                            "path"
+                          ]
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "type": {
+                              "type": "string",
+                              "enum": [
+                                "repo"
+                              ]
+                            },
+                            "repo": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "type",
+                            "repo"
+                          ]
+                        }
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "question"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "The follow-up question was scheduled.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "title": {
+                      "type": "string"
+                    },
+                    "url": {
+                      "type": "string"
+                    },
+                    "shareUrl": {
+                      "type": "string"
+                    },
+                    "isOwner": {
+                      "type": "boolean"
+                    },
+                    "searchScopes": {
+                      "type": "array",
+                      "items": {
+                        "oneOf": [
+                          {
+                            "type": "object",
+                            "properties": {
+                              "type": {
+                                "type": "string",
+                                "enum": [
+                                  "repo"
+                                ]
+                              },
+                              "value": {
+                                "type": "string"
+                              },
+                              "name": {
+                                "type": "string"
+                              },
+                              "codeHostType": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "type",
+                              "value",
+                              "name",
+                              "codeHostType"
+                            ]
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "type": {
+                                "type": "string",
+                                "enum": [
+                                  "reposet"
+                                ]
+                              },
+                              "value": {
+                                "type": "string"
+                              },
+                              "name": {
+                                "type": "string"
+                              },
+                              "repoCount": {
+                                "type": "number"
+                              }
+                            },
+                            "required": [
+                              "type",
+                              "value",
+                              "name",
+                              "repoCount"
+                            ]
+                          }
+                        ]
+                      }
+                    },
+                    "languageModelKey": {
+                      "type": "string"
+                    },
+                    "createdAt": {
+                      "type": "string"
+                    },
+                    "updatedAt": {
+                      "type": "string"
+                    },
+                    "questions": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "index": {
+                            "type": "number"
+                          },
+                          "question": {
+                            "type": "string"
+                          },
+                          "mentions": {
+                            "type": "array",
+                            "items": {
+                              "oneOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "type": {
+                                      "type": "string",
+                                      "enum": [
+                                        "file"
+                                      ]
+                                    },
+                                    "repo": {
+                                      "type": "string"
+                                    },
+                                    "path": {
+                                      "type": "string"
+                                    },
+                                    "revision": {
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": [
+                                    "type",
+                                    "repo",
+                                    "path"
+                                  ]
+                                },
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "type": {
+                                      "type": "string",
+                                      "enum": [
+                                        "repo"
+                                      ]
+                                    },
+                                    "repo": {
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": [
+                                    "type",
+                                    "repo"
+                                  ]
+                                }
+                              ]
+                            }
+                          },
+                          "state": {
+                            "type": "string",
+                            "enum": [
+                              "QUEUED",
+                              "PROCESSING",
+                              "COMPLETED",
+                              "ERROR",
+                              "CANCELED"
+                            ]
+                          },
+                          "error": {
+                            "type": "object",
+                            "properties": {
+                              "code": {
+                                "type": "string",
+                                "enum": [
+                                  "ERROR_INTERNAL",
+                                  "ERROR_QUOTA_EXCEEDED",
+                                  "ERROR_ENTITLEMENT_EXCEEDED",
+                                  "ERROR_TOKEN_LIMIT_EXCEEDED",
+                                  "ERROR_MODEL_NOT_CONFIGURED"
+                                ]
+                              },
+                              "message": {
+                                "type": "string"
+                              },
+                              "retryAfter": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "code",
+                              "message"
+                            ]
+                          },
+                          "answer": {
+                            "type": "string",
+                            "description": "The answer (markdown). Present once the question is completed."
+                          },
+                          "sources": {
+                            "type": "array",
+                            "items": {
+                              "oneOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "type": {
+                                      "type": "string",
+                                      "enum": [
+                                        "search"
+                                      ]
+                                    },
+                                    "tool": {
+                                      "type": "string"
+                                    },
+                                    "query": {
+                                      "type": "string"
+                                    },
+                                    "repo": {
+                                      "type": "string"
+                                    },
+                                    "resultCount": {
+                                      "type": "number"
+                                    }
+                                  },
+                                  "required": [
+                                    "type",
+                                    "tool",
+                                    "query"
+                                  ]
+                                },
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "type": {
+                                      "type": "string",
+                                      "enum": [
+                                        "file"
+                                      ]
+                                    },
+                                    "repo": {
+                                      "type": "string"
+                                    },
+                                    "path": {
+                                      "type": "string"
+                                    },
+                                    "revision": {
+                                      "type": "string"
+                                    },
+                                    "name": {
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": [
+                                    "type",
+                                    "repo",
+                                    "path",
+                                    "revision",
+                                    "name"
+                                  ]
+                                }
+                              ]
+                            },
+                            "description": "The searches performed and files read while researching."
+                          },
+                          "artifacts": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "id": {
+                                  "type": "string"
+                                },
+                                "name": {
+                                  "type": "string"
+                                },
+                                "mimeType": {
+                                  "type": "string"
+                                },
+                                "size": {
+                                  "type": "number"
+                                },
+                                "url": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "id",
+                                "name",
+                                "mimeType",
+                                "size",
+                                "url"
+                              ]
+                            }
+                          },
+                          "stepCount": {
+                            "type": "number"
+                          },
+                          "usage": {
+                            "type": "object",
+                            "properties": {
+                              "inputTokens": {
+                                "type": "number"
+                              },
+                              "outputTokens": {
+                                "type": "number"
+                              }
+                            },
+                            "required": [
+                              "inputTokens",
+                              "outputTokens"
+                            ]
+                          },
+                          "source": {
+                            "type": "string"
+                          },
+                          "createdAt": {
+                            "type": "string"
+                          },
+                          "startedAt": {
+                            "type": "string"
+                          },
+                          "finishedAt": {
+                            "type": "string"
+                          },
+                          "messages": {
+                            "type": "array",
+                            "items": {
+                              "nullable": true
+                            }
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "index",
+                          "question",
+                          "mentions",
+                          "state",
+                          "sources",
+                          "artifacts",
+                          "stepCount",
+                          "usage",
+                          "source",
+                          "createdAt"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "url",
+                    "isOwner",
+                    "searchScopes",
+                    "createdAt",
+                    "updatedAt",
+                    "questions"
+                  ]
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "A question is still being researched in this conversation.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicApiServiceError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Entitlement or concurrency limit exceeded.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicApiServiceError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/deepsearch/conversations/{conversationId}/cancel": {
+      "post": {
+        "operationId": "cancelDeepSearchConversation",
+        "tags": [
+          "Deep Search"
+        ],
+        "summary": "Cancel the running question",
+        "description": "Stops the question being researched. Partial results are kept.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "conversationId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Number of questions canceled.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "canceled": {
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "canceled"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/deepsearch/conversations/{conversationId}/stream": {
+      "get": {
+        "operationId": "streamDeepSearchQuestion",
+        "tags": [
+          "Deep Search"
+        ],
+        "summary": "Stream a question's progress (SSE)",
+        "description": "Server-Sent Events. Each `snapshot` event contains the full current state of the question; the stream ends when the question reaches a terminal state. Reconnect at any time to resume.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "conversationId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "questionId",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": false,
+            "name": "shareToken",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "An event stream.",
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/deepsearch/conversations/{conversationId}/share": {
+      "post": {
+        "operationId": "shareDeepSearchConversation",
+        "tags": [
+          "Deep Search"
+        ],
+        "summary": "Enable link sharing",
+        "description": "Returns a link that members with access to every referenced repository can open. Requires sharing to be enabled by an administrator.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "conversationId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The share link.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "shareUrl": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Sharing is disabled.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicApiServiceError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/deepsearch/conversations/{conversationId}/share/reset": {
+      "post": {
+        "operationId": "resetDeepSearchShareLink",
+        "tags": [
+          "Deep Search"
+        ],
+        "summary": "Reset the share link",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "conversationId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The new share link.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "shareUrl": {
+                      "type": "string"
+                    }
+                  }
                 }
               }
             }

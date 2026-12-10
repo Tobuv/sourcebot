@@ -1,5 +1,5 @@
 import { sew } from "@/middleware/sew";
-import { getConfiguredLanguageModelsInfo } from "@/features/chat/utils.server";
+import { getConfiguredLanguageModelsInfo } from "@/features/llm/models.server";
 import { apiHandler } from "@/lib/apiHandler";
 import { serviceErrorResponse } from "@/lib/serviceError";
 import { isServiceError } from "@/lib/utils";

@@ -279,6 +279,17 @@ const options = {
         // Enables prompt caching for Ask Sourcebot on providers that support explicit cache breakpoints (Anthropic, Vertex Anthropic, Bedrock Claude).
         SOURCEBOT_CHAT_PROMPT_CACHING_ENABLED: booleanSchema.default('true'),
 
+        // Deep Search
+        // Set to false to not run Deep Search agents in this web process (e.g. when running dedicated workers).
+        DEEPSEARCH_WORKER_ENABLED: booleanSchema.default('true'),
+        DEEPSEARCH_WORKER_CONCURRENCY: numberSchema.default(4),
+        DEEPSEARCH_MAX_CONCURRENT_RUNS_PER_USER: numberSchema.default(2),
+        DEEPSEARCH_MAX_STEP_COUNT: numberSchema.default(150),
+        DEEPSEARCH_MAX_DURATION_MS: numberSchema.default(15 * 60 * 1000),
+        DEEPSEARCH_MAX_TOKENS: numberSchema.default(4_000_000),
+        // Fraction of any budget (steps / tokens / duration) after which the agent must answer.
+        DEEPSEARCH_ANSWER_PHASE_THRESHOLD: numberSchema.default(0.85),
+
         DEBUG_WRITE_CHAT_MESSAGES_TO_FILE: booleanSchema.default('false'),
         DEBUG_ENABLE_REACT_SCAN: booleanSchema.default('false'),
         DEBUG_ENABLE_REACT_GRAB: booleanSchema.default('false'),

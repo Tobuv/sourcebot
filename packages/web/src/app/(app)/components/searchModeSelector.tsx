@@ -32,7 +32,7 @@ export const SearchModeSelector = ({
     const t = useTranslations('searchMode');
 
     const onSearchModeChanged = useCallback((value: SearchMode) => {
-        router.push(`/${value === "precise" ? "search" : "chat"}`);
+        router.push(value === "precise" ? "/search" : "/deepsearch");
     }, [router]);
 
     useHotkeys("mod+i", (e) => {

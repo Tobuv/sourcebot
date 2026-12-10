@@ -15,9 +15,9 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { deleteCustomModel } from "@/features/chat/customModels/actions";
-import { CUSTOM_MODEL_PROVIDER_INFO, CustomModelInfo } from "@/features/chat/customModels/customModelUtils";
-import { ModelProviderLogo } from "@/features/chat/components/chatBox/modelProviderLogo";
+import { deleteCustomModel } from "@/features/llm/customModels/actions";
+import { CUSTOM_MODEL_PROVIDER_INFO, CustomModelInfo } from "@/features/llm/customModels/customModelUtils";
+import { ModelProviderLogo } from "@/features/deepSearch/components/composer/modelProviderLogo";
 import { isServiceError, unwrapServiceError } from "@/lib/utils";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { EyeIcon, FileJsonIcon, PencilIcon, Plus, Trash2Icon } from "lucide-react";

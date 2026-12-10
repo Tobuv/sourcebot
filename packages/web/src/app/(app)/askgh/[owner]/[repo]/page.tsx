@@ -3,11 +3,12 @@ import { isServiceError } from "@/lib/utils";
 import { ServiceErrorException } from "@/lib/serviceError";
 import { __unsafePrisma } from "@/prisma";
 import { getRepoInfo } from "./api";
-import { CustomSlateEditor } from "@/features/chat/customSlateEditor";
 import { RepoIndexedGuard } from "./components/repoIndexedGuard";
 import { LandingPage } from "./components/landingPage";
-import { getConfiguredLanguageModelsInfo } from "@/features/chat/utils.server";
+import { getConfiguredLanguageModelsInfo } from "@/features/llm/models.server";
 import { auth } from "@/auth";
+import { getDeepSearchViewerAccess } from "@/features/deepSearch/service";
+import { getIdentityProviderMetadata } from "@/lib/identityProviders";
 
 interface PageProps {
     params: Promise<{ owner: string; repo: string }>;
@@ -44,7 +45,13 @@ export default async function GitHubRepoPage(props: PageProps) {
     })();
 
     const repoInfo = await getRepoInfo(repoId)
-    const languageModels = await getConfiguredLanguageModelsInfo()
+    const [languageModels, access] = await Promise.all([
+        getConfiguredLanguageModelsInfo(),
+        getDeepSearchViewerAccess(),
+    ]);
+    if (isServiceError(access)) {
+        throw new ServiceErrorException(access);
+    }
 
     if (isServiceError(repoInfo)) {
         throw new ServiceErrorException(repoInfo);
@@ -52,16 +59,16 @@ export default async function GitHubRepoPage(props: PageProps) {
 
     return (
         <RepoIndexedGuard initialRepoInfo={repoInfo}>
-            <CustomSlateEditor>
-                <LandingPage
-                    languageModels={languageModels}
-                    repoName={repoInfo.name}
-                    repoDisplayName={repoInfo.displayName ?? undefined}
-                    imageUrl={repoInfo.imageUrl ?? undefined}
-                    repoId={repoInfo.id}
-                    isAuthenticated={!!session?.user}
-                />
-            </CustomSlateEditor>
+            <LandingPage
+                languageModels={languageModels}
+                repoName={repoInfo.name}
+                repoDisplayName={repoInfo.displayName ?? undefined}
+                imageUrl={repoInfo.imageUrl ?? undefined}
+                repoId={repoInfo.id}
+                isAuthenticated={!!session?.user}
+                canWrite={access.write}
+                loginProviders={session?.user ? [] : getIdentityProviderMetadata()}
+            />
         </RepoIndexedGuard>
     )
 }

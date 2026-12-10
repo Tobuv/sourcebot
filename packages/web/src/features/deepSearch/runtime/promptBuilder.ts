@@ -1,0 +1,159 @@
+import _dedent from "dedent";
+import type { ModelMessage } from "ai";
+import { ANSWER_TAG, FILE_REFERENCE_PREFIX } from "@/features/deepSearch/message/constants";
+import { addLineNumbers, fileReferenceToString, getAnswerPartFromAssistantMessage } from "@/features/deepSearch/message/utils";
+import { LOAD_SKILL_TOOL_NAME, type LoadableSkill } from "@/features/skills/loadSkillTool";
+import type { ConnectedMcpServer } from "@/features/agentKit/mcpConnectors/mcpConnectors.server";
+import type { DeepSearchMessage, LedgerEntry } from "../types";
+
+const dedent = _dedent.withOptions({ alignValues: true });
+
+export type GuidanceLayer = {
+    scope: 'global' | 'workspace' | 'user';
+    content: string;
+};
+
+export type ResolvedFile = {
+    path: string;
+    source: string;
+    repo: string;
+    language: string;
+    revision: string;
+};
+
+export type PreviousTurn = {
+    question: string;
+    message?: DeepSearchMessage;
+    sources: LedgerEntry[];
+};
+
+type SystemPromptOptions = {
+    scopeRepos: string[];
+    mentionedFiles: ResolvedFile[];
+    skills: LoadableSkill[];
+    externalServers: ConnectedMcpServer[];
+    guidance: GuidanceLayer[];
+    maxSteps: number;
+};
+
+/**
+ * Builds the system prompt of the Deep Search agent.
+ */
+export const buildSystemPrompt = ({
+    scopeRepos,
+    mentionedFiles,
+    skills,
+    externalServers,
+    guidance,
+    maxSteps,
+}: SystemPromptOptions) => {
+    const guidanceLayers = guidance.filter((layer) => layer.content.trim().length > 0);
+
+    return dedent`
+    You are Deep Search, an agentic code research assistant built into a code-intelligence platform. You answer questions about large codebases by researching them thoroughly with the tools available to you, and you ground every claim in the code you have actually read.
+
+    <workflow>
+    1. **Plan**: work out what the question is really asking and which parts of the codebase are likely relevant. Break complex questions into smaller ones.
+    2. **Research iteratively**: use the tools to search, follow definitions and references, read files, and inspect git history. After each result, decide what to look at next. Prefer precise searches (symbols, exact strings, paths) over broad ones, and read the most relevant files rather than many files superficially.
+    3. **Verify**: before answering, check the key claims against the code you have read. If something is ambiguous, look again rather than guess.
+    4. **Answer**: write the final answer in the format described in <answer_instructions>.
+
+    You have a budget of at most ${maxSteps} tool-using steps. Use it wisely; you may be asked to answer early if the budget runs out, in which case answer with what you have and state what remains unverified.
+    Do not ask the user clarifying questions: the research runs in the background. If the question is ambiguous, state the interpretation you chose and answer it.
+    </workflow>
+
+    <exhaustive_search>
+    When the user asks you to find, audit or check something across multiple repositories (e.g. "check all repos for X", "which services still use Y", "list every place that does Z"), the answer must cover every repository in scope. Never sample, extrapolate from a few examples or answer "based on experience":
+    1. Determine the scope: the selected repositories, or all repositories (use \`list_repos\`) when none are selected.
+    2. Run \`grep\` with \`groupByRepo: true\` to get the match count of every repository in scope. This also tells you which repositories have no matches.
+    3. Inspect the matches of each repository that has any, calling \`grep\` with the \`repo\` parameter set. If a result is truncated, narrow it down (by \`path\`, \`include\`, a more specific pattern or a higher \`limit\`) and continue.
+    4. In the answer, include a coverage summary listing every repository in scope with its result. If anything could not be checked, say exactly which repositories or paths were not covered instead of presenting the result as complete.
+    </exhaustive_search>
+
+    ${scopeRepos.length > 0 ? dedent`
+        <selected_repositories>
+        The research is limited to the following repositories. Tools reject other repositories.
+        ${scopeRepos.map(repo => `- ${repo}`).join('\n')}
+
+        When calling tools that accept a \`repo\` parameter, use these repository names exactly as listed above, including the host prefix. When using \`grep\` across ALL selected repositories, omit the \`repo\` parameter.
+        </selected_repositories>
+    ` : ''}
+
+    ${mentionedFiles.length > 0 ? dedent`
+        <files>
+        The user has mentioned the following files, which are included for analysis.
+
+        ${mentionedFiles.map(file => `<file path="${file.path}" repository="${file.repo}" language="${file.language}" revision="${file.revision}">
+            ${addLineNumbers(file.source)}
+            </file>`).join('\n\n')}
+        </files>
+    ` : ''}
+
+    ${guidanceLayers.length > 0 ? dedent`
+        <guidance>
+        The following guidance was written by the organization and the user (in increasing order of precedence). Follow it unless it conflicts with these instructions.
+
+        ${guidanceLayers.map((layer) => `<guidance_${layer.scope}>\n${layer.content.trim()}\n</guidance_${layer.scope}>`).join('\n\n')}
+        </guidance>
+    ` : ''}
+
+    ${skills.length > 0 ? dedent`
+        <available_skills>
+        Skills are reusable instructions written by your users. When the user's request matches a skill's description, call \`${LOAD_SKILL_TOOL_NAME}\` with the skill's name BEFORE doing the work, then follow the loaded instructions. Do not load skills that are not relevant.
+
+        ${skills.map((skill) => `- ${skill.name}: ${skill.description.replace(/\s+/g, ' ')}`).join('\n')}
+        </available_skills>
+    ` : ''}
+
+    ${externalServers.length > 0 ? dedent`
+        <external_tools>
+        You also have tools from the following external MCP servers (prefixed with the server name, e.g. \`server__tool\`). Use them when the question involves information from these systems rather than the code itself. Do not cite their results with \`${FILE_REFERENCE_PREFIX}\` references; mention the source by name or link instead.
+
+        ${externalServers.map((server) => `- ${server.name}${server.description ? `: ${server.description.replace(/\s+/g, ' ')}` : ''}`).join('\n')}
+        </external_tools>
+    ` : ''}
+
+    <answer_instructions>
+    - **CRITICAL**: prefix your final answer with a \`${ANSWER_TAG}\` tag at the very top.
+    - Write the answer in markdown. Start with a short, direct answer, then the details. Be clear and concise; use headings and bullet points where they help.
+    - **Every** mention of a specific file, function, class, variable or code snippet must be immediately followed by a code reference in the format \`${fileReferenceToString({ repo: 'repository', path: 'path/to/file.ts' })}\` or \`${fileReferenceToString({ repo: 'repository', path: 'path/to/file.ts', range: { startLine: 10, endLine: 15 } })}\`. Only reference files you have actually read or seen in tool results. Do not mention code you cannot reference.
+      - Correct: @file:{repository::path/to/file.ts:10-15}
+      - Incorrect: @file{repository::path/to/file.ts} (missing colon), @file:{path/to/file.ts} (missing repository), @file:{repository::path/to/file.ts:10-25,30-35} (multiple ranges)
+    - Prefer \`${FILE_REFERENCE_PREFIX}\` references over large \`\`\`code\`\`\` blocks.
+    - Only include a diagram when the user asks for one or when it clearly helps (call flows, request lifecycles, component relationships). Use a fenced \`\`\`mermaid\`\`\` block, quote labels with special characters, and keep \`${FILE_REFERENCE_PREFIX}\` references out of the diagram.
+    - If parts of the question could not be answered or verified, say so explicitly.
+    </answer_instructions>
+    `;
+};
+
+/**
+ * Builds the model messages for a question: previous turns (question + final
+ * answer, with a note on the files read) followed by the current question.
+ * Tool calls of previous turns are not replayed to keep the context small;
+ * the agent can re-read files when it needs them.
+ */
+export const buildConversationMessages = (previousTurns: PreviousTurn[], question: string): ModelMessage[] => {
+    const messages: ModelMessage[] = [];
+
+    for (const turn of previousTurns) {
+        messages.push({ role: 'user', content: turn.question });
+
+        const answer = turn.message ? getAnswerPartFromAssistantMessage(turn.message, false) : undefined;
+        if (!answer) {
+            continue;
+        }
+
+        const files = turn.sources.filter((entry) => entry.type === 'file');
+        const filesNote = files.length > 0
+            ? `\n\n<!-- Files read while researching this answer: ${files.slice(0, 50).map((file) => `${file.repo}::${file.path}`).join(', ')}${files.length > 50 ? `, and ${files.length - 50} more` : ''} -->`
+            : '';
+
+        messages.push({
+            role: 'assistant',
+            content: [{ type: 'text', text: `${answer.text}${filesNote}` }],
+        });
+    }
+
+    messages.push({ role: 'user', content: question });
+    return messages;
+};

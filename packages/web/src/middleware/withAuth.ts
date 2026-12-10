@@ -2,6 +2,7 @@ import { __unsafePrisma, userScopedPrismaClientExtension } from "@/prisma";
 import { hashSecret, OAUTH_ACCESS_TOKEN_PREFIX, API_KEY_PREFIX, LEGACY_API_KEY_PREFIX, env } from "@sourcebot/shared";
 import { ApiKey, Org, OrgRole, PrismaClient, UserWithAccounts } from "@sourcebot/db";
 import { headers } from "next/headers";
+import { AsyncLocalStorage } from "node:async_hooks";
 import { auth } from "../auth";
 import { notAuthenticated, notFound, ServiceError } from "../lib/serviceError";
 import { SINGLE_TENANT_ORG_ID } from "../lib/constants";
@@ -114,9 +115,43 @@ export const getAuthContext = async (): Promise<OptionalAuthContext | ServiceErr
     };
 };
 
-type AuthSource = 'session' | 'oauth' | 'api_key';
+type AuthSource = 'session' | 'oauth' | 'api_key' | 'background';
+
+type BackgroundIdentity = { userId: string };
+
+const backgroundIdentityStorage = new AsyncLocalStorage<BackgroundIdentity>();
+
+/**
+ * Runs `fn` on behalf of the given user outside of a request (e.g. in a
+ * background worker). Within `fn`, `withAuth` / `withOptionalAuth` resolve to
+ * this user, so user-scoped prisma clients and repository permissions apply
+ * exactly as they would for a request made by the user.
+ *
+ * @note: only call this from trusted server-side code (workers). It must never
+ * be driven by request input other than an already-authorized user id.
+ */
+export const runAsUser = <T>(identity: BackgroundIdentity, fn: () => Promise<T>): Promise<T> => {
+    return backgroundIdentityStorage.run(identity, fn);
+};
+
+/**
+ * Returns the identity set by `runAsUser`, if any.
+ */
+export const getBackgroundIdentity = (): BackgroundIdentity | undefined => {
+    return backgroundIdentityStorage.getStore();
+};
 
 export const getAuthenticatedUser = async (): Promise<{ user: UserWithAccounts, source: AuthSource } | undefined> => {
+    // Background jobs run on behalf of a user without a request.
+    const backgroundIdentity = backgroundIdentityStorage.getStore();
+    if (backgroundIdentity) {
+        const user = await __unsafePrisma.user.findUnique({
+            where: { id: backgroundIdentity.userId },
+            include: { accounts: true },
+        });
+        return user ? { user, source: 'background' } : undefined;
+    }
+
     // First, check if we have a valid JWT session.
     const session = await auth();
     if (session) {

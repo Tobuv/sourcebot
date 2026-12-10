@@ -33,22 +33,22 @@ enum CodeHostType {
   gitlab
   gitea
   gerrit
-  bitbucketServer         @map("bitbucket-server")
-  bitbucketCloud          @map("bitbucket-cloud")
-  genericGitHost          @map("generic-git-host")
+  bitbucketServer @map("bitbucket-server")
+  bitbucketCloud  @map("bitbucket-cloud")
+  genericGitHost  @map("generic-git-host")
   azuredevops
 }
 
 model Repo {
-  id                    Int                    @id @default(autoincrement())
+  id                    Int                @id @default(autoincrement())
   name                  String /// Full repo name, including the vcs hostname (ex. github.com/sourcebot-dev/sourcebot)
   displayName           String? /// Display name of the repo for UI (ex. sourcebot-dev/sourcebot)
-  createdAt             DateTime               @default(now())
-  updatedAt             DateTime               @updatedAt
+  createdAt             DateTime           @default(now())
+  updatedAt             DateTime           @updatedAt
   isFork                Boolean
   isArchived            Boolean
-  isPublic              Boolean                @default(false)
-  isAutoCleanupDisabled Boolean                @default(false) /// If true, automatic cleanup of this repo when it becomes orphaned will be disabled.
+  isPublic              Boolean            @default(false)
+  isAutoCleanupDisabled Boolean            @default(false) /// If true, automatic cleanup of this repo when it becomes orphaned will be disabled.
   metadata              Json /// For schema see repoMetadataSchema in packages/shared/src/types.ts
   cloneUrl              String
   webUrl                String?
@@ -58,13 +58,13 @@ model Repo {
 
   permittedAccounts  AccountToRepoPermission[]
   permissionSyncJobs RepoPermissionSyncJob[]
-  permissionSyncedAt    DateTime? /// When the permissions were last synced successfully.
+  permissionSyncedAt DateTime? /// When the permissions were last synced successfully.
 
-  jobs RepoIndexingJob[]
-  indexedAt          DateTime? /// When the repo was last indexed successfully.
-  indexedCommitHash  String? /// The commit hash of the last indexed commit (on HEAD).
+  jobs                    RepoIndexingJob[]
+  indexedAt               DateTime? /// When the repo was last indexed successfully.
+  indexedCommitHash       String? /// The commit hash of the last indexed commit (on HEAD).
   latestIndexingJobStatus RepoIndexingJobStatus? /// The status of the latest indexing job.
-  pushedAt           DateTime? /// The timestamp of the most recent commit across all branches.
+  pushedAt                DateTime? /// The timestamp of the most recent commit across all branches.
 
   external_id           String /// The id of the repo in the external service
   external_codeHostType CodeHostType /// The type of the external service (e.g., github, gitlab, etc.)
@@ -95,11 +95,11 @@ enum RepoIndexingJobType {
 }
 
 model RepoIndexingJob {
-  id          String                      @id @default(cuid())
+  id          String                @id @default(cuid())
   type        RepoIndexingJobType
   status      RepoIndexingJobStatus @default(PENDING)
-  createdAt   DateTime                    @default(now())
-  updatedAt   DateTime                    @updatedAt
+  createdAt   DateTime              @default(now())
+  updatedAt   DateTime              @updatedAt
   completedAt DateTime?
   metadata    Json? /// For schema see repoIndexingJobMetadataSchema in packages/shared/src/types.ts
 
@@ -157,20 +157,20 @@ enum ConnectionType {
 }
 
 model Connection {
-  id                 Int                  @id @default(autoincrement())
-  name               String
-  config             Json
-  isDeclarative      Boolean              @default(false)
-  createdAt          DateTime             @default(now())
-  updatedAt          DateTime             @updatedAt
-  repos              RepoToConnection[]
+  id            Int                @id @default(autoincrement())
+  name          String
+  config        Json
+  isDeclarative Boolean            @default(false)
+  createdAt     DateTime           @default(now())
+  updatedAt     DateTime           @updatedAt
+  repos         RepoToConnection[]
 
   // The type of connection (e.g., github, gitlab, etc.)
   connectionType ConnectionType
 
   syncJobs ConnectionSyncJob[]
   /// When the connection was last synced successfully.
-  syncedAt           DateTime?
+  syncedAt DateTime?
 
   /// Controls whether repository permissions are enforced for this connection.
   /// When `PERMISSION_SYNC_ENABLED` is false, this setting has no effect.
@@ -203,14 +203,14 @@ enum ConnectionSyncJobStatus {
 }
 
 model ConnectionSyncJob {
-  id          String                      @id @default(cuid())
+  id          String                  @id @default(cuid())
   status      ConnectionSyncJobStatus @default(PENDING)
-  createdAt   DateTime                    @default(now())
-  updatedAt   DateTime                    @updatedAt
+  createdAt   DateTime                @default(now())
+  updatedAt   DateTime                @updatedAt
   completedAt DateTime?
 
   warningMessages String[]
-  errorMessage String?
+  errorMessage    String?
 
   connection   Connection @relation(fields: [connectionId], references: [id], onDelete: Cascade)
   connectionId Int
@@ -297,6 +297,10 @@ model Org {
   chatSkills ChatSkill[]
 
   customLanguageModels CustomLanguageModel[]
+
+  deepSearchConversations DeepSearchConversation[]
+  deepSearchGuidance      DeepSearchGuidance[]
+  deepSearchEntitlements  DeepSearchEntitlement[]
 }
 
 enum OrgRole {
@@ -359,27 +363,36 @@ model Audit {
 
 // @see : https://authjs.dev/concepts/database-models#user
 model User {
-  id              String                 @id @default(cuid())
-  name            String?
-  email           String?                @unique
-  hashedPassword  String?
-  emailVerified   DateTime?
-  image           String?
-  accounts        Account[]
-  orgs            UserToOrg[]
-  accountRequest  AccountRequest?
+  id             String          @id @default(cuid())
+  name           String?
+  email          String?         @unique
+  hashedPassword String?
+  emailVerified  DateTime?
+  image          String?
+  accounts       Account[]
+  orgs           UserToOrg[]
+  accountRequest AccountRequest?
 
   /// List of pending invites that the user has created
   invites Invite[]
 
   apiKeys ApiKey[]
 
-  chats Chat[]
+  chats       Chat[]
   sharedChats ChatAccess[]
 
   chatSkills ChatSkill[]
 
   customLanguageModels CustomLanguageModel[]
+
+  deepSearchConversations       DeepSearchConversation[]
+  sharedDeepSearchConversations DeepSearchConversationAccess[]
+  deepSearchGuidance            DeepSearchGuidance[]
+  deepSearchEntitlementGrants   DeepSearchEntitlementGrant[]
+  deepSearchPermissionOverride  DeepSearchPermissionOverride?
+
+  /// The search context Deep Search preselects for this user.
+  defaultSearchContextId Int?
 
   oauthTokens        OAuthToken[]
   oauthAuthCodes     OAuthAuthorizationCode[]
@@ -392,7 +405,6 @@ model User {
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
-
 }
 
 enum AccountPermissionSyncJobStatus {
@@ -403,15 +415,15 @@ enum AccountPermissionSyncJobStatus {
 }
 
 model AccountPermissionSyncJob {
-  id          String                      @id @default(cuid())
+  id          String                         @id @default(cuid())
   status      AccountPermissionSyncJobStatus @default(PENDING)
-  createdAt   DateTime                    @default(now())
-  updatedAt   DateTime                    @updatedAt
+  createdAt   DateTime                       @default(now())
+  updatedAt   DateTime                       @updatedAt
   completedAt DateTime?
 
   errorMessage String?
 
-  account   Account   @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  account   Account @relation(fields: [accountId], references: [id], onDelete: Cascade)
   accountId String
 }
 
@@ -426,7 +438,7 @@ model AccountToRepoPermission {
   repo   Repo @relation(fields: [repoId], references: [id], onDelete: Cascade)
   repoId Int
 
-  account   Account   @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  account   Account @relation(fields: [accountId], references: [id], onDelete: Cascade)
   accountId String
 
   source PermissionSyncSource @default(ACCOUNT_DRIVEN)
@@ -449,7 +461,7 @@ model Account {
   scope             String?
   id_token          String?
   session_state     String?
-  
+
   /// The issuer URL of the identity provider that issued this account (e.g., https://github.com)
   ///
   /// @note For code-host providers (like GitHub, GitLab, etc.) this will match the external_codeHostUrl
@@ -491,9 +503,9 @@ model Chat {
 
   name String?
 
-  createdBy            User?   @relation(fields: [createdById], references: [id], onDelete: Cascade)
-  createdById          String?
-  anonymousCreatorId   String? // For anonymous users, stores a session ID from a cookie
+  createdBy          User?   @relation(fields: [createdById], references: [id], onDelete: Cascade)
+  createdById        String?
+  anonymousCreatorId String? // For anonymous users, stores a session ID from a cookie
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -544,7 +556,7 @@ model OAuthClient {
 /// A short-lived authorization code issued during the OAuth2 authorization code flow.
 /// Single-use and expires after 10 minutes. Stores the PKCE code challenge.
 model OAuthAuthorizationCode {
-  codeHash      String   @id // hashSecret(rawCode)
+  codeHash      String      @id // hashSecret(rawCode)
   clientId      String
   client        OAuthClient @relation(fields: [clientId], references: [id], onDelete: Cascade)
   userId        String
@@ -558,7 +570,7 @@ model OAuthAuthorizationCode {
 
 /// An opaque OAuth2 refresh token. Single-use with rotation (RFC 6749 Section 10.4, OAuth 2.1 Section 4.3.1).
 model OAuthRefreshToken {
-  hash      String   @id // hashSecret(rawToken secret portion)
+  hash      String      @id // hashSecret(rawToken secret portion)
   clientId  String
   client    OAuthClient @relation(fields: [clientId], references: [id], onDelete: Cascade)
   userId    String
@@ -573,7 +585,7 @@ model OAuthRefreshToken {
 
 /// An opaque OAuth2 access token. The raw token is never stored — only its HMAC-SHA256 hash.
 model OAuthToken {
-  hash       String   @id // hashSecret(rawToken secret portion)
+  hash       String      @id // hashSecret(rawToken secret portion)
   clientId   String
   client     OAuthClient @relation(fields: [clientId], references: [id], onDelete: Cascade)
   userId     String
@@ -680,14 +692,14 @@ model ScipIndex {
   repoId Int
 
   /// The indexer used to produce this index (e.g. "scip-typescript", "scip-go").
-  indexer    String
+  indexer      String
   /// The commit the index was generated from.
-  commitHash String
-  status     ScipIndexStatus @default(PENDING)
-  error      String?
+  commitHash   String
+  status       ScipIndexStatus @default(PENDING)
+  error        String?
   /// Number of consecutive failures of this indexer at this commit (0 unless FAILED).
   /// Automatic retries stop once it reaches PRECISE_CODE_NAV_MAX_CONSECUTIVE_FAILURES.
-  failureCount Int @default(0)
+  failureCount Int             @default(0)
 
   documentCount   Int @default(0)
   occurrenceCount Int @default(0)
@@ -740,4 +752,217 @@ model ScipSymbol {
 
   @@index([symbol])
   @@index([indexId, name])
+}
+
+enum DeepSearchQuestionState {
+  QUEUED
+  PROCESSING
+  COMPLETED
+  ERROR
+  CANCELED
+}
+
+enum DeepSearchGuidanceScope {
+  USER
+  WORKSPACE
+}
+
+enum DeepSearchEntitlementWindow {
+  HOUR
+  DAY
+  WEEK
+  MONTH
+}
+
+/// A Deep Search conversation: one or more questions researched by the Deep Search agent.
+model DeepSearchConversation {
+  id String @id @default(cuid())
+
+  title String?
+
+  org   Org @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  orgId Int
+
+  createdBy   User?   @relation(fields: [createdById], references: [id], onDelete: Cascade)
+  createdById String?
+
+  /// The search scopes (repos / search contexts) selected for the conversation.
+  searchScopes Json @default("[]")
+
+  /// The key of the language model used for the conversation (see getLanguageModelKey).
+  languageModelKey String?
+
+  /// When set, anyone in the org with this token (and access to the referenced repos) can view the conversation.
+  shareToken String? @unique
+
+  /// The id of the Ask chat this conversation was migrated from, if any. Used to
+  /// redirect old `/chat/{id}` links and to make the migration idempotent.
+  legacyChatId String? @unique
+
+  questions  DeepSearchQuestion[]
+  sharedWith DeepSearchConversationAccess[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([orgId, createdById, updatedAt])
+}
+
+/// Users a conversation has been explicitly shared with.
+model DeepSearchConversationAccess {
+  id String @id @default(cuid())
+
+  conversation   DeepSearchConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  conversationId String
+
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId String
+
+  createdAt DateTime @default(now())
+
+  @@unique([conversationId, userId])
+}
+
+/// A single question in a conversation and the agent run that answers it.
+model DeepSearchQuestion {
+  id String @id @default(cuid())
+
+  conversation   DeepSearchConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  conversationId String
+
+  /// 0-based position of the question in the conversation.
+  index Int
+
+  text     String
+  /// Repositories / files @-mentioned in the question.
+  mentions Json   @default("[]")
+
+  state        DeepSearchQuestionState @default(QUEUED)
+  errorCode    String?
+  errorMessage String?
+  retryAfter   DateTime?
+
+  /// The final answer (markdown).
+  answer   String?
+  /// The UI message parts produced by the agent (tool calls, reasoning, text).
+  messages Json    @default("[]")
+  /// The source ledger: searches performed and files read.
+  sources  Json    @default("[]")
+
+  /// Repositories the answer draws on. Used to authorize viewers of shared conversations.
+  referencedRepoIds Int[] @default([])
+
+  stepCount    Int     @default(0)
+  inputTokens  Int     @default(0)
+  outputTokens Int     @default(0)
+  modelKey     String?
+  /// Where the question came from: web, api, mcp or slack.
+  source       String  @default("web")
+
+  /// The user who asked the question. Used for usage accounting.
+  askedById String?
+
+  artifacts DeepSearchArtifact[]
+
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+  startedAt  DateTime?
+  finishedAt DateTime?
+
+  @@unique([conversationId, index])
+  @@index([askedById, createdAt])
+  @@index([state])
+}
+
+/// A file generated by a Deep Search run (e.g. CSV / JSON / SVG).
+model DeepSearchArtifact {
+  id String @id @default(cuid())
+
+  question   DeepSearchQuestion @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  questionId String
+
+  name       String
+  mimeType   String
+  size       Int
+  storageKey String
+
+  createdAt DateTime @default(now())
+
+  @@index([questionId])
+}
+
+/// AGENTS.md-style guidance injected into every Deep Search run.
+model DeepSearchGuidance {
+  id String @id @default(cuid())
+
+  org   Org @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  orgId Int
+
+  scope DeepSearchGuidanceScope
+
+  /// Set for USER guidance.
+  user   User?   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId String?
+
+  content String
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([orgId, scope, userId])
+}
+
+/// An administrator-defined usage limit (e.g. "60 Deep Searches per hour").
+model DeepSearchEntitlement {
+  id String @id @default(cuid())
+
+  org   Org @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  orgId Int
+
+  name   String
+  limit  Int
+  window DeepSearchEntitlementWindow
+
+  /// The default entitlement applies to users without an explicit grant.
+  isDefault Boolean @default(false)
+
+  grants DeepSearchEntitlementGrant[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([orgId, name])
+}
+
+model DeepSearchEntitlementGrant {
+  id String @id @default(cuid())
+
+  /// The assigned entitlement. Null means the org's default entitlement applies
+  /// (the row then only records a usage reset).
+  entitlement   DeepSearchEntitlement? @relation(fields: [entitlementId], references: [id], onDelete: SetNull)
+  entitlementId String?
+
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId String
+
+  /// Usage before this time does not count towards the entitlement.
+  usageResetAt DateTime?
+
+  createdAt DateTime @default(now())
+
+  @@unique([userId])
+}
+
+/// Per-user override of the role-based Deep Search permissions.
+model DeepSearchPermissionOverride {
+  id String @id @default(cuid())
+
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId String @unique
+
+  canRead  Boolean?
+  canWrite Boolean?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 }

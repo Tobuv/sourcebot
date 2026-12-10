@@ -1,6 +1,6 @@
-import { getCustomModelRecords, toCustomModelInfo } from "@/features/chat/customModels/customModels.server";
-import { ListCustomModelsResponse } from "@/features/chat/customModels/customModelUtils";
-import { getConfigFileLanguageModels } from "@/features/chat/utils.server";
+import { getCustomModelRecords, toCustomModelInfo } from "@/features/llm/customModels/customModels.server";
+import { ListCustomModelsResponse } from "@/features/llm/customModels/customModelUtils";
+import { getConfigFileLanguageModels } from "@/features/llm/models.server";
 import { apiHandler } from "@/lib/apiHandler";
 import { serviceErrorResponse } from "@/lib/serviceError";
 import { isServiceError } from "@/lib/utils";
