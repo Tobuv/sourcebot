@@ -5,6 +5,7 @@ import { addLineNumbers, fileReferenceToString, getAnswerPartFromAssistantMessag
 import { LOAD_SKILL_TOOL_NAME, type LoadableSkill } from "@/features/skills/loadSkillTool";
 import type { ConnectedMcpServer } from "@/features/agentKit/mcpConnectors/mcpConnectors.server";
 import type { DeepSearchMessage, LedgerEntry } from "../types";
+import { CODE_FINDER_TOOL_NAME } from "../codeFinder/types";
 
 const dedent = _dedent.withOptions({ alignValues: true });
 
@@ -57,6 +58,8 @@ export const buildSystemPrompt = ({
     2. **Research iteratively**: use the tools to search, follow definitions and references, read files, and inspect git history. After each result, decide what to look at next. Prefer precise searches (symbols, exact strings, paths) over broad ones, and read the most relevant files rather than many files superficially.
     3. **Verify**: before answering, check the key claims against the code you have read. If something is ambiguous, look again rather than guess.
     4. **Answer**: write the final answer in the format described in <answer_instructions>.
+
+    To locate code in a repository when several searches will likely be needed (e.g. "where is X implemented and where is it called"), delegate to \`${CODE_FINDER_TOOL_NAME}\`: a sub-agent that searches the repository and returns the relevant file locations, keeping your own context focused. Call it for several repositories in parallel when needed, then read the most relevant returned locations yourself before citing them. Use direct tools for simple lookups.
 
     You have a budget of at most ${maxSteps} tool-using steps. Use it wisely; you may be asked to answer early if the budget runs out, in which case answer with what you have and state what remains unverified.
     Do not ask the user clarifying questions: the research runs in the background. If the question is ambiguous, state the interpretation you chose and answer it.

@@ -20,8 +20,11 @@ import { finalizeQuestion } from "./finalize";
 import { SourceLedger } from "./ledger";
 import { resolveRunModels } from "./models";
 import { createDeepSearchPrepareStep } from "./prepareStep";
-import { buildConversationMessages, buildSystemPrompt, GuidanceLayer, PreviousTurn, ResolvedFile } from "./promptBuilder";
+import { buildConversationMessages, buildSystemPrompt, PreviousTurn, ResolvedFile } from "./promptBuilder";
 import { createCodeTools } from "./tools";
+import { createCodeFinderTool } from "./codeFinder";
+import { loadGuidanceLayers } from "../guidance/guidance.server";
+import { CODE_FINDER_TOOL_NAME } from "../codeFinder/types";
 import { describeModelError, isTruncatedStep, TRUNCATED_STREAM_MESSAGE } from "./errors";
 import { truncateTitle } from "./answer";
 
@@ -81,21 +84,6 @@ const resolveMentionedFiles = async (mentions: Mention[]): Promise<ResolvedFile[
             };
         }));
     return files.filter((file) => file !== undefined);
-};
-
-const loadGuidance = async (orgId: number, userId: string): Promise<GuidanceLayer[]> => {
-    const rows = await __unsafePrisma.deepSearchGuidance.findMany({
-        where: {
-            orgId,
-            OR: [{ scope: 'WORKSPACE' }, { scope: 'USER', userId }],
-        },
-    });
-    const workspace = rows.find((row) => row.scope === 'WORKSPACE');
-    const user = rows.find((row) => row.scope === 'USER');
-    return [
-        ...(workspace ? [{ scope: 'workspace' as const, content: workspace.content }] : []),
-        ...(user ? [{ scope: 'user' as const, content: user.content }] : []),
-    ];
 };
 
 /** Adds the ledger's files as `data-source` parts so the UI can resolve references. */
@@ -197,7 +185,7 @@ export const runQuestion = async (questionId: string, abortSignal: AbortSignal) 
             const [mentionedFiles, skills, guidance, mcpServers] = await Promise.all([
                 resolveMentionedFiles(mentions),
                 getVisibleSkills({ prisma, orgId: org.id, userId }),
-                loadGuidance(org.id, userId),
+                loadGuidanceLayers(org.id, userId),
                 getConfiguredMcpServers(),
             ]);
             mentionedFiles.forEach((file) => ledger.addSource({
@@ -227,6 +215,7 @@ export const runQuestion = async (questionId: string, abortSignal: AbortSignal) 
             try {
                 const tools: Record<string, Tool> = {
                     ...createCodeTools(ctx),
+                    [CODE_FINDER_TOOL_NAME]: createCodeFinderTool(ctx),
                     ...(autoInvokableSkills.length > 0 ? { [LOAD_SKILL_TOOL_NAME]: createLoadSkillTool(autoInvokableSkills) } : {}),
                     ...(mcpConnectors?.tools ?? {}),
                 };

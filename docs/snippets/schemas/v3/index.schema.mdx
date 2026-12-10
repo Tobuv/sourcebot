@@ -5054,6 +5054,21 @@
         "additionalProperties": false
       }
     },
+    "deepSearch": {
+      "type": "object",
+      "description": "Configures Deep Search.",
+      "properties": {
+        "guidance": {
+          "type": "string",
+          "maxLength": 20000,
+          "description": "Global guidance for the Deep Search agent (like an AGENTS.md file), e.g. conventions, terminology or where to look first. It applies to every workspace and is combined with workspace and personal guidance, which take precedence.",
+          "examples": [
+            "Services live in `services/<name>`. Prefer the `main` branch. Our RPC framework is called Tobuv RPC."
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
     "apps": {
       "type": "array",
       "description": "Defines a collection of apps that are available to Sourcebot.",

@@ -7,8 +7,10 @@ import { GeneralSettings } from "./generalSettings";
 import { MemberSettings } from "./memberSettings";
 import { QuotaSettings } from "./quotaSettings";
 import { UsageSettings } from "./usageSettings";
+import { GuidanceSettings } from "./guidanceSettings";
+import type { DeepSearchGuidanceData } from "@/features/deepSearch/guidance/actions";
 
-export const DeepSearchSettingsTabs = ({ data }: { data: DeepSearchAdminData }) => {
+export const DeepSearchSettingsTabs = ({ data, guidance }: { data: DeepSearchAdminData, guidance: DeepSearchGuidanceData }) => {
     const t = useTranslations('deepSearchSettings');
     return (
         <Tabs defaultValue="general" className="w-full">
@@ -17,6 +19,7 @@ export const DeepSearchSettingsTabs = ({ data }: { data: DeepSearchAdminData }) 
                 <TabsTrigger value="quotas">{t('tabQuotas')}</TabsTrigger>
                 <TabsTrigger value="members">{t('tabMembers')}</TabsTrigger>
                 <TabsTrigger value="usage">{t('tabUsage')}</TabsTrigger>
+                <TabsTrigger value="guidance">{t('tabGuidance')}</TabsTrigger>
             </TabsList>
             <TabsContent value="general" className="mt-6">
                 <GeneralSettings settings={data.settings} />
@@ -29,6 +32,9 @@ export const DeepSearchSettingsTabs = ({ data }: { data: DeepSearchAdminData }) 
             </TabsContent>
             <TabsContent value="usage" className="mt-6">
                 <UsageSettings />
+            </TabsContent>
+            <TabsContent value="guidance" className="mt-6">
+                <GuidanceSettings data={guidance} />
             </TabsContent>
         </Tabs>
     );

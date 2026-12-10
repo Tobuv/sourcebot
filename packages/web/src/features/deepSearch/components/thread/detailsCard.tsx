@@ -26,6 +26,7 @@ import { SearchCommitsToolComponent } from './tools/searchCommitsToolComponent';
 import { ReadFileToolComponent } from './tools/readFileToolComponent';
 import { LoadSkillToolComponent } from './tools/loadSkillToolComponent';
 import { McpToolComponent } from './tools/mcpToolComponent';
+import { CodeFinderToolComponent } from './tools/codeFinderToolComponent';
 import { ToolOutputGuard } from './tools/toolOutputGuard';
 import { useTranslations } from "next-intl";
 
@@ -341,6 +342,15 @@ export const StepPartRenderer = ({ part }: { part: SBChatMessagePart }) => {
                     loadingText={tTools('loading.loadSkill')}
                 >
                     {(output) => <LoadSkillToolComponent {...output} />}
+                </ToolOutputGuard>
+            )
+        case 'tool-code_finder':
+            return (
+                <ToolOutputGuard
+                    part={part}
+                    loadingText={tTools('loading.codeFinder')}
+                >
+                    {(output) => <CodeFinderToolComponent {...output} />}
                 </ToolOutputGuard>
             )
         case 'data-source':

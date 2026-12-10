@@ -108,12 +108,10 @@ export const getSidebarNavItems = async () =>
                 title: t('nav.models'),
                 href: `/settings/models`,
             },
-            ...(role === OrgRole.OWNER ? [
-                {
-                    title: t('nav.deepSearch'),
-                    href: `/settings/deepsearch`,
-                }
-            ] : []),
+            {
+                title: t('nav.deepSearch'),
+                href: `/settings/deepsearch`,
+            },
             {
                 title: t('nav.skills'),
                 href: `/settings/skills`,

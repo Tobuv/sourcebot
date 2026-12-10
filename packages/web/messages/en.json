@@ -474,7 +474,8 @@
             "compare": "Comparing revisions...",
             "listTree": "Listing tree...",
             "loadSkill": "Loading skill...",
-            "searchCommits": "Searching commits..."
+            "searchCommits": "Searching commits...",
+            "codeFinder": "Locating code…"
         },
         "failedWithError": "{tool} failed with error: {error}",
         "request": "Request ({type})",
@@ -503,7 +504,12 @@
         "definitions": "{count, plural, one {# definition} other {# definitions}}",
         "references": "{count, plural, one {# reference} other {# references}}",
         "changedFiles": "{count, plural, one {# changed file} other {# changed files}}",
-        "searchedCommits": "Searched commits for"
+        "searchedCommits": "Searched commits for",
+        "codeFinderLocated": "Located",
+        "codeFinderStats": "{locations, plural, one {# location} other {# locations}} · {steps} steps",
+        "codeFinderIncomplete": "Ran out of budget before finishing; the result may be incomplete.",
+        "codeFinderUnverified": "unverified",
+        "codeFinderUnverifiedHint": "The sub-agent reported this file without seeing it in a tool result."
     },
     "preciseNav": {
         "local": "Local",
@@ -1201,6 +1207,22 @@
             "api": "API",
             "mcp": "MCP",
             "slack": "Slack"
-        }
+        },
+        "tabGuidance": "Guidance",
+        "memberDescription": "Set your personal guidance for Deep Search.",
+        "guidanceIntro": "Guidance is like an AGENTS.md file for Deep Search: conventions, terminology, where to look first, or how answers should be written. It is added to every Deep Search in three layers — global, workspace, personal — and later layers take precedence.",
+        "guidanceGlobalTitle": "Global guidance",
+        "guidanceGlobalDescription": "Set by the administrator in the config file (deepSearch.guidance). Applies to every workspace.",
+        "guidanceWorkspaceTitle": "Workspace guidance",
+        "guidanceWorkspaceDescription": "Applies to every Deep Search in this workspace.",
+        "guidanceWorkspaceReadOnlyDescription": "Applies to every Deep Search in this workspace. Only owners can change it.",
+        "guidanceUserTitle": "Personal guidance",
+        "guidanceUserDescription": "Applies only to your own Deep Searches and takes precedence over the workspace guidance.",
+        "guidanceWorkspacePlaceholder": "e.g. Services live in services/<name>. Our RPC framework is called Tobuv RPC. Answer in English.",
+        "guidanceUserPlaceholder": "e.g. I work on the payments team; prefer the payments-* repositories. Keep answers short.",
+        "guidanceEmpty": "No guidance set.",
+        "guidanceLength": "{length} / {max} characters",
+        "guidanceUpdatedAt": "saved {date}",
+        "guidanceSaved": "Guidance saved"
     }
 }

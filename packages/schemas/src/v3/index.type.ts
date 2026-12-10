@@ -64,6 +64,15 @@ export interface SourcebotConfig {
    */
   mcpServers?: McpServer[];
   /**
+   * Configures Deep Search.
+   */
+  deepSearch?: {
+    /**
+     * Global guidance for the Deep Search agent (like an AGENTS.md file), e.g. conventions, terminology or where to look first. It applies to every workspace and is combined with workspace and personal guidance, which take precedence.
+     */
+    guidance?: string;
+  };
+  /**
    * Defines a collection of apps that are available to Sourcebot.
    */
   apps?: AppConfig[];
