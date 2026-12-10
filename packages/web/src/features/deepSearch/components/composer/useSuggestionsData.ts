@@ -6,6 +6,7 @@ import { unwrapServiceError } from "@/lib/utils";
 import { listSkills, search } from "@/app/api/(client)/client";
 import { useMemo } from "react";
 import { useTranslations } from "next-intl";
+import { useRecentlyCommittedRepos } from "./useRecentlyCommittedRepos";
 
 interface Props {
     suggestionMode: SuggestionMode;
@@ -28,8 +29,14 @@ export const useSuggestionsData = ({
     description: t('refineFilesDescription'),
     },
     ], [t]);
-    const { data: fileSuggestions, isLoading: _isLoadingFileSuggestions } = useQuery({
-        queryKey: ["fileSuggestions-agentic", suggestionQuery, selectedRepos],
+    const { repos: recentRepos, ranks: recentRepoRanks } = useRecentlyCommittedRepos();
+    // Without a query or a scope, suggest files from the repositories the viewer recently committed to.
+    const suggestionRepos = useMemo(
+        () => selectedRepos.length > 0 || suggestionQuery.length > 0 ? selectedRepos : recentRepos.map((repo) => repo.name),
+        [selectedRepos, suggestionQuery, recentRepos],
+    );
+    const { data: unsortedFileSuggestions, isLoading: _isLoadingFileSuggestions } = useQuery({
+        queryKey: ["fileSuggestions-agentic", suggestionQuery, suggestionRepos],
         queryFn: () => {
             const query = [];
             if (suggestionQuery.length > 0) {
@@ -38,8 +45,8 @@ export const useSuggestionsData = ({
                 query.push('file:.*');
             }
 
-            if (selectedRepos.length > 0) {
-                query.push(`reposet:${selectedRepos.join(',')}`);
+            if (suggestionRepos.length > 0) {
+                query.push(`reposet:${suggestionRepos.join(',')}`);
             }
 
             return unwrapServiceError(search({
@@ -65,6 +72,14 @@ export const useSuggestionsData = ({
         },
         enabled: suggestionMode === "file",
     });
+    // Files from the repositories the viewer recently committed to come first.
+    const fileSuggestions = useMemo(() => unsortedFileSuggestions?.map((suggestion, index) => ({ suggestion, index }))
+        .sort((a, b) => {
+            const aRank = recentRepoRanks.get(a.suggestion.repo) ?? Infinity;
+            const bRank = recentRepoRanks.get(b.suggestion.repo) ?? Infinity;
+            return aRank !== bRank ? (aRank < bRank ? -1 : 1) : a.index - b.index;
+        })
+        .map(({ suggestion }) => suggestion), [unsortedFileSuggestions, recentRepoRanks]);
     const { data: allSkillSuggestions, isLoading: _isLoadingSkills } = useQuery({
         queryKey: ["chatSkills"],
         queryFn: () => unwrapServiceError(listSkills()),

@@ -2967,6 +2967,13 @@
                                     },
                                     "resultCount": {
                                       "type": "number"
+                                    },
+                                    "resultRepos": {
+                                      "type": "array",
+                                      "items": {
+                                        "type": "string"
+                                      },
+                                      "description": "Repositories that appeared in the results."
                                     }
                                   },
                                   "required": [
@@ -3511,6 +3518,13 @@
                                     },
                                     "resultCount": {
                                       "type": "number"
+                                    },
+                                    "resultRepos": {
+                                      "type": "array",
+                                      "items": {
+                                        "type": "string"
+                                      },
+                                      "description": "Repositories that appeared in the results."
                                     }
                                   },
                                   "required": [
@@ -4025,6 +4039,13 @@
                                     },
                                     "resultCount": {
                                       "type": "number"
+                                    },
+                                    "resultRepos": {
+                                      "type": "array",
+                                      "items": {
+                                        "type": "string"
+                                      },
+                                      "description": "Repositories that appeared in the results."
                                     }
                                   },
                                   "required": [

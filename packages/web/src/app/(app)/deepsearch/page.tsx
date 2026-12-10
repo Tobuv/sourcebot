@@ -1,3 +1,4 @@
+import { getDeepSearchDefaultScopes } from "@/features/deepSearch/preferences/actions";
 import { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
 import { TelescopeIcon } from "lucide-react";
@@ -52,11 +53,12 @@ export default async function Page() {
 }
 
 const DeepSearchHome = async ({ canWrite, usage }: { canWrite: boolean, usage?: EntitlementUsage }) => {
-    const [languageModels, repos, searchContexts, history] = await Promise.all([
+    const [languageModels, repos, searchContexts, history, defaultSearchScopes] = await Promise.all([
         getConfiguredLanguageModelsInfo(),
         getRepos(),
         getSearchContexts(),
         listConversations({ limit: 20 }),
+        getDeepSearchDefaultScopes(),
     ]);
     if (isServiceError(repos)) {
         throw new ServiceErrorException(repos);
@@ -76,6 +78,7 @@ const DeepSearchHome = async ({ canWrite, usage }: { canWrite: boolean, usage?: 
                 searchContexts={searchContexts}
                 canWrite={canWrite}
                 usage={usage}
+                defaultSearchScopes={isServiceError(defaultSearchScopes) ? undefined : defaultSearchScopes}
             />
             <ConversationList
                 initialConversations={history.conversations}

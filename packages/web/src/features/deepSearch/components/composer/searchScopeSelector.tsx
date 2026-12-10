@@ -22,7 +22,8 @@ import { RepoSearchScope, RepoSetSearchScope, SearchScope } from "@/features/dee
 import { SearchScopeIcon } from "./searchScopeIcon";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { SearchScopeInfoCard } from "./searchScopeInfoCard";
-import { useTranslations } from "next-intl";
+import { useFormatter, useTranslations } from "next-intl";
+import { useRecentlyCommittedRepos } from "./useRecentlyCommittedRepos";
 
 interface SearchScopeSelectorProps extends ButtonHTMLAttributes<HTMLButtonElement> {
     repos: RepositoryQuery[];
@@ -52,6 +53,8 @@ export const SearchScopeSelector = forwardRef<
         ref
     ) => {
         const t = useTranslations('chatBox');
+        const format = useFormatter();
+        const { repos: recentRepos, ranks: recentRepoRanks } = useRecentlyCommittedRepos();
         const scrollContainerRef = useRef<HTMLDivElement>(null);
         const scrollPosition = useRef<number>(0);
         const [searchQuery, setSearchQuery] = useState("");
@@ -133,9 +136,13 @@ export const SearchScopeSelector = forwardRef<
                     // Then reposets before repos
                     if (a.item.type === 'reposet' && b.item.type === 'repo') return -1;
                     if (a.item.type === 'repo' && b.item.type === 'reposet') return 1;
+                    // Then the repositories the viewer recently committed to, most recent first
+                    const aRank = recentRepoRanks.get(a.item.value) ?? Infinity;
+                    const bRank = recentRepoRanks.get(b.item.value) ?? Infinity;
+                    if (aRank !== bRank) return aRank < bRank ? -1 : 1;
                     return 0;
                 })
-        }, [allSearchScopeItems, selectedSearchScopes, searchQuery]);
+        }, [allSearchScopeItems, selectedSearchScopes, searchQuery, recentRepoRanks]);
 
         const handleInputKeyDown = useCallback(
             (event: KeyboardEvent<HTMLInputElement>) => {
@@ -314,6 +321,17 @@ export const SearchScopeSelector = forwardRef<
                                                                     className="text-[10px] px-1.5 py-0 h-4 bg-primary text-primary-foreground"
                                                                 >
                                                                     {item.repoCount} repo{item.repoCount === 1 ? '' : 's'}
+                                                                </Badge>
+                                                            )}
+                                                            {item.type === 'repo' && recentRepoRanks.has(item.value) && (
+                                                                <Badge
+                                                                    variant="outline"
+                                                                    className="ml-auto flex-shrink-0 text-[10px] px-1.5 py-0 h-4 font-normal text-muted-foreground"
+                                                                    title={t('recentlyCommittedAt', {
+                                                                        date: format.dateTime(new Date(recentRepos[recentRepoRanks.get(item.value)!].lastCommitAt), { dateStyle: 'medium' }),
+                                                                    })}
+                                                                >
+                                                                    {t('recentlyCommitted')}
                                                                 </Badge>
                                                             )}
                                                         </div>

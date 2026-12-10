@@ -19,12 +19,13 @@ const SEARCH_TOOLS = new Set([
     'list_repos',
     'list_tree',
     'get_diff',
+    'read_conversation',
 ]);
 
 const DEFAULT_TOOL_TIMEOUT_MS = 2 * 60 * 1000;
 
 const describeQuery = (input: Record<string, unknown>) => {
-    const value = input.pattern ?? input.query ?? input.symbol ?? input.path ?? input.base ?? '';
+    const value = input.pattern ?? input.query ?? input.symbol ?? input.path ?? input.base ?? input.conversation ?? '';
     return typeof value === 'string' ? value : JSON.stringify(value);
 };
 

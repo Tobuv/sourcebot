@@ -9,8 +9,9 @@ import { QuotaSettings } from "./quotaSettings";
 import { UsageSettings } from "./usageSettings";
 import { GuidanceSettings } from "./guidanceSettings";
 import type { DeepSearchGuidanceData } from "@/features/deepSearch/guidance/actions";
+import { DeepSearchPreferencesData, PreferencesSettings } from "./preferencesSettings";
 
-export const DeepSearchSettingsTabs = ({ data, guidance }: { data: DeepSearchAdminData, guidance: DeepSearchGuidanceData }) => {
+export const DeepSearchSettingsTabs = ({ data, guidance, preferences }: { data: DeepSearchAdminData, guidance: DeepSearchGuidanceData, preferences: DeepSearchPreferencesData }) => {
     const t = useTranslations('deepSearchSettings');
     return (
         <Tabs defaultValue="general" className="w-full">
@@ -20,6 +21,7 @@ export const DeepSearchSettingsTabs = ({ data, guidance }: { data: DeepSearchAdm
                 <TabsTrigger value="members">{t('tabMembers')}</TabsTrigger>
                 <TabsTrigger value="usage">{t('tabUsage')}</TabsTrigger>
                 <TabsTrigger value="guidance">{t('tabGuidance')}</TabsTrigger>
+                <TabsTrigger value="preferences">{t('tabPreferences')}</TabsTrigger>
             </TabsList>
             <TabsContent value="general" className="mt-6">
                 <GeneralSettings settings={data.settings} />
@@ -35,6 +37,9 @@ export const DeepSearchSettingsTabs = ({ data, guidance }: { data: DeepSearchAdm
             </TabsContent>
             <TabsContent value="guidance" className="mt-6">
                 <GuidanceSettings data={guidance} />
+            </TabsContent>
+            <TabsContent value="preferences" className="mt-6">
+                <PreferencesSettings data={preferences} />
             </TabsContent>
         </Tabs>
     );

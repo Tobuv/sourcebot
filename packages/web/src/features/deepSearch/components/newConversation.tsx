@@ -30,9 +30,14 @@ interface NewConversationProps {
     onSignInRequired?: () => void;
     /** The viewer's quota usage, shown below the composer. */
     usage?: EntitlementUsage;
+    /**
+     * The viewer's default scopes. When set, every new conversation starts
+     * with them and changes are not remembered; otherwise the last selection is.
+     */
+    defaultSearchScopes?: SearchScope[];
 }
 
-export const NewConversation = ({ languageModels, repos, searchContexts, canWrite, fixedSearchScopes, onSignInRequired, usage }: NewConversationProps) => {
+export const NewConversation = ({ languageModels, repos, searchContexts, canWrite, fixedSearchScopes, onSignInRequired, usage, defaultSearchScopes }: NewConversationProps) => {
     const t = useTranslations('deepSearch');
     const intlLocale = getIntlLocale(useLocale());
     const router = useRouter();
@@ -43,7 +48,10 @@ export const NewConversation = ({ languageModels, repos, searchContexts, canWrit
         [],
         { initializeWithValue: false },
     );
-    const selectedSearchScopes = fixedSearchScopes ?? storedSearchScopes;
+    const hasDefaultScopes = !!defaultSearchScopes && defaultSearchScopes.length > 0;
+    const [scopesFromDefault, setScopesFromDefault] = useState<SearchScope[]>(defaultSearchScopes ?? []);
+    const selectedSearchScopes = fixedSearchScopes ?? (hasDefaultScopes ? scopesFromDefault : storedSearchScopes);
+    const onSelectedSearchScopesChange = hasDefaultScopes ? setScopesFromDefault : setStoredSearchScopes;
     const { selectedLanguageModel } = useSelectedLanguageModel({ languageModels });
 
     const onSubmit = useCallback(async ({ question, mentions }: ComposerSubmission) => {
@@ -81,7 +89,7 @@ export const NewConversation = ({ languageModels, repos, searchContexts, canWrit
                 repos={repos}
                 searchContexts={searchContexts}
                 selectedSearchScopes={selectedSearchScopes}
-                onSelectedSearchScopesChange={fixedSearchScopes ? undefined : setStoredSearchScopes}
+                onSelectedSearchScopesChange={fixedSearchScopes ? undefined : onSelectedSearchScopesChange}
                 showToolbar
                 toolbarEnd={<SearchModeSelector searchMode="agentic" className="ml-auto" />}
                 onSubmit={onSubmit}

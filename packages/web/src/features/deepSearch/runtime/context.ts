@@ -20,6 +20,8 @@ export type RunModel = {
  */
 export type RunContext = {
     questionId: string;
+    /** The conversation the question belongs to (unset in sub-agent tests). */
+    conversationId?: string;
     userId: string;
     orgId: number;
     /** Repositories the run may access. Empty means every repository the user can see. */

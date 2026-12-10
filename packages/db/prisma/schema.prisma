@@ -391,8 +391,9 @@ model User {
   deepSearchEntitlementGrants   DeepSearchEntitlementGrant[]
   deepSearchPermissionOverride  DeepSearchPermissionOverride?
 
-  /// The search context Deep Search preselects for this user.
-  defaultSearchContextId Int?
+  /// The search scopes (repositories and search contexts) Deep Search preselects
+  /// for this user. A JSON array of SearchScope objects.
+  deepSearchDefaultScopes Json?
 
   oauthTokens        OAuthToken[]
   oauthAuthCodes     OAuthAuthorizationCode[]

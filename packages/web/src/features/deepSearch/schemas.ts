@@ -33,6 +33,7 @@ const ledgerEntrySchema = z.discriminatedUnion('type', [
         query: z.string(),
         repo: z.string().optional(),
         resultCount: z.number().optional(),
+        resultRepos: z.array(z.string()).optional().describe('Repositories that appeared in the results.'),
     }),
     z.object({
         type: z.literal('file'),

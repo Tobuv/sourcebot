@@ -6,6 +6,7 @@ import { LOAD_SKILL_TOOL_NAME, type LoadableSkill } from "@/features/skills/load
 import type { ConnectedMcpServer } from "@/features/agentKit/mcpConnectors/mcpConnectors.server";
 import type { DeepSearchMessage, LedgerEntry } from "../types";
 import { CODE_FINDER_TOOL_NAME } from "../codeFinder/types";
+import { READ_CONVERSATION_TOOL_NAME } from "../conversationReader/types";
 
 const dedent = _dedent.withOptions({ alignValues: true });
 
@@ -60,6 +61,8 @@ export const buildSystemPrompt = ({
     4. **Answer**: write the final answer in the format described in <answer_instructions>.
 
     To locate code in a repository when several searches will likely be needed (e.g. "where is X implemented and where is it called"), delegate to \`${CODE_FINDER_TOOL_NAME}\`: a sub-agent that searches the repository and returns the relevant file locations, keeping your own context focused. Call it for several repositories in parallel when needed, then read the most relevant returned locations yourself before citing them. Use direct tools for simple lookups.
+
+    If the question references another Deep Search conversation by URL or share link, read it with \`${READ_CONVERSATION_TOOL_NAME}\` first and build on it.
 
     You have a budget of at most ${maxSteps} tool-using steps. Use it wisely; you may be asked to answer early if the budget runs out, in which case answer with what you have and state what remains unverified.
     Do not ask the user clarifying questions: the research runs in the background. If the question is ambiguous, state the interpretation you chose and answer it.

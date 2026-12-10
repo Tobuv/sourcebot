@@ -410,7 +410,9 @@
         "mentionCardIntro": "向 NexusCode 提问时，可以用 @ 提及文件，把它们加入搜索的上下文。",
         "modelCardTitle": "语言模型",
         "modelCardIntro": "选择本次对话使用的语言模型。<link>配置文档</link>。",
-        "workspaceSkill": "工作区"
+        "workspaceSkill": "工作区",
+        "recentlyCommitted": "最近提交",
+        "recentlyCommittedAt": "你最近一次在这里提交是 {date}"
     },
     "chatThread": {
         "noModelSelected": "发送失败：未选择语言模型。",
@@ -475,7 +477,8 @@
             "listTree": "正在列出目录…",
             "loadSkill": "正在加载技能…",
             "searchCommits": "正在搜索提交…",
-            "codeFinder": "正在定位代码…"
+            "codeFinder": "正在定位代码…",
+            "readConversation": "正在读取会话…"
         },
         "failedWithError": "{tool} 执行失败：{error}",
         "request": "请求（{type}）",
@@ -509,7 +512,10 @@
         "codeFinderStats": "{locations} 个位置 · {steps} 步",
         "codeFinderIncomplete": "预算用完前没来得及汇报，结果可能不完整。",
         "codeFinderUnverified": "未核实",
-        "codeFinderUnverifiedHint": "子智能体报告了这个文件，但在工具结果里没有看到过它。"
+        "codeFinderUnverifiedHint": "子智能体报告了这个文件，但在工具结果里没有看到过它。",
+        "readConversation": "读取会话",
+        "readConversationUntitled": "未命名会话",
+        "readConversationStats": "{questions} 个问题 · {repos} 个仓库"
     },
     "preciseNav": {
         "local": "局部",
@@ -1209,7 +1215,7 @@
             "slack": "Slack"
         },
         "tabGuidance": "指引",
-        "memberDescription": "设置你自己的深度搜索指引。",
+        "memberDescription": "设置你的深度搜索偏好和个人指引。",
         "guidanceIntro": "指引相当于深度搜索的 AGENTS.md：写下约定、术语、优先查看的位置或回答的写法。每次深度搜索都会按全局、工作区、个人三层加入指引，后面的层级优先。",
         "guidanceGlobalTitle": "全局指引",
         "guidanceGlobalDescription": "由管理员在配置文件（deepSearch.guidance）中设置，适用于所有工作区。",
@@ -1218,11 +1224,17 @@
         "guidanceWorkspaceReadOnlyDescription": "适用于本工作区的所有深度搜索，只有所有者可以修改。",
         "guidanceUserTitle": "个人指引",
         "guidanceUserDescription": "只用于你自己发起的深度搜索，优先于工作区指引。",
-        "guidanceWorkspacePlaceholder": "例如：各服务在 services/<名称> 目录下。我们的 RPC 框架叫 Tobuv RPC。用中文回答。",
+        "guidanceWorkspacePlaceholder": "例如：每个服务都在 services/ 下的独立目录里。我们的 RPC 框架叫 Tobuv RPC。用中文回答。",
         "guidanceUserPlaceholder": "例如：我在支付组，优先看 payments-* 仓库。回答尽量简短。",
         "guidanceEmpty": "尚未设置。",
         "guidanceLength": "{length} / {max} 字",
         "guidanceUpdatedAt": "保存于 {date}",
-        "guidanceSaved": "指引已保存"
+        "guidanceSaved": "指引已保存",
+        "tabPreferences": "偏好",
+        "defaultScopesTitle": "默认搜索范围",
+        "defaultScopesDescription": "每次新建深度搜索时预先选中的仓库和搜索上下文，提问前仍可修改。",
+        "defaultScopesAll": "未设置默认范围：新建深度搜索时沿用你上次选择的范围。",
+        "defaultScopesHint": "失去访问权限的仓库会被自动移除。",
+        "defaultScopesSaved": "默认搜索范围已保存"
     }
 }

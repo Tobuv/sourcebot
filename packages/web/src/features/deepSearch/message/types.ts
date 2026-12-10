@@ -10,6 +10,7 @@ import type { Source } from "@/features/tools/types";
 import type { createLoadSkillTool } from "@/features/skills/loadSkillTool";
 import type { SkillInvocation } from "@/features/skills/skillUtils";
 import type { CodeFinderUITool } from "../codeFinder/types";
+import type { ReadConversationUITool } from "../conversationReader/types";
 
 const fileReferenceSchema = z.object({
     type: z.literal('file'),
@@ -74,6 +75,7 @@ export type SBChatMessageToolTypes = {
 } & {
     load_skill: InferUITool<ReturnType<typeof createLoadSkillTool>>;
     code_finder: CodeFinderUITool;
+    read_conversation: ReadConversationUITool;
 };
 
 export type SBChatMessageDataParts = {

@@ -25,6 +25,8 @@ import { createCodeTools } from "./tools";
 import { createCodeFinderTool } from "./codeFinder";
 import { loadGuidanceLayers } from "../guidance/guidance.server";
 import { CODE_FINDER_TOOL_NAME } from "../codeFinder/types";
+import { READ_CONVERSATION_TOOL_NAME } from "../conversationReader/types";
+import { createReadConversationTool } from "./readConversation";
 import { describeModelError, isTruncatedStep, TRUNCATED_STREAM_MESSAGE } from "./errors";
 import { truncateTitle } from "./answer";
 
@@ -168,6 +170,7 @@ export const runQuestion = async (questionId: string, abortSignal: AbortSignal) 
 
             const ctx: RunContext = {
                 questionId,
+                conversationId: conversation.id,
                 userId,
                 orgId: org.id,
                 scopeRepos: scopeWithMentions,
@@ -216,6 +219,7 @@ export const runQuestion = async (questionId: string, abortSignal: AbortSignal) 
                 const tools: Record<string, Tool> = {
                     ...createCodeTools(ctx),
                     [CODE_FINDER_TOOL_NAME]: createCodeFinderTool(ctx),
+                    [READ_CONVERSATION_TOOL_NAME]: createReadConversationTool(ctx),
                     ...(autoInvokableSkills.length > 0 ? { [LOAD_SKILL_TOOL_NAME]: createLoadSkillTool(autoInvokableSkills) } : {}),
                     ...(mcpConnectors?.tools ?? {}),
                 };
