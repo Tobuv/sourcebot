@@ -69,9 +69,10 @@ The following environment variables allow you to configure your Sourcebot deploy
 | `DEEPSEARCH_WORKER_CONCURRENCY` | `4` | <p>Number of questions researched at the same time by each instance.</p> |
 | `DEEPSEARCH_MAX_CONCURRENT_RUNS_PER_USER` | `2` | <p>Number of questions a user can have running at the same time.</p> |
 | `DEEPSEARCH_MAX_STEP_COUNT` | `150` | <p>Maximum number of steps of a question.</p> |
-| `DEEPSEARCH_MAX_TOKENS` | `4000000` | <p>Maximum number of tokens (input and output) used by a question, including sub-agents.</p> |
+| `DEEPSEARCH_MAX_TOKENS` | `600000` | <p>Maximum number of tokens (input, including cached input, and output) used by a question, including sub-agents.</p> |
 | `DEEPSEARCH_MAX_DURATION_MS` | `900000` (15 minutes) | <p>Maximum duration of a question.</p> |
 | `DEEPSEARCH_ANSWER_PHASE_THRESHOLD` | `0.85` | <p>Fraction of any of the limits above after which the agent stops researching and answers.</p> |
+| `DEEPSEARCH_CONTEXT_COMPACTION_TOKENS` | `32000` | <p>Estimated size (in tokens) of the conversation above which the output of older tool calls is replaced by a short summary, to keep the cost of each step down. Higher values keep more detail in the context at a higher cost.</p> |
 | `DEEPSEARCH_SLACK_BOT_TOKEN` | `-` | <p>Bot token of the [Slack app](/docs/features/deep-search/slack). The Slack integration is enabled when this and `DEEPSEARCH_SLACK_SIGNING_SECRET` are set.</p> |
 | `DEEPSEARCH_SLACK_SIGNING_SECRET` | `-` | <p>Signing secret of the [Slack app](/docs/features/deep-search/slack), used to verify requests from Slack.</p> |
 | `DEEPSEARCH_SLACK_API_URL` | `https://slack.com/api` | <p>Base URL of the Slack Web API, e.g. to go through a proxy.</p> |

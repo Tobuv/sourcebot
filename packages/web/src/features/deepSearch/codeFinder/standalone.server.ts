@@ -20,6 +20,7 @@ import { getLanguageModelKey } from "@/features/llm/types";
 import { runCodeFinder } from "../runtime/codeFinder";
 import type { RunContext } from "../runtime/context";
 import type { CodeFinderInput, CodeFinderMetadata } from "./types";
+import { ContextTracker } from "../runtime/contextTracker";
 
 const logger = createLogger('deepsearch-code-finder');
 
@@ -75,6 +76,7 @@ export const runStandaloneCodeFinder = (input: CodeFinderInput, { source }: { so
             ledger: new SourceLedger(),
             toolCache: new Map(),
             subagentCalls: { count: 0 },
+            contextTracker: new ContextTracker(),
         };
 
         try {
@@ -89,7 +91,7 @@ export const runStandaloneCodeFinder = (input: CodeFinderInput, { source }: { so
                 message: describeModelError(error),
             };
         } finally {
-            const { inputTokens, outputTokens } = runCtx.budget.usage;
+            const { inputTokens, cachedInputTokens, outputTokens } = runCtx.budget.usage;
             await __unsafePrisma.deepSearchUsageEvent.create({
                 data: {
                     orgId: ctx.org.id,
@@ -99,7 +101,9 @@ export const runStandaloneCodeFinder = (input: CodeFinderInput, { source }: { so
                     // Like questions that never ran, a call that failed before using the model does not count.
                     weight: inputTokens + outputTokens > 0 ? getDeepSearchSettings(ctx.org).codeFinderUsageWeight : 0,
                     inputTokens,
+                    cachedInputTokens,
                     outputTokens,
+                    modelKey: models.fast.key,
                 },
             }).catch((error) => logger.error('Failed to record code_finder usage', error));
         }

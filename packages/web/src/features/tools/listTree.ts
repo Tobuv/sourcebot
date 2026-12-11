@@ -9,7 +9,7 @@ import { Source, ToolDefinition } from "./types";
 
 const DEFAULT_TREE_DEPTH = 1;
 const MAX_TREE_DEPTH = 10;
-const DEFAULT_MAX_TREE_ENTRIES = 1000;
+const DEFAULT_MAX_TREE_ENTRIES = 200;
 const MAX_MAX_TREE_ENTRIES = 10000;
 
 const listTreeShape = {

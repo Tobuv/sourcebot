@@ -1,4 +1,5 @@
 import type { DeepSearchQuestionState } from "@sourcebot/db";
+import { addCost, CostAmount, CostEstimate, emptyCost, estimateCost, getQuestionUsageByModel, ModelPricing, UsageByModel } from "../cost";
 
 export const USAGE_PERIODS = [7, 30, 90] as const;
 export type UsagePeriod = typeof USAGE_PERIODS[number];
@@ -10,14 +11,34 @@ export type UsageQuestion = {
     modelKey: string | null;
     askedById: string | null;
     inputTokens: number;
+    cachedInputTokens: number;
     outputTokens: number;
+    /** Token usage per model key (see `getQuestionUsageByModel`). */
+    usageByModel: unknown;
     stepCount: number;
     createdAt: Date;
     startedAt: Date | null;
     finishedAt: Date | null;
 };
 
-export type UsageBreakdownItem = { key: string, questions: number, tokens: number };
+/** Model usage that is not a question, e.g. a code_finder call from MCP. */
+export type UsageEventRecord = {
+    userId: string;
+    source: string;
+    modelKey: string | null;
+    inputTokens: number;
+    cachedInputTokens: number;
+    outputTokens: number;
+    createdAt: Date;
+};
+
+export type UsageBreakdownItem = {
+    key: string;
+    questions: number;
+    tokens: number;
+    /** Estimated cost, one amount per currency. */
+    cost: CostAmount[];
+};
 
 export type DeepSearchUsage = {
     totals: {
@@ -27,7 +48,11 @@ export type DeepSearchUsage = {
         canceled: number;
         inProgress: number;
         inputTokens: number;
+        /** Input tokens served from the providers' prompt caches. */
+        cachedInputTokens: number;
         outputTokens: number;
+        /** Estimated cost at the models' current prices. */
+        cost: CostEstimate;
         activeUsers: number;
         /** Average duration of finished runs, in milliseconds. */
         averageDurationMs?: number;
@@ -61,21 +86,36 @@ export const resolveTimeZone = (timeZone: string | undefined) => {
     }
 };
 
-const addTo = (map: Map<string, UsageBreakdownItem>, key: string, tokens: number) => {
-    const item = map.get(key) ?? { key, questions: 0, tokens: 0 };
-    item.questions += 1;
+const addTo = (map: Map<string, UsageBreakdownItem>, key: string, { questions, tokens, cost }: { questions: number, tokens: number, cost: CostEstimate }) => {
+    const item = map.get(key) ?? { key, questions: 0, tokens: 0, cost: [] };
+    item.questions += questions;
     item.tokens += tokens;
+    item.cost = addCost({ amounts: item.cost, unpricedTokens: 0 }, cost).amounts;
     map.set(key, item);
 };
+
+const sumTokens = (usage: UsageByModel) =>
+    Object.values(usage).reduce((sum, item) => sum + item.inputTokens + item.outputTokens, 0);
 
 const sortItems = <T extends UsageBreakdownItem>(items: Iterable<T>) =>
     [...items].sort((a, b) => b.questions - a.questions || b.tokens - a.tokens || a.key.localeCompare(b.key));
 
 /**
  * Aggregates Deep Search usage over the last `days` days (including today)
- * from the questions asked in that period.
+ * from the questions asked in that period and other model usage (`events`,
+ * which add tokens and cost but are not questions). Costs are estimated with
+ * `pricing` (by model key); models without a price are counted as unpriced.
  */
-export const aggregateUsage = (questions: UsageQuestion[], { days, now, timeZone }: { days: number, now: Date, timeZone: string }): DeepSearchUsage => {
+export const aggregateUsage = (
+    questions: UsageQuestion[],
+    { days, now, timeZone, events = [], pricing = {} }: {
+        days: number;
+        now: Date;
+        timeZone: string;
+        events?: UsageEventRecord[];
+        pricing?: Record<string, ModelPricing | undefined>;
+    },
+): DeepSearchUsage => {
     const daily = new Map<string, { date: string, questions: number, tokens: number }>();
     for (let offset = days - 1; offset >= 0; offset--) {
         const date = getDateKey(new Date(now.getTime() - offset * DAY_MS), timeZone);
@@ -87,24 +127,28 @@ export const aggregateUsage = (questions: UsageQuestion[], { days, now, timeZone
     const byUser = new Map<string, UsageBreakdownItem>();
     const totals: DeepSearchUsage['totals'] = {
         questions: 0, completed: 0, failed: 0, canceled: 0, inProgress: 0,
-        inputTokens: 0, outputTokens: 0, activeUsers: 0,
+        inputTokens: 0, cachedInputTokens: 0, outputTokens: 0, cost: emptyCost(), activeUsers: 0,
     };
     let finishedRuns = 0;
     let totalDurationMs = 0;
     let totalSteps = 0;
 
     for (const question of questions) {
-        const tokens = question.inputTokens + question.outputTokens;
         const day = daily.get(getDateKey(question.createdAt, timeZone));
         if (!day) {
             continue;
         }
+        const usageByModel = getQuestionUsageByModel(question);
+        const tokens = question.inputTokens + question.outputTokens;
+        const cost = estimateCost(usageByModel, pricing);
         day.questions += 1;
         day.tokens += tokens;
 
         totals.questions += 1;
         totals.inputTokens += question.inputTokens;
+        totals.cachedInputTokens += question.cachedInputTokens;
         totals.outputTokens += question.outputTokens;
+        addCost(totals.cost, cost);
         switch (question.state) {
             case 'COMPLETED': totals.completed += 1; break;
             case 'ERROR': totals.failed += 1; break;
@@ -117,13 +161,46 @@ export const aggregateUsage = (questions: UsageQuestion[], { days, now, timeZone
             totalSteps += question.stepCount;
         }
 
-        addTo(bySource, question.source, tokens);
+        addTo(bySource, question.source, { questions: 1, tokens, cost });
+        // Tokens and cost go to the model that used them (sub-agents may use
+        // another model); the question counts for the conversation's model.
         if (question.modelKey) {
-            addTo(byModel, question.modelKey, tokens);
+            addTo(byModel, question.modelKey, { questions: 1, tokens: 0, cost: emptyCost() });
+        }
+        for (const [modelKey, usage] of Object.entries(usageByModel)) {
+            addTo(byModel, modelKey, {
+                questions: 0,
+                tokens: usage.inputTokens + usage.outputTokens,
+                cost: estimateCost({ [modelKey]: usage }, pricing),
+            });
         }
         if (question.askedById) {
-            addTo(byUser, question.askedById, tokens);
+            addTo(byUser, question.askedById, { questions: 1, tokens, cost });
         }
+    }
+
+    for (const event of events) {
+        const day = daily.get(getDateKey(event.createdAt, timeZone));
+        if (!day) {
+            continue;
+        }
+        const usageByModel = getQuestionUsageByModel(event);
+        const tokens = event.inputTokens + event.outputTokens;
+        const cost = estimateCost(usageByModel, pricing);
+        if (sumTokens(usageByModel) === 0 && tokens > 0) {
+            // No model recorded: the tokens cannot be priced.
+            cost.unpricedTokens += tokens;
+        }
+        day.tokens += tokens;
+        totals.inputTokens += event.inputTokens;
+        totals.cachedInputTokens += event.cachedInputTokens;
+        totals.outputTokens += event.outputTokens;
+        addCost(totals.cost, cost);
+        addTo(bySource, event.source, { questions: 0, tokens, cost });
+        if (event.modelKey) {
+            addTo(byModel, event.modelKey, { questions: 0, tokens, cost });
+        }
+        addTo(byUser, event.userId, { questions: 0, tokens, cost });
     }
 
     totals.activeUsers = byUser.size;

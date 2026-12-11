@@ -13,7 +13,9 @@ import {
 } from "../codeFinder/types";
 import { createChildContext, type RunContext } from "./context";
 import { createReadOnlyCodeTools } from "./tools";
+import { env } from "@sourcebot/shared";
 import { withToolMiddleware } from "./toolMiddleware";
+import { compactToolResults, estimateTokens } from "./prepareStep";
 
 const dedent = _dedent.withOptions({ alignValues: true });
 
@@ -24,6 +26,8 @@ export const CODE_FINDER_MAX_STEPS = 15;
 /** Maximum number of code_finder calls per question. */
 export const CODE_FINDER_MAX_CALLS = 10;
 const CODE_FINDER_TIMEOUT_MS = 5 * 60 * 1000;
+/** Most recent messages of the sub-agent that are never compacted. */
+const CODE_FINDER_KEEP_RECENT_MESSAGES = 4;
 
 const REPORT_TOOL_NAME = 'report_findings';
 
@@ -119,13 +123,19 @@ export const runCodeFinder = async (input: CodeFinderInput, ctx: RunContext): Pr
                 }),
             },
             stopWhen: [hasToolCall(REPORT_TOOL_NAME), stepCountIs(CODE_FINDER_MAX_STEPS), budgetExhausted],
-            // Near the end of the budget, the sub-agent must report what it has.
-            prepareStep: ({ stepNumber }) => (child.budget.mustAnswer || stepNumber >= CODE_FINDER_MAX_STEPS - 1)
-                ? { toolChoice: { type: 'tool', toolName: REPORT_TOOL_NAME } }
-                : undefined,
+            prepareStep: ({ stepNumber, messages }) => ({
+                // Keep the sub-agent's context small, like the main agent's.
+                ...(estimateTokens(messages) > env.DEEPSEARCH_CONTEXT_COMPACTION_TOKENS
+                    ? { messages: compactToolResults(messages, CODE_FINDER_KEEP_RECENT_MESSAGES, (toolCallId) => child.contextTracker.markCompacted([toolCallId])) }
+                    : {}),
+                // Near the end of the budget, the sub-agent must report what it has.
+                ...((child.budget.mustAnswer || stepNumber >= CODE_FINDER_MAX_STEPS - 1)
+                    ? { toolChoice: { type: 'tool' as const, toolName: REPORT_TOOL_NAME } }
+                    : {}),
+            }),
             onStepFinish: (step) => {
                 child.budget.recordStep();
-                child.budget.recordUsage(step.usage);
+                child.budget.recordUsage(step.usage, fast.key);
             },
             abortSignal,
         });
@@ -153,7 +163,7 @@ export const runCodeFinder = async (input: CodeFinderInput, ctx: RunContext): Pr
     } finally {
         // Whatever happened, what the sub-agent looked at and spent counts towards the run.
         ctx.ledger.merge(child.ledger);
-        ctx.budget.recordUsage(child.budget.usage);
+        ctx.budget.mergeUsage(child.budget);
     }
 };
 

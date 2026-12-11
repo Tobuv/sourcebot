@@ -74,6 +74,7 @@ export const toLanguageModelConfig = (record: CustomLanguageModel): LanguageMode
         imageInput: record.imageInput,
         ...(record.baseUrl ? { baseUrl: record.baseUrl } : {}),
         ...(record.temperature !== null ? { temperature: record.temperature } : {}),
+        ...(settings.pricing ? { pricing: settings.pricing } : {}),
     };
 
     switch (provider) {

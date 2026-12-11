@@ -32,6 +32,27 @@ export interface AmazonBedrockLanguageModel {
    */
   deepSearchRole?: "main" | "fast";
   /**
+   * Prices of this model, used to estimate the cost of Deep Search runs. Prices are per 1 million tokens.
+   */
+  pricing?: {
+    /**
+     * Currency code of the prices, e.g. `USD` or `CNY`. Defaults to `USD`.
+     */
+    currency?: string;
+    /**
+     * Price of 1 million input tokens that are not served from the prompt cache.
+     */
+    input: number;
+    /**
+     * Price of 1 million input tokens served from the prompt cache. Defaults to the `input` price.
+     */
+    cachedInput?: number;
+    /**
+     * Price of 1 million output tokens.
+     */
+    output: number;
+  };
+  /**
    * Whether the model accepts image input. When true, users can attach images to Ask Sourcebot messages sent to this model.
    */
   imageInput?: boolean;
@@ -140,6 +161,27 @@ export interface AnthropicLanguageModel {
    */
   deepSearchRole?: "main" | "fast";
   /**
+   * Prices of this model, used to estimate the cost of Deep Search runs. Prices are per 1 million tokens.
+   */
+  pricing?: {
+    /**
+     * Currency code of the prices, e.g. `USD` or `CNY`. Defaults to `USD`.
+     */
+    currency?: string;
+    /**
+     * Price of 1 million input tokens that are not served from the prompt cache.
+     */
+    input: number;
+    /**
+     * Price of 1 million input tokens served from the prompt cache. Defaults to the `input` price.
+     */
+    cachedInput?: number;
+    /**
+     * Price of 1 million output tokens.
+     */
+    output: number;
+  };
+  /**
    * Whether the model accepts image input. When true, users can attach images to Ask Sourcebot messages sent to this model.
    */
   imageInput?: boolean;
@@ -202,6 +244,27 @@ export interface AzureLanguageModel {
    * The role of this model in Deep Search. `main` marks the default model of the Deep Search agent (when the user does not pick one); `fast` marks the model used by sub-agents (e.g. Code Finder) and for generating titles. Without a `fast` model, the main model is used.
    */
   deepSearchRole?: "main" | "fast";
+  /**
+   * Prices of this model, used to estimate the cost of Deep Search runs. Prices are per 1 million tokens.
+   */
+  pricing?: {
+    /**
+     * Currency code of the prices, e.g. `USD` or `CNY`. Defaults to `USD`.
+     */
+    currency?: string;
+    /**
+     * Price of 1 million input tokens that are not served from the prompt cache.
+     */
+    input: number;
+    /**
+     * Price of 1 million input tokens served from the prompt cache. Defaults to the `input` price.
+     */
+    cachedInput?: number;
+    /**
+     * Price of 1 million output tokens.
+     */
+    output: number;
+  };
   /**
    * Whether the model accepts image input. When true, users can attach images to Ask Sourcebot messages sent to this model.
    */
@@ -266,6 +329,27 @@ export interface DeepSeekLanguageModel {
    */
   deepSearchRole?: "main" | "fast";
   /**
+   * Prices of this model, used to estimate the cost of Deep Search runs. Prices are per 1 million tokens.
+   */
+  pricing?: {
+    /**
+     * Currency code of the prices, e.g. `USD` or `CNY`. Defaults to `USD`.
+     */
+    currency?: string;
+    /**
+     * Price of 1 million input tokens that are not served from the prompt cache.
+     */
+    input: number;
+    /**
+     * Price of 1 million input tokens served from the prompt cache. Defaults to the `input` price.
+     */
+    cachedInput?: number;
+    /**
+     * Price of 1 million output tokens.
+     */
+    output: number;
+  };
+  /**
    * Whether the model accepts image input. When true, users can attach images to Ask Sourcebot messages sent to this model.
    */
   imageInput?: boolean;
@@ -312,6 +396,27 @@ export interface GoogleGenerativeAILanguageModel {
    * The role of this model in Deep Search. `main` marks the default model of the Deep Search agent (when the user does not pick one); `fast` marks the model used by sub-agents (e.g. Code Finder) and for generating titles. Without a `fast` model, the main model is used.
    */
   deepSearchRole?: "main" | "fast";
+  /**
+   * Prices of this model, used to estimate the cost of Deep Search runs. Prices are per 1 million tokens.
+   */
+  pricing?: {
+    /**
+     * Currency code of the prices, e.g. `USD` or `CNY`. Defaults to `USD`.
+     */
+    currency?: string;
+    /**
+     * Price of 1 million input tokens that are not served from the prompt cache.
+     */
+    input: number;
+    /**
+     * Price of 1 million input tokens served from the prompt cache. Defaults to the `input` price.
+     */
+    cachedInput?: number;
+    /**
+     * Price of 1 million output tokens.
+     */
+    output: number;
+  };
   /**
    * Whether the model accepts image input. When true, users can attach images to Ask Sourcebot messages sent to this model.
    */
@@ -368,6 +473,27 @@ export interface GoogleVertexAnthropicLanguageModel {
    */
   deepSearchRole?: "main" | "fast";
   /**
+   * Prices of this model, used to estimate the cost of Deep Search runs. Prices are per 1 million tokens.
+   */
+  pricing?: {
+    /**
+     * Currency code of the prices, e.g. `USD` or `CNY`. Defaults to `USD`.
+     */
+    currency?: string;
+    /**
+     * Price of 1 million input tokens that are not served from the prompt cache.
+     */
+    input: number;
+    /**
+     * Price of 1 million input tokens served from the prompt cache. Defaults to the `input` price.
+     */
+    cachedInput?: number;
+    /**
+     * Price of 1 million output tokens.
+     */
+    output: number;
+  };
+  /**
    * Whether the model accepts image input. When true, users can attach images to Ask Sourcebot messages sent to this model.
    */
   imageInput?: boolean;
@@ -422,6 +548,27 @@ export interface GoogleVertexLanguageModel {
    * The role of this model in Deep Search. `main` marks the default model of the Deep Search agent (when the user does not pick one); `fast` marks the model used by sub-agents (e.g. Code Finder) and for generating titles. Without a `fast` model, the main model is used.
    */
   deepSearchRole?: "main" | "fast";
+  /**
+   * Prices of this model, used to estimate the cost of Deep Search runs. Prices are per 1 million tokens.
+   */
+  pricing?: {
+    /**
+     * Currency code of the prices, e.g. `USD` or `CNY`. Defaults to `USD`.
+     */
+    currency?: string;
+    /**
+     * Price of 1 million input tokens that are not served from the prompt cache.
+     */
+    input: number;
+    /**
+     * Price of 1 million input tokens served from the prompt cache. Defaults to the `input` price.
+     */
+    cachedInput?: number;
+    /**
+     * Price of 1 million output tokens.
+     */
+    output: number;
+  };
   /**
    * Whether the model accepts image input. When true, users can attach images to Ask Sourcebot messages sent to this model.
    */
@@ -486,6 +633,27 @@ export interface MistralLanguageModel {
    */
   deepSearchRole?: "main" | "fast";
   /**
+   * Prices of this model, used to estimate the cost of Deep Search runs. Prices are per 1 million tokens.
+   */
+  pricing?: {
+    /**
+     * Currency code of the prices, e.g. `USD` or `CNY`. Defaults to `USD`.
+     */
+    currency?: string;
+    /**
+     * Price of 1 million input tokens that are not served from the prompt cache.
+     */
+    input: number;
+    /**
+     * Price of 1 million input tokens served from the prompt cache. Defaults to the `input` price.
+     */
+    cachedInput?: number;
+    /**
+     * Price of 1 million output tokens.
+     */
+    output: number;
+  };
+  /**
    * Whether the model accepts image input. When true, users can attach images to Ask Sourcebot messages sent to this model.
    */
   imageInput?: boolean;
@@ -532,6 +700,27 @@ export interface OpenAILanguageModel {
    * The role of this model in Deep Search. `main` marks the default model of the Deep Search agent (when the user does not pick one); `fast` marks the model used by sub-agents (e.g. Code Finder) and for generating titles. Without a `fast` model, the main model is used.
    */
   deepSearchRole?: "main" | "fast";
+  /**
+   * Prices of this model, used to estimate the cost of Deep Search runs. Prices are per 1 million tokens.
+   */
+  pricing?: {
+    /**
+     * Currency code of the prices, e.g. `USD` or `CNY`. Defaults to `USD`.
+     */
+    currency?: string;
+    /**
+     * Price of 1 million input tokens that are not served from the prompt cache.
+     */
+    input: number;
+    /**
+     * Price of 1 million input tokens served from the prompt cache. Defaults to the `input` price.
+     */
+    cachedInput?: number;
+    /**
+     * Price of 1 million output tokens.
+     */
+    output: number;
+  };
   /**
    * Whether the model accepts image input. When true, users can attach images to Ask Sourcebot messages sent to this model.
    */
@@ -587,6 +776,27 @@ export interface OpenAICompatibleLanguageModel {
    * The role of this model in Deep Search. `main` marks the default model of the Deep Search agent (when the user does not pick one); `fast` marks the model used by sub-agents (e.g. Code Finder) and for generating titles. Without a `fast` model, the main model is used.
    */
   deepSearchRole?: "main" | "fast";
+  /**
+   * Prices of this model, used to estimate the cost of Deep Search runs. Prices are per 1 million tokens.
+   */
+  pricing?: {
+    /**
+     * Currency code of the prices, e.g. `USD` or `CNY`. Defaults to `USD`.
+     */
+    currency?: string;
+    /**
+     * Price of 1 million input tokens that are not served from the prompt cache.
+     */
+    input: number;
+    /**
+     * Price of 1 million input tokens served from the prompt cache. Defaults to the `input` price.
+     */
+    cachedInput?: number;
+    /**
+     * Price of 1 million output tokens.
+     */
+    output: number;
+  };
   /**
    * Whether the model accepts image input. When true, users can attach images to Ask Sourcebot messages sent to this model.
    */
@@ -665,6 +875,27 @@ export interface OpenRouterLanguageModel {
    */
   deepSearchRole?: "main" | "fast";
   /**
+   * Prices of this model, used to estimate the cost of Deep Search runs. Prices are per 1 million tokens.
+   */
+  pricing?: {
+    /**
+     * Currency code of the prices, e.g. `USD` or `CNY`. Defaults to `USD`.
+     */
+    currency?: string;
+    /**
+     * Price of 1 million input tokens that are not served from the prompt cache.
+     */
+    input: number;
+    /**
+     * Price of 1 million input tokens served from the prompt cache. Defaults to the `input` price.
+     */
+    cachedInput?: number;
+    /**
+     * Price of 1 million output tokens.
+     */
+    output: number;
+  };
+  /**
    * Whether the model accepts image input. When true, users can attach images to Ask Sourcebot messages sent to this model.
    */
   imageInput?: boolean;
@@ -711,6 +942,27 @@ export interface XaiLanguageModel {
    * The role of this model in Deep Search. `main` marks the default model of the Deep Search agent (when the user does not pick one); `fast` marks the model used by sub-agents (e.g. Code Finder) and for generating titles. Without a `fast` model, the main model is used.
    */
   deepSearchRole?: "main" | "fast";
+  /**
+   * Prices of this model, used to estimate the cost of Deep Search runs. Prices are per 1 million tokens.
+   */
+  pricing?: {
+    /**
+     * Currency code of the prices, e.g. `USD` or `CNY`. Defaults to `USD`.
+     */
+    currency?: string;
+    /**
+     * Price of 1 million input tokens that are not served from the prompt cache.
+     */
+    input: number;
+    /**
+     * Price of 1 million input tokens served from the prompt cache. Defaults to the `input` price.
+     */
+    cachedInput?: number;
+    /**
+     * Price of 1 million output tokens.
+     */
+    output: number;
+  };
   /**
    * Whether the model accepts image input. When true, users can attach images to Ask Sourcebot messages sent to this model.
    */

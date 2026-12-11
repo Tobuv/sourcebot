@@ -48,7 +48,13 @@ type FormValues = {
     resourceName: string;
     apiVersion: string;
     reasoningTag: string;
+    priceCurrency: string;
+    priceInput: string;
+    priceCachedInput: string;
+    priceOutput: string;
 };
+
+const formatPrice = (value: number | undefined) => value !== undefined ? String(value) : '';
 
 const getInitialValues = (state: ModelEditorState | null, isOwner: boolean): FormValues => {
     const model = state && state.mode !== 'create' ? state.model : undefined;
@@ -66,6 +72,10 @@ const getInitialValues = (state: ModelEditorState | null, isOwner: boolean): For
         resourceName: model?.settings.resourceName ?? '',
         apiVersion: model?.settings.apiVersion ?? '',
         reasoningTag: model?.settings.reasoningTag ?? '',
+        priceCurrency: model?.settings.pricing?.currency ?? '',
+        priceInput: formatPrice(model?.settings.pricing?.input),
+        priceCachedInput: formatPrice(model?.settings.pricing?.cachedInput),
+        priceOutput: formatPrice(model?.settings.pricing?.output),
     };
 }
 
@@ -83,8 +93,18 @@ const toInput = (values: FormValues, isEdit: boolean): CustomModelInput => ({
         ...(values.provider === 'anthropic' ? { authType: values.authType } : {}),
         ...(values.provider === 'azure' ? { resourceName: values.resourceName || undefined, apiVersion: values.apiVersion || undefined } : {}),
         ...(values.provider === 'openai-compatible' ? { reasoningTag: values.reasoningTag || undefined } : {}),
+        ...(values.priceInput.trim() || values.priceOutput.trim() ? {
+            pricing: {
+                currency: values.priceCurrency.trim() ? values.priceCurrency.trim().toUpperCase() : undefined,
+                input: Number(values.priceInput),
+                cachedInput: values.priceCachedInput.trim() ? Number(values.priceCachedInput) : undefined,
+                output: Number(values.priceOutput),
+            },
+        } : {}),
     },
 });
+
+const PRICE_FIELDS = ['priceInput', 'priceCachedInput', 'priceOutput'] as const;
 
 /**
  * Note: render with a `key` that changes per opened model so the form state resets.
@@ -112,6 +132,15 @@ export const ModelEditorDialog = ({ state, isOwner, onOpenChange, onSaved }: Mod
         const input = toInput(values, isEdit);
         if (values.temperature.trim() && Number.isNaN(Number(values.temperature))) {
             setErrors({ temperature: t('temperatureInvalid') });
+            return undefined;
+        }
+        const invalidPrice = PRICE_FIELDS.find((field) => values[field].trim() && !(Number(values[field]) >= 0));
+        if (invalidPrice) {
+            setErrors({ [invalidPrice]: t('priceInvalid') });
+            return undefined;
+        }
+        if ((values.priceInput.trim() || values.priceOutput.trim() || values.priceCachedInput.trim()) && !(values.priceInput.trim() && values.priceOutput.trim())) {
+            setErrors({ [values.priceInput.trim() ? 'priceOutput' : 'priceInput']: t('pricePairRequired') });
             return undefined;
         }
         const parsed = customModelInputSchema.safeParse(input);
@@ -332,6 +361,36 @@ export const ModelEditorDialog = ({ state, isOwner, onOpenChange, onSaved }: Mod
                             />
                         </div>
                     )}
+
+                    <div className="flex flex-col gap-2">
+                        <div className="flex flex-col gap-0.5">
+                            <Label>{t('pricing')} <span className="text-muted-foreground font-normal">{t('optional')}</span></Label>
+                            <span className="text-xs text-muted-foreground">{t('pricingHint')}</span>
+                        </div>
+                        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                            {([
+                                ['priceInput', t('priceInput'), '0.28'],
+                                ['priceCachedInput', t('priceCachedInput'), '0.028'],
+                                ['priceOutput', t('priceOutput'), '0.42'],
+                                ['priceCurrency', t('priceCurrency'), 'USD'],
+                            ] as const).map(([field, label, placeholder]) => (
+                                <div key={field} className="flex flex-col gap-1.5">
+                                    <Label htmlFor={`model-${field}`} className="text-xs font-normal">{label}</Label>
+                                    <Input
+                                        id={`model-${field}`}
+                                        inputMode={field === 'priceCurrency' ? 'text' : 'decimal'}
+                                        value={values[field]}
+                                        placeholder={placeholder}
+                                        className={field === 'priceCurrency' ? 'font-mono uppercase' : undefined}
+                                        disabled={isReadOnly}
+                                        onChange={(event) => update({ [field]: event.target.value })}
+                                    />
+                                    {fieldError(field)}
+                                </div>
+                            ))}
+                        </div>
+                        {fieldError('currency')}
+                    </div>
 
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                         <div className="flex items-start justify-between gap-3 rounded-md border p-3">

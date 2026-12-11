@@ -60,6 +60,8 @@ export const sbChatMessageMetadataSchema = z.object({
     totalCacheReadTokens: z.number().optional(),
     totalCacheWriteTokens: z.number().optional(),
     totalResponseTimeMs: z.number().optional(),
+    /** Estimated cost of the run, one amount per currency (models without a price are left out). */
+    estimatedCost: z.array(z.object({ currency: z.string(), amount: z.number() })).optional(),
     feedback: z.array(z.object({
         type: z.enum(['like', 'dislike']),
         timestamp: z.string(), // ISO date string

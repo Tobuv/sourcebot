@@ -3,6 +3,8 @@ import type { LanguageModel } from "@sourcebot/schemas/v3/languageModel.type";
 import { getAISDKLanguageModelAndOptions, getConfiguredLanguageModels } from "@/features/llm/models.server";
 import { getLanguageModelKey } from "@/features/llm/types";
 import type { RunModel } from "./context";
+import type { Budget } from "./budget";
+import { estimateCost } from "../cost";
 
 export type ResolvedRunModels = {
     main: RunModel & { config: LanguageModel };
@@ -46,3 +48,10 @@ export const resolveRunModels = async (languageModelKey: string | null | undefin
     const fast = fastConfig === mainConfig ? main : await toRunModel(fastConfig);
     return { main, fast };
 };
+
+/** Estimates the cost of a run from its token usage and the prices of its models. */
+export const estimateRunCost = (budget: Budget, models: ResolvedRunModels) =>
+    estimateCost(budget.usageByModel, {
+        [models.main.key]: models.main.config.pricing,
+        [models.fast.key]: models.fast.config.pricing,
+    });

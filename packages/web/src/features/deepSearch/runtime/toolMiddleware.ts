@@ -4,6 +4,8 @@ import { z } from "zod";
 import type { ToolContext, ToolDefinition, ToolResult } from "@/features/tools/types";
 import { MAX_TOOL_OUTPUT_CHARS } from "../constants";
 import type { RunContext } from "./context";
+import { getFileReadKey } from "./contextTracker";
+import type { ReadFileMetadata } from "@/features/tools/readFile";
 import { collectResultRepos } from "./resultRepos";
 
 const logger = createLogger('deepsearch-tools');
@@ -93,7 +95,31 @@ const withTimeout = async <T>(promise: Promise<T>, timeoutMs: number, signal: Ab
     }
 };
 
-type ExecuteFn<TInput> = (input: TInput) => Promise<ToolResult<unknown>>;
+/** `toolCallId` is set when the agent made the call (not e.g. the analysis sandbox). */
+type ExecuteFn<TInput> = (input: TInput, options?: { toolCallId?: string }) => Promise<ToolResult<unknown>>;
+
+const READ_FILE_TOOL_NAME = 'read_file';
+/** The most lines read_file returns per call (see `features/tools/readFile.ts`). */
+const READ_FILES_MAX_LINES = 500;
+
+const isReadFileMetadata = (metadata: unknown): metadata is ReadFileMetadata =>
+    typeof metadata === 'object' && metadata !== null &&
+    typeof (metadata as ReadFileMetadata).startLine === 'number' &&
+    typeof (metadata as ReadFileMetadata).endLine === 'number';
+
+/** The lines a read_file call asks for; the end is capped by the tool's line limit. */
+const getRequestedLines = (input: Record<string, unknown>) => {
+    const startLine = typeof input.offset === 'number' ? input.offset : 1;
+    const limit = typeof input.limit === 'number' ? Math.min(input.limit, READ_FILES_MAX_LINES) : READ_FILES_MAX_LINES;
+    return { startLine, endLine: startLine + limit - 1 };
+};
+
+const getReadFileKey = (input: Record<string, unknown>) =>
+    typeof input.repo === 'string' && typeof input.path === 'string'
+        ? getFileReadKey(input.repo, input.path, typeof input.ref === 'string' ? input.ref : undefined)
+        : undefined;
+
+export const ALREADY_IN_CONTEXT_PREFIX = '[Already in your context]';
 
 /**
  * Wraps a tool execution with the Deep Search middleware:
@@ -108,7 +134,20 @@ export const withToolMiddleware = <TInput extends Record<string, unknown>>(
 ): ExecuteFn<TInput> => {
     const { timeoutMs = DEFAULT_TOOL_TIMEOUT_MS, cacheable = true } = options;
 
-    return async (input) => {
+    const recordFileRead = (input: TInput, result: ToolResult<unknown>, toolCallId: string) => {
+        const fileKey = getReadFileKey(input);
+        if (fileKey && isReadFileMetadata(result.metadata)) {
+            ctx.contextTracker.recordFileRead(fileKey, {
+                startLine: result.metadata.startLine,
+                endLine: result.metadata.endLine,
+                reachedEnd: !result.metadata.isTruncated,
+                toolCallId,
+                result,
+            });
+        }
+    };
+
+    return async (input, { toolCallId } = {}) => {
         const scopeError = checkRepoScope(input, ctx.scopeRepos);
         if (scopeError) {
             return { output: scopeError, metadata: { error: true } };
@@ -118,9 +157,36 @@ export const withToolMiddleware = <TInput extends Record<string, unknown>>(
         if (cacheable) {
             const cached = ctx.toolCache.get(cacheKey);
             if (cached) {
+                // Don't send the same output again while the model still has it.
+                if (toolCallId && ctx.contextTracker.hasResultInContext(cacheKey)) {
+                    return {
+                        ...cached,
+                        output: `${ALREADY_IN_CONTEXT_PREFIX} The same call was already made earlier in this run and its full result is above. Use it instead of repeating the call.`,
+                    };
+                }
+                if (toolCallId) {
+                    ctx.contextTracker.recordResult(cacheKey, toolCallId);
+                    if (name === READ_FILE_TOOL_NAME) {
+                        recordFileRead(input, cached, toolCallId);
+                    }
+                }
                 return {
                     ...cached,
                     output: `[Same call already made earlier in this run; returning the previous result.]\n${cached.output}`,
+                };
+            }
+        }
+
+        // Lines the model read earlier and still has don't need to be sent again.
+        const fileKey = name === READ_FILE_TOOL_NAME ? getReadFileKey(input) : undefined;
+        if (toolCallId && fileKey) {
+            const { startLine, endLine } = getRequestedLines(input);
+            const covering = ctx.contextTracker.findCoveringRead(fileKey, startLine, endLine);
+            if (covering) {
+                const lastLine = covering.reachedEnd ? Math.min(endLine, covering.endLine) : endLine;
+                return {
+                    ...covering.result,
+                    output: `${ALREADY_IN_CONTEXT_PREFIX} Lines ${startLine}-${lastLine} of ${input.path} were already read earlier in this run (lines ${covering.startLine}-${covering.endLine}${covering.reachedEnd ? ', end of file' : ''}) and are still above. Use that output instead of reading them again.`,
                 };
             }
         }
@@ -143,6 +209,12 @@ export const withToolMiddleware = <TInput extends Record<string, unknown>>(
 
             if (cacheable) {
                 ctx.toolCache.set(cacheKey, finalResult);
+            }
+            if (toolCallId) {
+                ctx.contextTracker.recordResult(cacheKey, toolCallId);
+                if (name === READ_FILE_TOOL_NAME) {
+                    recordFileRead(input, finalResult, toolCallId);
+                }
             }
             return finalResult;
         } catch (error) {
@@ -179,7 +251,7 @@ export const toDeepSearchTool = <TName extends string, TShape extends z.ZodRawSh
         description: def.description,
         inputSchema: def.inputSchema,
         title: def.title,
-        execute: async (input) => (await execute(input)) as ToolResult<TMetadata>,
+        execute: async (input, { toolCallId }) => (await execute(input, { toolCallId })) as ToolResult<TMetadata>,
         toModelOutput: ({ output }) => ({
             type: "content",
             value: [{ type: "text", text: output.output }],

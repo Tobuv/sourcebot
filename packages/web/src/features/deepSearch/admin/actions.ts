@@ -399,24 +399,32 @@ export const getDeepSearchUsage = async ({ days, timeZone }: { days: number, tim
         const now = new Date();
         // One extra day covers time zones ahead of UTC; days outside the period are dropped when aggregating.
         const since = new Date(now.getTime() - (days + 1) * 24 * 60 * 60 * 1000);
-        const questions = await __unsafePrisma.deepSearchQuestion.findMany({
-            where: { conversation: { orgId: org.id }, createdAt: { gte: since } },
-            select: {
-                state: true, source: true, modelKey: true, askedById: true,
-                inputTokens: true, outputTokens: true, stepCount: true,
-                createdAt: true, startedAt: true, finishedAt: true,
-            },
-        });
-        const usage = aggregateUsage(questions, { days, now, timeZone: resolveTimeZone(timeZone) });
-
-        const topUsers = usage.byUser.slice(0, TOP_USER_COUNT);
-        const [users, models] = await Promise.all([
-            __unsafePrisma.user.findMany({
-                where: { id: { in: topUsers.map((item) => item.userId) } },
-                select: { id: true, name: true, email: true, image: true },
+        const [questions, events, models] = await Promise.all([
+            __unsafePrisma.deepSearchQuestion.findMany({
+                where: { conversation: { orgId: org.id }, createdAt: { gte: since } },
+                select: {
+                    state: true, source: true, modelKey: true, askedById: true,
+                    inputTokens: true, cachedInputTokens: true, outputTokens: true, usageByModel: true, stepCount: true,
+                    createdAt: true, startedAt: true, finishedAt: true,
+                },
+            }),
+            __unsafePrisma.deepSearchUsageEvent.findMany({
+                where: { orgId: org.id, createdAt: { gte: since } },
+                select: {
+                    userId: true, source: true, modelKey: true,
+                    inputTokens: true, cachedInputTokens: true, outputTokens: true, createdAt: true,
+                },
             }),
             getConfiguredLanguageModels().catch(() => []),
         ]);
+        const pricing = Object.fromEntries(models.map((model) => [getLanguageModelKey(model), model.pricing]));
+        const usage = aggregateUsage(questions, { days, now, timeZone: resolveTimeZone(timeZone), events, pricing });
+
+        const topUsers = usage.byUser.slice(0, TOP_USER_COUNT);
+        const users = await __unsafePrisma.user.findMany({
+            where: { id: { in: topUsers.map((item) => item.userId) } },
+            select: { id: true, name: true, email: true, image: true },
+        });
         const modelLabels = new Map(models.map((model) => [getLanguageModelKey(model), model.displayName ?? model.model]));
 
         return {

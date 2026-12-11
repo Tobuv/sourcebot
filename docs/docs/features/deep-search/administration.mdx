@@ -30,11 +30,27 @@ When a member is over their quota, new questions are rejected with HTTP status `
 
 ## Usage
 
-The **Usage** tab shows, for the last 7, 30 or 90 days: the number of questions (completed, failed, canceled), tokens used, active users, average duration and number of steps, a daily chart, and breakdowns by source (app, API, MCP, Slack), by language model and by user.
+The **Usage** tab shows, for the last 7, 30 or 90 days: the number of questions (completed, failed, canceled), tokens used (and the share served from the providers' prompt caches), the estimated cost, active users, average duration and number of steps, a daily chart, and breakdowns by source (app, API, MCP, Slack), by language model and by user.
+
+### Estimated cost
+
+To see costs, set the prices of your language models: the `pricing` property of a model in the [config file](/docs/configuration/language-model-providers), or the **Pricing** fields of a model added under **Settings → Models**. Prices are per 1 million tokens; cached input defaults to the input price and the currency to USD:
+
+```json
+{
+  "provider": "deepseek",
+  "model": "deepseek-chat",
+  "pricing": { "currency": "USD", "input": 0.28, "cachedInput": 0.028, "output": 0.42 }
+}
+```
+
+Costs are estimated from the tokens each model used (sub-agents may use the `fast` model) at the prices currently configured, so changing a price also changes the estimate of past questions. Tokens of models without a price are reported separately. The estimated cost of a question is also shown in its details.
 
 ## Limits of a question
 
 Each question is limited by environment variables (see [Deep Search environment variables](/docs/configuration/environment-variables#deep-search-environment-variables)): steps (`DEEPSEARCH_MAX_STEP_COUNT`), tokens (`DEEPSEARCH_MAX_TOKENS`) and duration (`DEEPSEARCH_MAX_DURATION_MS`). When a question reaches `DEEPSEARCH_ANSWER_PHASE_THRESHOLD` (85% by default) of any limit, the agent stops researching and answers.
+
+To keep each step cheap, the output of older tool calls is replaced by a short summary once the conversation grows beyond `DEEPSEARCH_CONTEXT_COMPACTION_TOKENS` (about 32,000 tokens by default), and re-reading lines the agent still has in its context returns a pointer to them instead of the content.
 
 ## Audit log
 

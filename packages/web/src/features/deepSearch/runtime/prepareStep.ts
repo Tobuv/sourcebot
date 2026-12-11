@@ -1,6 +1,8 @@
 import type { ModelMessage, ToolResultPart } from "ai";
 import { createCachingPrepareStep, PromptCacheStrategy } from "@/features/agentKit/promptCaching";
 import type { Budget } from "./budget";
+import { CODE_FINDER_TOOL_NAME } from "../codeFinder/types";
+import { LOAD_SKILL_TOOL_NAME } from "@/features/skills/loadSkillTool";
 
 /** Rough token estimate (≈4 characters per token). */
 export const estimateTokens = (messages: ModelMessage[]) =>
@@ -8,13 +10,82 @@ export const estimateTokens = (messages: ModelMessage[]) =>
 
 export const COMPACTED_TOOL_OUTPUT_PREFIX = '[Compacted]';
 
+/** Outputs shorter than this are kept as they are. */
+const MIN_COMPACTED_OUTPUT_CHARS = 1000;
+/** How much of a compacted (non-file) output is kept. */
+const COMPACTED_PREVIEW_LINES = 15;
+const COMPACTED_PREVIEW_CHARS = 800;
+
+/**
+ * Tools whose results are never compacted: they are already short summaries
+ * (code_finder) or instructions the agent must keep following (load_skill).
+ */
+const NEVER_COMPACTED_TOOLS = new Set([CODE_FINDER_TOOL_NAME, LOAD_SKILL_TOOL_NAME]);
+
+/** The text of a tool result output. */
+const getToolOutputText = (output: ToolResultPart['output']): string => {
+    switch (output.type) {
+        case 'text':
+        case 'error-text':
+            return output.value;
+        case 'content':
+            return output.value
+                .map((item) => item.type === 'text' ? item.text : '')
+                .join('\n');
+        case 'json':
+        case 'error-json':
+            return JSON.stringify(output.value ?? '');
+        default:
+            return '';
+    }
+};
+
+const READ_FILE_LINE = /^(\d+): /;
+
+/**
+ * Summarizes a tool output that is removed from the context, keeping what the
+ * model needs to know what it already looked at:
+ * - `read_file`: the file and the line range that was read;
+ * - other tools: the first lines (e.g. the matching files of a search).
+ */
+export const summarizeToolOutput = (toolName: string, text: string): string => {
+    const removed = `${COMPACTED_TOOL_OUTPUT_PREFIX} The full output of this \`${toolName}\` call (${text.length} characters) was removed to save context.`;
+
+    if (toolName === 'read_file') {
+        const repo = text.match(/<repo>([^<]*)<\/repo>/)?.[1];
+        const path = text.match(/<path>([^<]*)<\/path>/)?.[1];
+        const lineNumbers = text.split('\n')
+            .map((line) => line.match(READ_FILE_LINE)?.[1])
+            .filter((value): value is string => value !== undefined)
+            .map(Number);
+        if (path) {
+            const range = lineNumbers.length > 0
+                ? ` lines ${lineNumbers[0]}-${lineNumbers[lineNumbers.length - 1]}`
+                : '';
+            return `${removed} It contained ${repo ? `${repo}: ` : ''}${path}${range}. Read the file again (ideally only the lines you need) if you need its content.`;
+        }
+    }
+
+    const lines = text.split('\n');
+    let preview = lines.slice(0, COMPACTED_PREVIEW_LINES).join('\n');
+    if (preview.length > COMPACTED_PREVIEW_CHARS) {
+        preview = `${preview.slice(0, COMPACTED_PREVIEW_CHARS)}…`;
+    }
+    const omittedLines = Math.max(0, lines.length - COMPACTED_PREVIEW_LINES);
+    return `${removed} Its beginning was:\n${preview}${omittedLines > 0 ? `\n… (${omittedLines} more lines)` : ''}\nRepeat the call (narrowed down if possible) if you need the rest.`;
+};
+
 /**
  * Replaces the output of every tool result except those in the last
- * `keepRecent` messages with a short placeholder. The sources the tools
- * returned are already recorded in the ledger, so the model can re-read a file
- * if it needs the content again.
+ * `keepRecent` messages with a short summary. The sources the tools returned
+ * are already recorded in the ledger, so the model can re-read a file if it
+ * needs the content again.
  */
-export const compactToolResults = (messages: ModelMessage[], keepRecent: number): ModelMessage[] => {
+export const compactToolResults = (
+    messages: ModelMessage[],
+    keepRecent: number,
+    onCompacted?: (toolCallId: string) => void,
+): ModelMessage[] => {
     const cutoff = messages.length - keepRecent;
     return messages.map((message, index) => {
         if (index >= cutoff || message.role !== 'tool') {
@@ -23,20 +94,18 @@ export const compactToolResults = (messages: ModelMessage[], keepRecent: number)
         return {
             ...message,
             content: message.content.map((part) => {
-                if (part.type !== 'tool-result') {
+                if (part.type !== 'tool-result' || NEVER_COMPACTED_TOOLS.has(part.toolName)) {
                     return part;
                 }
-                const original = JSON.stringify(part.output);
-                if (original.includes(COMPACTED_TOOL_OUTPUT_PREFIX) || original.length < 1000) {
+                const text = getToolOutputText(part.output);
+                if (text.startsWith(COMPACTED_TOOL_OUTPUT_PREFIX) || text.length < MIN_COMPACTED_OUTPUT_CHARS) {
                     return part;
                 }
                 const compacted: ToolResultPart = {
                     ...part,
-                    output: {
-                        type: 'text',
-                        value: `${COMPACTED_TOOL_OUTPUT_PREFIX} The output of this \`${part.toolName}\` call (${original.length} characters) was removed to save context. Repeat the call (or read the relevant file) if you need its content again.`,
-                    },
+                    output: { type: 'text', value: summarizeToolOutput(part.toolName, text) },
                 };
+                onCompacted?.(part.toolCallId);
                 return compacted;
             }),
         };
@@ -52,6 +121,8 @@ type CreatePrepareStepOptions = {
     compactionThresholdTokens: number;
     /** Number of most recent messages that are never compacted. */
     keepRecentMessages?: number;
+    /** Called with each tool call whose output is removed from the context. */
+    onCompacted?: (toolCallId: string) => void;
 };
 
 /**
@@ -65,6 +136,7 @@ export const createDeepSearchPrepareStep = ({
     cacheStrategy,
     compactionThresholdTokens,
     keepRecentMessages = 6,
+    onCompacted,
 }: CreatePrepareStepOptions) => {
     const applyCaching = cacheStrategy ? createCachingPrepareStep(cacheStrategy) : undefined;
     let compacted: ModelMessage[] | undefined;
@@ -77,7 +149,7 @@ export const createDeepSearchPrepareStep = ({
             : messages;
 
         if (estimateTokens(current) > compactionThresholdTokens) {
-            current = compactToolResults(current, keepRecentMessages);
+            current = compactToolResults(current, keepRecentMessages, onCompacted);
             compacted = current;
             compactedFromLength = messages.length;
         } else if (compacted) {

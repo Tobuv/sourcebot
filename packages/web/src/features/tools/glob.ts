@@ -9,7 +9,7 @@ import description from "./glob.txt";
 import { CodeHostType } from "@sourcebot/db";
 import { getRepoInfoByName } from "@/actions";
 
-const DEFAULT_LIMIT = 100;
+const DEFAULT_LIMIT = 50;
 const TRUNCATION_MESSAGE = `(Results truncated. Consider using a more specific pattern, specifying a repo, or increasing the limit.)`;
 
 function globToFileRegexp(glob: string): string {

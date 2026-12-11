@@ -31,7 +31,8 @@ import { ReadConversationToolComponent } from './tools/readConversationToolCompo
 import { RunAnalysisToolComponent } from './tools/runAnalysisToolComponent';
 import { ReadArtifactToolComponent } from './tools/readArtifactToolComponent';
 import { ToolOutputGuard } from './tools/toolOutputGuard';
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
+import { formatCost } from "@/features/deepSearch/cost";
 
 
 interface DetailsCardProps {
@@ -52,6 +53,7 @@ const DetailsCardComponent = ({
     thinkingSteps,
 }: DetailsCardProps) => {
     const t = useTranslations('chatThread');
+    const locale = useLocale();
 
     const toolCallCount = useMemo(() => thinkingSteps.flat().filter(part => part.type.startsWith('tool-') || part.type === 'dynamic-tool').length, [thinkingSteps]);
 
@@ -153,6 +155,12 @@ const DetailsCardComponent = ({
                                                             <span className="text-muted-foreground">{t('tokensTotal')}</span>
                                                             <span>{metadata.totalTokens.toLocaleString()}</span>
                                                         </div>
+                                                        {!!metadata.estimatedCost?.length && (
+                                                            <div className="flex justify-between gap-4">
+                                                                <span className="text-muted-foreground">{t('estimatedCost')}</span>
+                                                                <span>{formatCost(metadata.estimatedCost, locale)}</span>
+                                                            </div>
+                                                        )}
                                                     </div>
                                                 </TooltipContent>
                                             </Tooltip>

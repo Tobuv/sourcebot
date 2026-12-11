@@ -286,9 +286,11 @@ const options = {
         DEEPSEARCH_MAX_CONCURRENT_RUNS_PER_USER: numberSchema.default(2),
         DEEPSEARCH_MAX_STEP_COUNT: numberSchema.default(150),
         DEEPSEARCH_MAX_DURATION_MS: numberSchema.default(15 * 60 * 1000),
-        DEEPSEARCH_MAX_TOKENS: numberSchema.default(4_000_000),
+        DEEPSEARCH_MAX_TOKENS: numberSchema.default(600_000),
         // Fraction of any budget (steps / tokens / duration) after which the agent must answer.
         DEEPSEARCH_ANSWER_PHASE_THRESHOLD: numberSchema.default(0.85),
+        // Estimated context size (tokens) above which older tool results are replaced by short summaries.
+        DEEPSEARCH_CONTEXT_COMPACTION_TOKENS: numberSchema.default(32_000),
         // Slack integration: mention the Slack app in a channel to ask Deep Search. Enabled when both are set.
         // @see: docs/docs/features/deep-search/slack.mdx
         DEEPSEARCH_SLACK_BOT_TOKEN: z.string().optional(),

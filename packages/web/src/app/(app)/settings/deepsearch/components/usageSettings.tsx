@@ -11,6 +11,7 @@ import { UserAvatar } from "@/components/userAvatar";
 import { DeepSearchUsageReport, getDeepSearchUsage } from "@/features/deepSearch/admin/actions";
 import { USAGE_PERIODS, UsagePeriod } from "@/features/deepSearch/admin/usage";
 import { getIntlLocale } from "@/i18n/dateLocale";
+import { CostAmount, formatCost } from "@/features/deepSearch/cost";
 import { isServiceError } from "@/lib/utils";
 
 type ChartMetric = 'questions' | 'tokens';
@@ -23,11 +24,12 @@ const StatCard = ({ label, value, hint }: { label: string, value: string, hint?:
     </div>
 );
 
-const BreakdownTable = ({ title, rows, total, formatNumber }: {
+const BreakdownTable = ({ title, rows, total, formatNumber, locale }: {
     title: string;
-    rows: { key: string, label: React.ReactNode, questions: number, tokens: number }[];
+    rows: { key: string, label: React.ReactNode, questions: number, tokens: number, cost: CostAmount[] }[];
     total: number;
     formatNumber: (value: number) => string;
+    locale: string;
 }) => {
     const t = useTranslations('deepSearchSettings');
     return (
@@ -41,6 +43,7 @@ const BreakdownTable = ({ title, rows, total, formatNumber }: {
                             <TableHead className="text-right">{t('usageQuestions')}</TableHead>
                             <TableHead className="text-right">{t('usageShare')}</TableHead>
                             <TableHead className="text-right">{t('usageTokens')}</TableHead>
+                            <TableHead className="text-right">{t('usageCost')}</TableHead>
                         </TableRow>
                     </TableHeader>
                     <TableBody>
@@ -50,11 +53,12 @@ const BreakdownTable = ({ title, rows, total, formatNumber }: {
                                 <TableCell className="text-right tabular-nums">{row.questions}</TableCell>
                                 <TableCell className="text-right tabular-nums">{total > 0 ? `${Math.round((row.questions / total) * 100)}%` : '—'}</TableCell>
                                 <TableCell className="text-right tabular-nums">{formatNumber(row.tokens)}</TableCell>
+                                <TableCell className="text-right tabular-nums">{row.cost.length > 0 ? formatCost(row.cost, locale) : '—'}</TableCell>
                             </TableRow>
                         ))}
                         {rows.length === 0 && (
                             <TableRow>
-                                <TableCell colSpan={4} className="text-center text-sm text-muted-foreground py-6">{t('usageEmpty')}</TableCell>
+                                <TableCell colSpan={5} className="text-center text-sm text-muted-foreground py-6">{t('usageEmpty')}</TableCell>
                             </TableRow>
                         )}
                     </TableBody>
@@ -144,7 +148,7 @@ export const UsageSettings = () => {
 
             {report && totals && (
                 <>
-                    <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+                    <div className="grid grid-cols-2 lg:grid-cols-3 2xl:grid-cols-5 gap-3">
                         <StatCard
                             label={t('usageQuestions')}
                             value={String(totals.questions)}
@@ -153,7 +157,15 @@ export const UsageSettings = () => {
                         <StatCard
                             label={t('usageTokens')}
                             value={formatNumber(totalTokens)}
-                            hint={t('usageTokenSplit', { input: formatNumber(totals.inputTokens), output: formatNumber(totals.outputTokens) })}
+                            hint={t('usageTokenSplit', { input: formatNumber(totals.inputTokens), output: formatNumber(totals.outputTokens) }) +
+                                (totals.inputTokens > 0 ? ` · ${t('usageCacheHitRate', { rate: Math.round((totals.cachedInputTokens / totals.inputTokens) * 100) })}` : '')}
+                        />
+                        <StatCard
+                            label={t('usageCost')}
+                            value={totals.cost.amounts.length > 0 ? formatCost(totals.cost.amounts, locale) : '—'}
+                            hint={totals.cost.unpricedTokens > 0
+                                ? t('usageUnpricedTokens', { tokens: formatNumber(totals.cost.unpricedTokens) })
+                                : t('usageCostHint')}
                         />
                         <StatCard label={t('usageActiveUsers')} value={String(totals.activeUsers)} />
                         <StatCard
@@ -195,6 +207,7 @@ export const UsageSettings = () => {
                             title={t('usageBySource')}
                             total={totals.questions}
                             formatNumber={formatNumber}
+                            locale={locale}
                             rows={report.bySource.map((item) => ({
                                 ...item,
                                 label: ['web', 'api', 'mcp', 'slack'].includes(item.key) ? t(`usageSourceName.${item.key as 'web' | 'api' | 'mcp' | 'slack'}`) : item.key,
@@ -204,6 +217,7 @@ export const UsageSettings = () => {
                             title={t('usageByModel')}
                             total={totals.questions}
                             formatNumber={formatNumber}
+                            locale={locale}
                             rows={report.byModel.map((item) => ({ ...item, label: <span title={item.key}>{item.label}</span> }))}
                         />
                     </div>
@@ -212,6 +226,7 @@ export const UsageSettings = () => {
                         title={t('usageTopUsers')}
                         total={totals.questions}
                         formatNumber={formatNumber}
+                        locale={locale}
                         rows={report.byUser.map((item) => ({
                             ...item,
                             label: (

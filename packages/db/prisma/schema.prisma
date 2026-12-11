@@ -858,7 +858,11 @@ model DeepSearchQuestion {
 
   stepCount    Int     @default(0)
   inputTokens  Int     @default(0)
+  /// Input tokens served from the provider's prompt cache (part of inputTokens).
+  cachedInputTokens Int @default(0)
   outputTokens Int     @default(0)
+  /// Token usage per model key (sub-agents may use another model), used to estimate cost.
+  usageByModel Json?
   modelKey     String?
   /// Where the question came from: web, api, mcp or slack.
   source       String  @default("web")
@@ -989,7 +993,11 @@ model DeepSearchUsageEvent {
   weight Float
 
   inputTokens  Int @default(0)
+  /// Input tokens served from the provider's prompt cache (part of inputTokens).
+  cachedInputTokens Int @default(0)
   outputTokens Int @default(0)
+  /// The language model used, to estimate cost.
+  modelKey String?
 
   createdAt DateTime @default(now())
 

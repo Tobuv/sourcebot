@@ -7,6 +7,7 @@ import { Budget } from "./budget";
 import type { RunContext } from "./context";
 import { SourceLedger } from "./ledger";
 import { createReadConversationTool, formatConversation, runReadConversation } from "./readConversation";
+import { ContextTracker } from "./contextTracker";
 
 vi.mock('server-only', () => ({ default: vi.fn() }));
 vi.mock('@sourcebot/shared', () => ({
@@ -29,6 +30,7 @@ const createContext = (): RunContext => ({
     ledger: new SourceLedger(),
     toolCache: new Map(),
     subagentCalls: { count: 0 },
+    contextTracker: new ContextTracker(),
 });
 
 const conversation: ConversationResponse = {

@@ -3,6 +3,7 @@ import type { JSONValue } from "ai";
 import type { ToolResult } from "@/features/tools/types";
 import { Budget } from "./budget";
 import { SourceLedger } from "./ledger";
+import { ContextTracker } from "./contextTracker";
 
 export type RunModel = {
     model: LanguageModelV3;
@@ -37,10 +38,14 @@ export type RunContext = {
     toolCache: Map<string, ToolResult<unknown>>;
     /** Number of sub-agent calls made during the run. */
     subagentCalls: { count: number };
+    /** Which tool results are still in the agent's context (one per agent). */
+    contextTracker: ContextTracker;
 };
 
 export const createChildContext = (parent: RunContext, budgetShare: number, overrides: Parameters<Budget['child']>[1] = {}): RunContext => ({
     ...parent,
     budget: parent.budget.child(budgetShare, overrides),
     ledger: new SourceLedger(),
+    // A sub-agent has its own message history.
+    contextTracker: new ContextTracker(),
 });

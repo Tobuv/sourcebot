@@ -1712,6 +1712,38 @@ const schema = {
                 ],
                 "description": "The role of this model in Deep Search. `main` marks the default model of the Deep Search agent (when the user does not pick one); `fast` marks the model used by sub-agents (e.g. Code Finder) and for generating titles. Without a `fast` model, the main model is used."
               },
+              "pricing": {
+                "type": "object",
+                "description": "Prices of this model, used to estimate the cost of Deep Search runs. Prices are per 1 million tokens.",
+                "properties": {
+                  "currency": {
+                    "type": "string",
+                    "description": "Currency code of the prices, e.g. `USD` or `CNY`. Defaults to `USD`.",
+                    "default": "USD",
+                    "pattern": "^[A-Za-z]{3}$"
+                  },
+                  "input": {
+                    "type": "number",
+                    "minimum": 0,
+                    "description": "Price of 1 million input tokens that are not served from the prompt cache."
+                  },
+                  "cachedInput": {
+                    "type": "number",
+                    "minimum": 0,
+                    "description": "Price of 1 million input tokens served from the prompt cache. Defaults to the `input` price."
+                  },
+                  "output": {
+                    "type": "number",
+                    "minimum": 0,
+                    "description": "Price of 1 million output tokens."
+                  }
+                },
+                "required": [
+                  "input",
+                  "output"
+                ],
+                "additionalProperties": false
+              },
               "imageInput": {
                 "type": "boolean",
                 "default": false,
@@ -1903,6 +1935,38 @@ const schema = {
                 ],
                 "description": "The role of this model in Deep Search. `main` marks the default model of the Deep Search agent (when the user does not pick one); `fast` marks the model used by sub-agents (e.g. Code Finder) and for generating titles. Without a `fast` model, the main model is used."
               },
+              "pricing": {
+                "type": "object",
+                "description": "Prices of this model, used to estimate the cost of Deep Search runs. Prices are per 1 million tokens.",
+                "properties": {
+                  "currency": {
+                    "type": "string",
+                    "description": "Currency code of the prices, e.g. `USD` or `CNY`. Defaults to `USD`.",
+                    "default": "USD",
+                    "pattern": "^[A-Za-z]{3}$"
+                  },
+                  "input": {
+                    "type": "number",
+                    "minimum": 0,
+                    "description": "Price of 1 million input tokens that are not served from the prompt cache."
+                  },
+                  "cachedInput": {
+                    "type": "number",
+                    "minimum": 0,
+                    "description": "Price of 1 million input tokens served from the prompt cache. Defaults to the `input` price."
+                  },
+                  "output": {
+                    "type": "number",
+                    "minimum": 0,
+                    "description": "Price of 1 million output tokens."
+                  }
+                },
+                "required": [
+                  "input",
+                  "output"
+                ],
+                "additionalProperties": false
+              },
               "imageInput": {
                 "type": "boolean",
                 "default": false,
@@ -2054,6 +2118,38 @@ const schema = {
                 ],
                 "description": "The role of this model in Deep Search. `main` marks the default model of the Deep Search agent (when the user does not pick one); `fast` marks the model used by sub-agents (e.g. Code Finder) and for generating titles. Without a `fast` model, the main model is used."
               },
+              "pricing": {
+                "type": "object",
+                "description": "Prices of this model, used to estimate the cost of Deep Search runs. Prices are per 1 million tokens.",
+                "properties": {
+                  "currency": {
+                    "type": "string",
+                    "description": "Currency code of the prices, e.g. `USD` or `CNY`. Defaults to `USD`.",
+                    "default": "USD",
+                    "pattern": "^[A-Za-z]{3}$"
+                  },
+                  "input": {
+                    "type": "number",
+                    "minimum": 0,
+                    "description": "Price of 1 million input tokens that are not served from the prompt cache."
+                  },
+                  "cachedInput": {
+                    "type": "number",
+                    "minimum": 0,
+                    "description": "Price of 1 million input tokens served from the prompt cache. Defaults to the `input` price."
+                  },
+                  "output": {
+                    "type": "number",
+                    "minimum": 0,
+                    "description": "Price of 1 million output tokens."
+                  }
+                },
+                "required": [
+                  "input",
+                  "output"
+                ],
+                "additionalProperties": false
+              },
               "imageInput": {
                 "type": "boolean",
                 "default": false,
@@ -2202,6 +2298,38 @@ const schema = {
                 ],
                 "description": "The role of this model in Deep Search. `main` marks the default model of the Deep Search agent (when the user does not pick one); `fast` marks the model used by sub-agents (e.g. Code Finder) and for generating titles. Without a `fast` model, the main model is used."
               },
+              "pricing": {
+                "type": "object",
+                "description": "Prices of this model, used to estimate the cost of Deep Search runs. Prices are per 1 million tokens.",
+                "properties": {
+                  "currency": {
+                    "type": "string",
+                    "description": "Currency code of the prices, e.g. `USD` or `CNY`. Defaults to `USD`.",
+                    "default": "USD",
+                    "pattern": "^[A-Za-z]{3}$"
+                  },
+                  "input": {
+                    "type": "number",
+                    "minimum": 0,
+                    "description": "Price of 1 million input tokens that are not served from the prompt cache."
+                  },
+                  "cachedInput": {
+                    "type": "number",
+                    "minimum": 0,
+                    "description": "Price of 1 million input tokens served from the prompt cache. Defaults to the `input` price."
+                  },
+                  "output": {
+                    "type": "number",
+                    "minimum": 0,
+                    "description": "Price of 1 million output tokens."
+                  }
+                },
+                "required": [
+                  "input",
+                  "output"
+                ],
+                "additionalProperties": false
+              },
               "imageInput": {
                 "type": "boolean",
                 "default": false,
@@ -2321,6 +2449,38 @@ const schema = {
                   "fast"
                 ],
                 "description": "The role of this model in Deep Search. `main` marks the default model of the Deep Search agent (when the user does not pick one); `fast` marks the model used by sub-agents (e.g. Code Finder) and for generating titles. Without a `fast` model, the main model is used."
+              },
+              "pricing": {
+                "type": "object",
+                "description": "Prices of this model, used to estimate the cost of Deep Search runs. Prices are per 1 million tokens.",
+                "properties": {
+                  "currency": {
+                    "type": "string",
+                    "description": "Currency code of the prices, e.g. `USD` or `CNY`. Defaults to `USD`.",
+                    "default": "USD",
+                    "pattern": "^[A-Za-z]{3}$"
+                  },
+                  "input": {
+                    "type": "number",
+                    "minimum": 0,
+                    "description": "Price of 1 million input tokens that are not served from the prompt cache."
+                  },
+                  "cachedInput": {
+                    "type": "number",
+                    "minimum": 0,
+                    "description": "Price of 1 million input tokens served from the prompt cache. Defaults to the `input` price."
+                  },
+                  "output": {
+                    "type": "number",
+                    "minimum": 0,
+                    "description": "Price of 1 million output tokens."
+                  }
+                },
+                "required": [
+                  "input",
+                  "output"
+                ],
+                "additionalProperties": false
               },
               "imageInput": {
                 "type": "boolean",
@@ -2459,6 +2619,38 @@ const schema = {
                 ],
                 "description": "The role of this model in Deep Search. `main` marks the default model of the Deep Search agent (when the user does not pick one); `fast` marks the model used by sub-agents (e.g. Code Finder) and for generating titles. Without a `fast` model, the main model is used."
               },
+              "pricing": {
+                "type": "object",
+                "description": "Prices of this model, used to estimate the cost of Deep Search runs. Prices are per 1 million tokens.",
+                "properties": {
+                  "currency": {
+                    "type": "string",
+                    "description": "Currency code of the prices, e.g. `USD` or `CNY`. Defaults to `USD`.",
+                    "default": "USD",
+                    "pattern": "^[A-Za-z]{3}$"
+                  },
+                  "input": {
+                    "type": "number",
+                    "minimum": 0,
+                    "description": "Price of 1 million input tokens that are not served from the prompt cache."
+                  },
+                  "cachedInput": {
+                    "type": "number",
+                    "minimum": 0,
+                    "description": "Price of 1 million input tokens served from the prompt cache. Defaults to the `input` price."
+                  },
+                  "output": {
+                    "type": "number",
+                    "minimum": 0,
+                    "description": "Price of 1 million output tokens."
+                  }
+                },
+                "required": [
+                  "input",
+                  "output"
+                ],
+                "additionalProperties": false
+              },
               "imageInput": {
                 "type": "boolean",
                 "default": false,
@@ -2596,6 +2788,38 @@ const schema = {
                   "fast"
                 ],
                 "description": "The role of this model in Deep Search. `main` marks the default model of the Deep Search agent (when the user does not pick one); `fast` marks the model used by sub-agents (e.g. Code Finder) and for generating titles. Without a `fast` model, the main model is used."
+              },
+              "pricing": {
+                "type": "object",
+                "description": "Prices of this model, used to estimate the cost of Deep Search runs. Prices are per 1 million tokens.",
+                "properties": {
+                  "currency": {
+                    "type": "string",
+                    "description": "Currency code of the prices, e.g. `USD` or `CNY`. Defaults to `USD`.",
+                    "default": "USD",
+                    "pattern": "^[A-Za-z]{3}$"
+                  },
+                  "input": {
+                    "type": "number",
+                    "minimum": 0,
+                    "description": "Price of 1 million input tokens that are not served from the prompt cache."
+                  },
+                  "cachedInput": {
+                    "type": "number",
+                    "minimum": 0,
+                    "description": "Price of 1 million input tokens served from the prompt cache. Defaults to the `input` price."
+                  },
+                  "output": {
+                    "type": "number",
+                    "minimum": 0,
+                    "description": "Price of 1 million output tokens."
+                  }
+                },
+                "required": [
+                  "input",
+                  "output"
+                ],
+                "additionalProperties": false
               },
               "imageInput": {
                 "type": "boolean",
@@ -2744,6 +2968,38 @@ const schema = {
                 ],
                 "description": "The role of this model in Deep Search. `main` marks the default model of the Deep Search agent (when the user does not pick one); `fast` marks the model used by sub-agents (e.g. Code Finder) and for generating titles. Without a `fast` model, the main model is used."
               },
+              "pricing": {
+                "type": "object",
+                "description": "Prices of this model, used to estimate the cost of Deep Search runs. Prices are per 1 million tokens.",
+                "properties": {
+                  "currency": {
+                    "type": "string",
+                    "description": "Currency code of the prices, e.g. `USD` or `CNY`. Defaults to `USD`.",
+                    "default": "USD",
+                    "pattern": "^[A-Za-z]{3}$"
+                  },
+                  "input": {
+                    "type": "number",
+                    "minimum": 0,
+                    "description": "Price of 1 million input tokens that are not served from the prompt cache."
+                  },
+                  "cachedInput": {
+                    "type": "number",
+                    "minimum": 0,
+                    "description": "Price of 1 million input tokens served from the prompt cache. Defaults to the `input` price."
+                  },
+                  "output": {
+                    "type": "number",
+                    "minimum": 0,
+                    "description": "Price of 1 million output tokens."
+                  }
+                },
+                "required": [
+                  "input",
+                  "output"
+                ],
+                "additionalProperties": false
+              },
               "imageInput": {
                 "type": "boolean",
                 "default": false,
@@ -2869,6 +3125,38 @@ const schema = {
                   "fast"
                 ],
                 "description": "The role of this model in Deep Search. `main` marks the default model of the Deep Search agent (when the user does not pick one); `fast` marks the model used by sub-agents (e.g. Code Finder) and for generating titles. Without a `fast` model, the main model is used."
+              },
+              "pricing": {
+                "type": "object",
+                "description": "Prices of this model, used to estimate the cost of Deep Search runs. Prices are per 1 million tokens.",
+                "properties": {
+                  "currency": {
+                    "type": "string",
+                    "description": "Currency code of the prices, e.g. `USD` or `CNY`. Defaults to `USD`.",
+                    "default": "USD",
+                    "pattern": "^[A-Za-z]{3}$"
+                  },
+                  "input": {
+                    "type": "number",
+                    "minimum": 0,
+                    "description": "Price of 1 million input tokens that are not served from the prompt cache."
+                  },
+                  "cachedInput": {
+                    "type": "number",
+                    "minimum": 0,
+                    "description": "Price of 1 million input tokens served from the prompt cache. Defaults to the `input` price."
+                  },
+                  "output": {
+                    "type": "number",
+                    "minimum": 0,
+                    "description": "Price of 1 million output tokens."
+                  }
+                },
+                "required": [
+                  "input",
+                  "output"
+                ],
+                "additionalProperties": false
               },
               "imageInput": {
                 "type": "boolean",
@@ -3009,6 +3297,38 @@ const schema = {
                   "fast"
                 ],
                 "description": "The role of this model in Deep Search. `main` marks the default model of the Deep Search agent (when the user does not pick one); `fast` marks the model used by sub-agents (e.g. Code Finder) and for generating titles. Without a `fast` model, the main model is used."
+              },
+              "pricing": {
+                "type": "object",
+                "description": "Prices of this model, used to estimate the cost of Deep Search runs. Prices are per 1 million tokens.",
+                "properties": {
+                  "currency": {
+                    "type": "string",
+                    "description": "Currency code of the prices, e.g. `USD` or `CNY`. Defaults to `USD`.",
+                    "default": "USD",
+                    "pattern": "^[A-Za-z]{3}$"
+                  },
+                  "input": {
+                    "type": "number",
+                    "minimum": 0,
+                    "description": "Price of 1 million input tokens that are not served from the prompt cache."
+                  },
+                  "cachedInput": {
+                    "type": "number",
+                    "minimum": 0,
+                    "description": "Price of 1 million input tokens served from the prompt cache. Defaults to the `input` price."
+                  },
+                  "output": {
+                    "type": "number",
+                    "minimum": 0,
+                    "description": "Price of 1 million output tokens."
+                  }
+                },
+                "required": [
+                  "input",
+                  "output"
+                ],
+                "additionalProperties": false
               },
               "imageInput": {
                 "type": "boolean",
@@ -3188,6 +3508,38 @@ const schema = {
                 ],
                 "description": "The role of this model in Deep Search. `main` marks the default model of the Deep Search agent (when the user does not pick one); `fast` marks the model used by sub-agents (e.g. Code Finder) and for generating titles. Without a `fast` model, the main model is used."
               },
+              "pricing": {
+                "type": "object",
+                "description": "Prices of this model, used to estimate the cost of Deep Search runs. Prices are per 1 million tokens.",
+                "properties": {
+                  "currency": {
+                    "type": "string",
+                    "description": "Currency code of the prices, e.g. `USD` or `CNY`. Defaults to `USD`.",
+                    "default": "USD",
+                    "pattern": "^[A-Za-z]{3}$"
+                  },
+                  "input": {
+                    "type": "number",
+                    "minimum": 0,
+                    "description": "Price of 1 million input tokens that are not served from the prompt cache."
+                  },
+                  "cachedInput": {
+                    "type": "number",
+                    "minimum": 0,
+                    "description": "Price of 1 million input tokens served from the prompt cache. Defaults to the `input` price."
+                  },
+                  "output": {
+                    "type": "number",
+                    "minimum": 0,
+                    "description": "Price of 1 million output tokens."
+                  }
+                },
+                "required": [
+                  "input",
+                  "output"
+                ],
+                "additionalProperties": false
+              },
               "imageInput": {
                 "type": "boolean",
                 "default": false,
@@ -3312,6 +3664,38 @@ const schema = {
                 ],
                 "description": "The role of this model in Deep Search. `main` marks the default model of the Deep Search agent (when the user does not pick one); `fast` marks the model used by sub-agents (e.g. Code Finder) and for generating titles. Without a `fast` model, the main model is used."
               },
+              "pricing": {
+                "type": "object",
+                "description": "Prices of this model, used to estimate the cost of Deep Search runs. Prices are per 1 million tokens.",
+                "properties": {
+                  "currency": {
+                    "type": "string",
+                    "description": "Currency code of the prices, e.g. `USD` or `CNY`. Defaults to `USD`.",
+                    "default": "USD",
+                    "pattern": "^[A-Za-z]{3}$"
+                  },
+                  "input": {
+                    "type": "number",
+                    "minimum": 0,
+                    "description": "Price of 1 million input tokens that are not served from the prompt cache."
+                  },
+                  "cachedInput": {
+                    "type": "number",
+                    "minimum": 0,
+                    "description": "Price of 1 million input tokens served from the prompt cache. Defaults to the `input` price."
+                  },
+                  "output": {
+                    "type": "number",
+                    "minimum": 0,
+                    "description": "Price of 1 million output tokens."
+                  }
+                },
+                "required": [
+                  "input",
+                  "output"
+                ],
+                "additionalProperties": false
+              },
               "imageInput": {
                 "type": "boolean",
                 "default": false,
@@ -3433,6 +3817,38 @@ const schema = {
                   "fast"
                 ],
                 "description": "The role of this model in Deep Search. `main` marks the default model of the Deep Search agent (when the user does not pick one); `fast` marks the model used by sub-agents (e.g. Code Finder) and for generating titles. Without a `fast` model, the main model is used."
+              },
+              "pricing": {
+                "type": "object",
+                "description": "Prices of this model, used to estimate the cost of Deep Search runs. Prices are per 1 million tokens.",
+                "properties": {
+                  "currency": {
+                    "type": "string",
+                    "description": "Currency code of the prices, e.g. `USD` or `CNY`. Defaults to `USD`.",
+                    "default": "USD",
+                    "pattern": "^[A-Za-z]{3}$"
+                  },
+                  "input": {
+                    "type": "number",
+                    "minimum": 0,
+                    "description": "Price of 1 million input tokens that are not served from the prompt cache."
+                  },
+                  "cachedInput": {
+                    "type": "number",
+                    "minimum": 0,
+                    "description": "Price of 1 million input tokens served from the prompt cache. Defaults to the `input` price."
+                  },
+                  "output": {
+                    "type": "number",
+                    "minimum": 0,
+                    "description": "Price of 1 million output tokens."
+                  }
+                },
+                "required": [
+                  "input",
+                  "output"
+                ],
+                "additionalProperties": false
               },
               "imageInput": {
                 "type": "boolean",
@@ -3625,6 +4041,38 @@ const schema = {
                 ],
                 "description": "The role of this model in Deep Search. `main` marks the default model of the Deep Search agent (when the user does not pick one); `fast` marks the model used by sub-agents (e.g. Code Finder) and for generating titles. Without a `fast` model, the main model is used."
               },
+              "pricing": {
+                "type": "object",
+                "description": "Prices of this model, used to estimate the cost of Deep Search runs. Prices are per 1 million tokens.",
+                "properties": {
+                  "currency": {
+                    "type": "string",
+                    "description": "Currency code of the prices, e.g. `USD` or `CNY`. Defaults to `USD`.",
+                    "default": "USD",
+                    "pattern": "^[A-Za-z]{3}$"
+                  },
+                  "input": {
+                    "type": "number",
+                    "minimum": 0,
+                    "description": "Price of 1 million input tokens that are not served from the prompt cache."
+                  },
+                  "cachedInput": {
+                    "type": "number",
+                    "minimum": 0,
+                    "description": "Price of 1 million input tokens served from the prompt cache. Defaults to the `input` price."
+                  },
+                  "output": {
+                    "type": "number",
+                    "minimum": 0,
+                    "description": "Price of 1 million output tokens."
+                  }
+                },
+                "required": [
+                  "input",
+                  "output"
+                ],
+                "additionalProperties": false
+              },
               "imageInput": {
                 "type": "boolean",
                 "default": false,
@@ -3776,6 +4224,38 @@ const schema = {
                 ],
                 "description": "The role of this model in Deep Search. `main` marks the default model of the Deep Search agent (when the user does not pick one); `fast` marks the model used by sub-agents (e.g. Code Finder) and for generating titles. Without a `fast` model, the main model is used."
               },
+              "pricing": {
+                "type": "object",
+                "description": "Prices of this model, used to estimate the cost of Deep Search runs. Prices are per 1 million tokens.",
+                "properties": {
+                  "currency": {
+                    "type": "string",
+                    "description": "Currency code of the prices, e.g. `USD` or `CNY`. Defaults to `USD`.",
+                    "default": "USD",
+                    "pattern": "^[A-Za-z]{3}$"
+                  },
+                  "input": {
+                    "type": "number",
+                    "minimum": 0,
+                    "description": "Price of 1 million input tokens that are not served from the prompt cache."
+                  },
+                  "cachedInput": {
+                    "type": "number",
+                    "minimum": 0,
+                    "description": "Price of 1 million input tokens served from the prompt cache. Defaults to the `input` price."
+                  },
+                  "output": {
+                    "type": "number",
+                    "minimum": 0,
+                    "description": "Price of 1 million output tokens."
+                  }
+                },
+                "required": [
+                  "input",
+                  "output"
+                ],
+                "additionalProperties": false
+              },
               "imageInput": {
                 "type": "boolean",
                 "default": false,
@@ -3924,6 +4404,38 @@ const schema = {
                 ],
                 "description": "The role of this model in Deep Search. `main` marks the default model of the Deep Search agent (when the user does not pick one); `fast` marks the model used by sub-agents (e.g. Code Finder) and for generating titles. Without a `fast` model, the main model is used."
               },
+              "pricing": {
+                "type": "object",
+                "description": "Prices of this model, used to estimate the cost of Deep Search runs. Prices are per 1 million tokens.",
+                "properties": {
+                  "currency": {
+                    "type": "string",
+                    "description": "Currency code of the prices, e.g. `USD` or `CNY`. Defaults to `USD`.",
+                    "default": "USD",
+                    "pattern": "^[A-Za-z]{3}$"
+                  },
+                  "input": {
+                    "type": "number",
+                    "minimum": 0,
+                    "description": "Price of 1 million input tokens that are not served from the prompt cache."
+                  },
+                  "cachedInput": {
+                    "type": "number",
+                    "minimum": 0,
+                    "description": "Price of 1 million input tokens served from the prompt cache. Defaults to the `input` price."
+                  },
+                  "output": {
+                    "type": "number",
+                    "minimum": 0,
+                    "description": "Price of 1 million output tokens."
+                  }
+                },
+                "required": [
+                  "input",
+                  "output"
+                ],
+                "additionalProperties": false
+              },
               "imageInput": {
                 "type": "boolean",
                 "default": false,
@@ -4043,6 +4555,38 @@ const schema = {
                   "fast"
                 ],
                 "description": "The role of this model in Deep Search. `main` marks the default model of the Deep Search agent (when the user does not pick one); `fast` marks the model used by sub-agents (e.g. Code Finder) and for generating titles. Without a `fast` model, the main model is used."
+              },
+              "pricing": {
+                "type": "object",
+                "description": "Prices of this model, used to estimate the cost of Deep Search runs. Prices are per 1 million tokens.",
+                "properties": {
+                  "currency": {
+                    "type": "string",
+                    "description": "Currency code of the prices, e.g. `USD` or `CNY`. Defaults to `USD`.",
+                    "default": "USD",
+                    "pattern": "^[A-Za-z]{3}$"
+                  },
+                  "input": {
+                    "type": "number",
+                    "minimum": 0,
+                    "description": "Price of 1 million input tokens that are not served from the prompt cache."
+                  },
+                  "cachedInput": {
+                    "type": "number",
+                    "minimum": 0,
+                    "description": "Price of 1 million input tokens served from the prompt cache. Defaults to the `input` price."
+                  },
+                  "output": {
+                    "type": "number",
+                    "minimum": 0,
+                    "description": "Price of 1 million output tokens."
+                  }
+                },
+                "required": [
+                  "input",
+                  "output"
+                ],
+                "additionalProperties": false
               },
               "imageInput": {
                 "type": "boolean",
@@ -4181,6 +4725,38 @@ const schema = {
                 ],
                 "description": "The role of this model in Deep Search. `main` marks the default model of the Deep Search agent (when the user does not pick one); `fast` marks the model used by sub-agents (e.g. Code Finder) and for generating titles. Without a `fast` model, the main model is used."
               },
+              "pricing": {
+                "type": "object",
+                "description": "Prices of this model, used to estimate the cost of Deep Search runs. Prices are per 1 million tokens.",
+                "properties": {
+                  "currency": {
+                    "type": "string",
+                    "description": "Currency code of the prices, e.g. `USD` or `CNY`. Defaults to `USD`.",
+                    "default": "USD",
+                    "pattern": "^[A-Za-z]{3}$"
+                  },
+                  "input": {
+                    "type": "number",
+                    "minimum": 0,
+                    "description": "Price of 1 million input tokens that are not served from the prompt cache."
+                  },
+                  "cachedInput": {
+                    "type": "number",
+                    "minimum": 0,
+                    "description": "Price of 1 million input tokens served from the prompt cache. Defaults to the `input` price."
+                  },
+                  "output": {
+                    "type": "number",
+                    "minimum": 0,
+                    "description": "Price of 1 million output tokens."
+                  }
+                },
+                "required": [
+                  "input",
+                  "output"
+                ],
+                "additionalProperties": false
+              },
               "imageInput": {
                 "type": "boolean",
                 "default": false,
@@ -4318,6 +4894,38 @@ const schema = {
                   "fast"
                 ],
                 "description": "The role of this model in Deep Search. `main` marks the default model of the Deep Search agent (when the user does not pick one); `fast` marks the model used by sub-agents (e.g. Code Finder) and for generating titles. Without a `fast` model, the main model is used."
+              },
+              "pricing": {
+                "type": "object",
+                "description": "Prices of this model, used to estimate the cost of Deep Search runs. Prices are per 1 million tokens.",
+                "properties": {
+                  "currency": {
+                    "type": "string",
+                    "description": "Currency code of the prices, e.g. `USD` or `CNY`. Defaults to `USD`.",
+                    "default": "USD",
+                    "pattern": "^[A-Za-z]{3}$"
+                  },
+                  "input": {
+                    "type": "number",
+                    "minimum": 0,
+                    "description": "Price of 1 million input tokens that are not served from the prompt cache."
+                  },
+                  "cachedInput": {
+                    "type": "number",
+                    "minimum": 0,
+                    "description": "Price of 1 million input tokens served from the prompt cache. Defaults to the `input` price."
+                  },
+                  "output": {
+                    "type": "number",
+                    "minimum": 0,
+                    "description": "Price of 1 million output tokens."
+                  }
+                },
+                "required": [
+                  "input",
+                  "output"
+                ],
+                "additionalProperties": false
               },
               "imageInput": {
                 "type": "boolean",
@@ -4466,6 +5074,38 @@ const schema = {
                 ],
                 "description": "The role of this model in Deep Search. `main` marks the default model of the Deep Search agent (when the user does not pick one); `fast` marks the model used by sub-agents (e.g. Code Finder) and for generating titles. Without a `fast` model, the main model is used."
               },
+              "pricing": {
+                "type": "object",
+                "description": "Prices of this model, used to estimate the cost of Deep Search runs. Prices are per 1 million tokens.",
+                "properties": {
+                  "currency": {
+                    "type": "string",
+                    "description": "Currency code of the prices, e.g. `USD` or `CNY`. Defaults to `USD`.",
+                    "default": "USD",
+                    "pattern": "^[A-Za-z]{3}$"
+                  },
+                  "input": {
+                    "type": "number",
+                    "minimum": 0,
+                    "description": "Price of 1 million input tokens that are not served from the prompt cache."
+                  },
+                  "cachedInput": {
+                    "type": "number",
+                    "minimum": 0,
+                    "description": "Price of 1 million input tokens served from the prompt cache. Defaults to the `input` price."
+                  },
+                  "output": {
+                    "type": "number",
+                    "minimum": 0,
+                    "description": "Price of 1 million output tokens."
+                  }
+                },
+                "required": [
+                  "input",
+                  "output"
+                ],
+                "additionalProperties": false
+              },
               "imageInput": {
                 "type": "boolean",
                 "default": false,
@@ -4591,6 +5231,38 @@ const schema = {
                   "fast"
                 ],
                 "description": "The role of this model in Deep Search. `main` marks the default model of the Deep Search agent (when the user does not pick one); `fast` marks the model used by sub-agents (e.g. Code Finder) and for generating titles. Without a `fast` model, the main model is used."
+              },
+              "pricing": {
+                "type": "object",
+                "description": "Prices of this model, used to estimate the cost of Deep Search runs. Prices are per 1 million tokens.",
+                "properties": {
+                  "currency": {
+                    "type": "string",
+                    "description": "Currency code of the prices, e.g. `USD` or `CNY`. Defaults to `USD`.",
+                    "default": "USD",
+                    "pattern": "^[A-Za-z]{3}$"
+                  },
+                  "input": {
+                    "type": "number",
+                    "minimum": 0,
+                    "description": "Price of 1 million input tokens that are not served from the prompt cache."
+                  },
+                  "cachedInput": {
+                    "type": "number",
+                    "minimum": 0,
+                    "description": "Price of 1 million input tokens served from the prompt cache. Defaults to the `input` price."
+                  },
+                  "output": {
+                    "type": "number",
+                    "minimum": 0,
+                    "description": "Price of 1 million output tokens."
+                  }
+                },
+                "required": [
+                  "input",
+                  "output"
+                ],
+                "additionalProperties": false
               },
               "imageInput": {
                 "type": "boolean",
@@ -4731,6 +5403,38 @@ const schema = {
                   "fast"
                 ],
                 "description": "The role of this model in Deep Search. `main` marks the default model of the Deep Search agent (when the user does not pick one); `fast` marks the model used by sub-agents (e.g. Code Finder) and for generating titles. Without a `fast` model, the main model is used."
+              },
+              "pricing": {
+                "type": "object",
+                "description": "Prices of this model, used to estimate the cost of Deep Search runs. Prices are per 1 million tokens.",
+                "properties": {
+                  "currency": {
+                    "type": "string",
+                    "description": "Currency code of the prices, e.g. `USD` or `CNY`. Defaults to `USD`.",
+                    "default": "USD",
+                    "pattern": "^[A-Za-z]{3}$"
+                  },
+                  "input": {
+                    "type": "number",
+                    "minimum": 0,
+                    "description": "Price of 1 million input tokens that are not served from the prompt cache."
+                  },
+                  "cachedInput": {
+                    "type": "number",
+                    "minimum": 0,
+                    "description": "Price of 1 million input tokens served from the prompt cache. Defaults to the `input` price."
+                  },
+                  "output": {
+                    "type": "number",
+                    "minimum": 0,
+                    "description": "Price of 1 million output tokens."
+                  }
+                },
+                "required": [
+                  "input",
+                  "output"
+                ],
+                "additionalProperties": false
               },
               "imageInput": {
                 "type": "boolean",
@@ -4910,6 +5614,38 @@ const schema = {
                 ],
                 "description": "The role of this model in Deep Search. `main` marks the default model of the Deep Search agent (when the user does not pick one); `fast` marks the model used by sub-agents (e.g. Code Finder) and for generating titles. Without a `fast` model, the main model is used."
               },
+              "pricing": {
+                "type": "object",
+                "description": "Prices of this model, used to estimate the cost of Deep Search runs. Prices are per 1 million tokens.",
+                "properties": {
+                  "currency": {
+                    "type": "string",
+                    "description": "Currency code of the prices, e.g. `USD` or `CNY`. Defaults to `USD`.",
+                    "default": "USD",
+                    "pattern": "^[A-Za-z]{3}$"
+                  },
+                  "input": {
+                    "type": "number",
+                    "minimum": 0,
+                    "description": "Price of 1 million input tokens that are not served from the prompt cache."
+                  },
+                  "cachedInput": {
+                    "type": "number",
+                    "minimum": 0,
+                    "description": "Price of 1 million input tokens served from the prompt cache. Defaults to the `input` price."
+                  },
+                  "output": {
+                    "type": "number",
+                    "minimum": 0,
+                    "description": "Price of 1 million output tokens."
+                  }
+                },
+                "required": [
+                  "input",
+                  "output"
+                ],
+                "additionalProperties": false
+              },
               "imageInput": {
                 "type": "boolean",
                 "default": false,
@@ -5033,6 +5769,38 @@ const schema = {
                   "fast"
                 ],
                 "description": "The role of this model in Deep Search. `main` marks the default model of the Deep Search agent (when the user does not pick one); `fast` marks the model used by sub-agents (e.g. Code Finder) and for generating titles. Without a `fast` model, the main model is used."
+              },
+              "pricing": {
+                "type": "object",
+                "description": "Prices of this model, used to estimate the cost of Deep Search runs. Prices are per 1 million tokens.",
+                "properties": {
+                  "currency": {
+                    "type": "string",
+                    "description": "Currency code of the prices, e.g. `USD` or `CNY`. Defaults to `USD`.",
+                    "default": "USD",
+                    "pattern": "^[A-Za-z]{3}$"
+                  },
+                  "input": {
+                    "type": "number",
+                    "minimum": 0,
+                    "description": "Price of 1 million input tokens that are not served from the prompt cache."
+                  },
+                  "cachedInput": {
+                    "type": "number",
+                    "minimum": 0,
+                    "description": "Price of 1 million input tokens served from the prompt cache. Defaults to the `input` price."
+                  },
+                  "output": {
+                    "type": "number",
+                    "minimum": 0,
+                    "description": "Price of 1 million output tokens."
+                  }
+                },
+                "required": [
+                  "input",
+                  "output"
+                ],
+                "additionalProperties": false
               },
               "imageInput": {
                 "type": "boolean",

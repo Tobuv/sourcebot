@@ -18,7 +18,7 @@ import type { RunContext } from "./context";
 import { SnapshotPublisher } from "./events";
 import { finalizeQuestion } from "./finalize";
 import { SourceLedger } from "./ledger";
-import { resolveRunModels } from "./models";
+import { resolveRunModels, estimateRunCost } from "./models";
 import { createDeepSearchPrepareStep } from "./prepareStep";
 import { buildConversationMessages, buildSystemPrompt, PreviousTurn, ResolvedFile } from "./promptBuilder";
 import { createCodeTools } from "./tools";
@@ -31,6 +31,7 @@ import { READ_ARTIFACT_TOOL_NAME, RUN_ANALYSIS_TOOL_NAME } from "../analysis/typ
 import { createReadArtifactTool, createRunAnalysisTool } from "./runAnalysis";
 import { describeModelError, isTruncatedStep, TRUNCATED_STREAM_MESSAGE } from "./errors";
 import { truncateTitle } from "./answer";
+import { ContextTracker } from "./contextTracker";
 
 const logger = createLogger('deepsearch-runtime');
 
@@ -182,6 +183,7 @@ export const runQuestion = async (questionId: string, abortSignal: AbortSignal) 
                 ledger,
                 toolCache: new Map(),
                 subagentCalls: { count: 0 },
+                contextTracker: new ContextTracker(),
             };
 
             publish('PROCESSING', true);
@@ -253,13 +255,14 @@ export const runQuestion = async (questionId: string, abortSignal: AbortSignal) 
                     prepareStep: createDeepSearchPrepareStep({
                         budget,
                         cacheStrategy,
-                        compactionThresholdTokens: 120_000,
+                        compactionThresholdTokens: env.DEEPSEARCH_CONTEXT_COMPACTION_TOKENS,
+                        onCompacted: (toolCallId) => ctx.contextTracker.markCompacted([toolCallId]),
                     }),
                     stopWhen: [budgetExhausted(budget)],
                     abortSignal: runController.signal,
                     onStepFinish: (step) => {
                         budget.recordStep();
-                        budget.recordUsage(step.usage);
+                        budget.recordUsage(step.usage, models.main.key);
                         publish('PROCESSING');
                         if (isTruncatedStep(step)) {
                             runController.abort(new DeepSearchRunError('ERROR_INTERNAL', TRUNCATED_STREAM_MESSAGE));
@@ -318,6 +321,8 @@ export const runQuestion = async (questionId: string, abortSignal: AbortSignal) 
                     totalInputTokens: budget.usage.inputTokens,
                     totalOutputTokens: budget.usage.outputTokens,
                     totalTokens: budget.usage.totalTokens,
+                    totalCacheReadTokens: budget.usage.cachedInputTokens,
+                    estimatedCost: estimateRunCost(budget, models).amounts,
                     totalResponseTimeMs: budget.usage.durationMs,
                     selectedSearchScopes: conversation.searchScopes as SearchScope[],
                 };
@@ -401,7 +406,9 @@ const failQuestion = async ({
             sources: ledger.entries as unknown as Prisma.InputJsonValue,
             stepCount: budget.usage.steps,
             inputTokens: budget.usage.inputTokens,
+            cachedInputTokens: budget.usage.cachedInputTokens,
             outputTokens: budget.usage.outputTokens,
+            usageByModel: budget.usageByModel as Prisma.InputJsonValue,
             finishedAt: new Date(),
         },
         select: { conversationId: true, text: true },

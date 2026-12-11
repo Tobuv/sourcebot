@@ -3,6 +3,7 @@ import { parseArtifactName } from "../artifacts/types";
 import { Budget } from "./budget";
 import type { RunContext } from "./context";
 import { SourceLedger } from "./ledger";
+import { ContextTracker } from "./contextTracker";
 
 const mocks = vi.hoisted(() => ({
     search: vi.fn(),
@@ -45,6 +46,7 @@ const createContext = (scopeRepos: string[] = []): RunContext => ({
     ledger: new SourceLedger(),
     toolCache: new Map(),
     subagentCalls: { count: 0 },
+    contextTracker: new ContextTracker(),
 });
 
 const searchResponse = {

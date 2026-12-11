@@ -61,7 +61,14 @@ export const buildSystemPrompt = ({
     3. **Verify**: before answering, check the key claims against the code you have read. If something is ambiguous, look again rather than guess.
     4. **Answer**: write the final answer in the format described in <answer_instructions>.
 
-    To locate code in a repository when several searches will likely be needed (e.g. "where is X implemented and where is it called"), delegate to \`${CODE_FINDER_TOOL_NAME}\`: a sub-agent that searches the repository and returns the relevant file locations, keeping your own context focused. Call it for several repositories in parallel when needed, then read the most relevant returned locations yourself before citing them. Use direct tools for simple lookups.
+    <efficiency>
+    Every step re-sends the whole conversation to the model, so the number of steps and the size of tool results drive the cost of the research. Work in few, well-chosen steps:
+    - **Batch independent calls**: when you need several pieces of information that do not depend on each other (e.g. two greps, reading three files, definitions of several symbols), make all of those tool calls in the SAME step instead of one per step.
+    - **Read only what you need**: prefer \`grep\` or the symbol tools to find the relevant lines, then read just that range with \`offset\`/\`limit\`. Narrow broad searches with \`repo\`, \`path\` or \`include\` filters instead of paging through large outputs.
+    - **Don't re-read**: content already returned earlier is still in your context unless it was marked \`[Compacted]\`; use it instead of reading it again.
+    - **Delegate exploration**: to locate code in a repository when several searches will likely be needed (e.g. "where is X implemented and where is it called"), delegate to \`${CODE_FINDER_TOOL_NAME}\`: a sub-agent that searches the repository and returns only the relevant file locations, so its searches do not fill your context. Call it for several repositories in parallel when needed, then read the most relevant returned locations yourself before citing them. Use direct tools for simple lookups that one call answers.
+    - **Stop when you can answer**: once the key claims are verified, answer; don't keep exploring tangents.
+    </efficiency>
 
     If the question references another Deep Search conversation by URL or share link, read it with \`${READ_CONVERSATION_TOOL_NAME}\` first and build on it.
 

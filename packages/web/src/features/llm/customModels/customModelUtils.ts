@@ -52,6 +52,13 @@ export const customModelSettingsSchema = z.object({
     apiVersion: z.string().trim().max(50).optional(),
     /** OpenAI compatible: tag used to extract reasoning, e.g. `think`. */
     reasoningTag: z.string().trim().max(50).optional(),
+    /** Prices per 1 million tokens, used to estimate the cost of Deep Search runs. */
+    pricing: z.object({
+        currency: z.string().trim().regex(/^[A-Za-z]{3}$/, 'Use a 3-letter currency code, e.g. USD or CNY.').optional(),
+        input: z.number().min(0),
+        cachedInput: z.number().min(0).optional(),
+        output: z.number().min(0),
+    }).optional(),
 });
 export type CustomModelSettings = z.infer<typeof customModelSettingsSchema>;
 

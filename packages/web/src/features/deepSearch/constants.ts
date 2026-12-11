@@ -16,4 +16,4 @@ export const SNAPSHOT_PUBLISH_INTERVAL_MS = 300;
 export const SNAPSHOT_PERSIST_INTERVAL_MS = 2000;
 
 /** Hard cap on a single tool output passed to the model. */
-export const MAX_TOOL_OUTPUT_CHARS = 60_000;
+export const MAX_TOOL_OUTPUT_CHARS = 20_000;

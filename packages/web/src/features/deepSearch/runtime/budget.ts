@@ -1,3 +1,5 @@
+import { addUsageByModel, UsageByModel } from "../cost";
+
 /**
  * Tracks the resources consumed by a Deep Search run (steps, tokens and wall
  * time). Once any of them crosses the soft threshold, the agent is forced to
@@ -11,10 +13,24 @@ export type BudgetLimits = {
     answerThreshold: number;
 };
 
+/** The usage reported by the AI SDK for a step (or a plain token count). */
+export type StepUsage = {
+    inputTokens?: number;
+    outputTokens?: number;
+    cachedInputTokens?: number;
+    inputTokenDetails?: { cacheReadTokens?: number };
+};
+
+/** Input tokens a provider served from its prompt cache. */
+export const getCachedInputTokens = (usage: StepUsage) =>
+    usage.inputTokenDetails?.cacheReadTokens ?? usage.cachedInputTokens ?? 0;
+
 export class Budget {
     private steps = 0;
     private inputTokens = 0;
+    private cachedInputTokens = 0;
     private outputTokens = 0;
+    private readonly byModel: UsageByModel = {};
     private readonly startedAt: number;
 
     constructor(public readonly limits: BudgetLimits, private readonly now: () => number = Date.now) {
@@ -25,15 +41,40 @@ export class Budget {
         this.steps += 1;
     }
 
-    recordUsage(usage: { inputTokens?: number, outputTokens?: number }) {
-        this.inputTokens += usage.inputTokens ?? 0;
-        this.outputTokens += usage.outputTokens ?? 0;
+    /**
+     * Records the token usage of a model call. `modelKey` attributes it to a
+     * model for cost estimation.
+     */
+    recordUsage(usage: StepUsage, modelKey?: string) {
+        const input = usage.inputTokens ?? 0;
+        const cached = Math.min(input, getCachedInputTokens(usage));
+        const output = usage.outputTokens ?? 0;
+        this.inputTokens += input;
+        this.cachedInputTokens += cached;
+        this.outputTokens += output;
+        if (modelKey) {
+            addUsageByModel(this.byModel, { [modelKey]: { inputTokens: input, cachedInputTokens: cached, outputTokens: output } });
+        }
+    }
+
+    /** Adds the token usage of a child budget (e.g. a sub-agent) to this one. */
+    mergeUsage(child: Budget) {
+        this.inputTokens += child.inputTokens;
+        this.cachedInputTokens += child.cachedInputTokens;
+        this.outputTokens += child.outputTokens;
+        addUsageByModel(this.byModel, child.byModel);
+    }
+
+    /** Token usage per model key. */
+    get usageByModel(): UsageByModel {
+        return structuredClone(this.byModel);
     }
 
     get usage() {
         return {
             steps: this.steps,
             inputTokens: this.inputTokens,
+            cachedInputTokens: this.cachedInputTokens,
             outputTokens: this.outputTokens,
             totalTokens: this.inputTokens + this.outputTokens,
             durationMs: this.now() - this.startedAt,

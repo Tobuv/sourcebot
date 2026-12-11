@@ -6,7 +6,7 @@ import { checkRepoScope, truncateToolOutput } from "./toolMiddleware";
 import { getAnswerText } from "./answer";
 import { isTruncatedStep } from "./errors";
 import type { DeepSearchMessage } from "../types";
-import { ANSWER_NOW_MESSAGE, compactToolResults, COMPACTED_TOOL_OUTPUT_PREFIX, createDeepSearchPrepareStep } from "./prepareStep";
+import { ANSWER_NOW_MESSAGE, compactToolResults, COMPACTED_TOOL_OUTPUT_PREFIX, createDeepSearchPrepareStep, summarizeToolOutput } from "./prepareStep";
 
 vi.mock('@sourcebot/shared', () => ({
     createLogger: () => ({ debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() }),
@@ -103,6 +103,38 @@ describe('prepareStep', () => {
         expect(JSON.stringify(compacted[1])).toContain(COMPACTED_TOOL_OUTPUT_PREFIX);
         expect(compacted[2]).toEqual(messages[2]);
         expect(compacted[3]).toEqual(messages[3]);
+    });
+
+    it('summarizes compacted file reads with the file and line range', () => {
+        const content = Array.from({ length: 80 }, (_, i) => `${i + 21}: line ${i + 21} ${'z'.repeat(20)}`).join('\n');
+        const output = `<repo>github.com/acme/app</repo>\n<path>src/main.go</path>\n<url>https://x</url>\n<content>\n${content}\n</content>`;
+        const summary = summarizeToolOutput('read_file', output);
+        expect(summary.startsWith(COMPACTED_TOOL_OUTPUT_PREFIX)).toBe(true);
+        expect(summary).toContain('github.com/acme/app: src/main.go lines 21-100');
+        expect(summary).not.toContain('line 50');
+    });
+
+    it('keeps the beginning of other compacted outputs', () => {
+        const output = ['Found 40 files matching "**/*.go":', '', '[github.com/acme/app]', ...Array.from({ length: 40 }, (_, i) => `  pkg/file${i}.go`)].join('\n');
+        const summary = summarizeToolOutput('glob', output);
+        expect(summary).toContain('Found 40 files');
+        expect(summary).toContain('pkg/file0.go');
+        expect(summary).not.toContain('pkg/file39.go');
+        expect(summary).toContain('(28 more lines)');
+    });
+
+    it('never compacts code_finder and load_skill results', () => {
+        const message = (toolName: string): ModelMessage => ({
+            role: 'tool',
+            content: [{ type: 'tool-result', toolCallId: toolName, toolName, output: { type: 'content', value: [{ type: 'text', text: 'k'.repeat(5000) }] } }],
+        });
+        const messages: ModelMessage[] = [message('code_finder'), message('load_skill'), message('list_tree'), { role: 'user', content: 'q' }];
+        const compacted = compactToolResults(messages, 1);
+        expect(compacted[0]).toEqual(messages[0]);
+        expect(compacted[1]).toEqual(messages[1]);
+        expect(JSON.stringify(compacted[2])).toContain(COMPACTED_TOOL_OUTPUT_PREFIX);
+        // Already compacted outputs are left alone.
+        expect(compactToolResults(compacted, 1)).toEqual(compacted);
     });
 
     it('forces the answer phase when the budget is nearly exhausted', () => {

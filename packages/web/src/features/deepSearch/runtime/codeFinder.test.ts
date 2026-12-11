@@ -5,6 +5,7 @@ import { Budget } from "./budget";
 import { SourceLedger } from "./ledger";
 import type { RunContext } from "./context";
 import { CODE_FINDER_MAX_CALLS, extractReport, formatCodeFinderOutput, runCodeFinder } from "./codeFinder";
+import { ContextTracker } from "./contextTracker";
 
 vi.mock('server-only', () => ({ default: vi.fn() }));
 vi.mock('@sourcebot/shared', () => ({
@@ -74,6 +75,7 @@ const createContext = (model: MockLanguageModelV3): RunContext => {
         ledger: new SourceLedger(),
         toolCache: new Map(),
         subagentCalls: { count: 0 },
+        contextTracker: new ContextTracker(),
     };
 };
 
