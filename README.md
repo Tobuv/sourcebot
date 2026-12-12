@@ -5,7 +5,7 @@
 
 NexusCode is a self-hosted tool that helps you understand your codebase. It is
 based on [Sourcebot](https://github.com/sourcebot-dev/sourcebot) (v4) and
-extends its Ask feature.
+replaces its Ask feature with Deep Search.
 
 ## Features
 
@@ -15,15 +15,35 @@ extends its Ask feature.
   blame, history and diffs.
 - **Code navigation** – go to definition and find references across repos
   (enterprise feature inherited from Sourcebot, see `ee/LICENSE`).
-- **Ask** – ask questions about your code in natural language and get answers
-  with inline citations. On top of the upstream feature, NexusCode adds:
-  - Mermaid diagram rendering and prompt caching
-  - text file and image attachments
-  - skills: reusable instructions, invoked with `/name` or automatically
-  - tools from remote MCP servers (`mcpServers` in `config.json`)
-  - language models configured from **Settings → Models**, without editing `config.json`
+- **Deep Search** – ask complex questions about your code in natural language.
+  An agent plans, searches across repositories, reads files and git history in
+  the background, and answers with citations to the code it read. It includes:
+  - follow-up questions, progress you can leave and come back to, and a list of
+    every search run and file read
+  - a code-finder sub-agent and a sandbox for bulk analysis with CSV/JSON/SVG
+    exports
+  - guidance (like `AGENTS.md`) at global, workspace and personal level, and
+    skills invoked with `/name` or automatically
+  - permissions, quotas, usage analytics and estimated cost in
+    **Settings → Deep Search**
+  - a REST API (`/api/v1/deepsearch`), MCP tools (`/api/mcp/deepsearch`) and
+    an optional Slack bot
+  - language models configured from **Settings → Models**, without editing
+    `config.json`, and tools from remote MCP servers (`mcpServers` in
+    `config.json`)
 - **Accounts** – change your password in **Settings → Account**; owners can
   reset a member's password from **Settings → Members**.
+
+## Releases and upgrading
+
+Docker images are published on
+[GitHub Releases](https://github.com/Tobuv/sourcebot/releases). Release notes
+and upgrade instructions (in Chinese), including upgrading from 1.2.2 to 1.4.0,
+are in [`NEXUSCODE_CHANGELOG.md`](./NEXUSCODE_CHANGELOG.md).
+[`CHANGELOG.md`](./CHANGELOG.md) is the upstream Sourcebot changelog.
+
+**Back up the database before upgrading**: 1.3.0 and 1.4.0 change the database
+schema, and the migrations cannot be undone without the backup.
 
 ## Running locally
 
