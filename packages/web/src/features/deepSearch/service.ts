@@ -12,8 +12,10 @@ import { notFound, ServiceError } from "@/lib/serviceError";
 import { sew } from "@/middleware/sew";
 import { withOptionalAuth } from "@/middleware/withAuth";
 import { __unsafePrisma } from "@/prisma";
-import { checkDeepSearchAccess, DeepSearchAccessContext, EntitlementUsage, getEffectivePermissions, getEntitlementUsage } from "./access";
-import { getLatestSnapshot, publishSnapshot } from "./runtime/events";
+import { checkConcurrentRuns, checkDeepSearchAccess, DeepSearchAccessContext, EntitlementUsage, getEffectivePermissions, getEntitlementUsage } from "./access";
+import { getSnapshotFromQuestion, publishQuestionState } from "./runtime/events";
+import { cancelFanoutBatches, decideFanoutBatch } from "./fanout/batch.server";
+import { getActiveBatchSummaries, getBatchSpec } from "./fanout/summary.server";
 import { getLedgerRepos } from "./runtime/ledger";
 import { deleteArtifactFiles, readArtifactContent } from "./artifacts/artifacts.server";
 import { findInaccessibleRepoAccess, repoAccessDenied } from "./repoAccess";
@@ -22,11 +24,14 @@ import type {
     ConversationResponse,
     ConversationSummary,
     CreateConversationRequest,
+    FanoutApprovalRequest,
+    FanoutApprovalResponse,
     ListConversationsQuery,
     QuestionResponse,
 } from "./schemas";
 import { getDeepSearchSettings } from "./settings";
-import type { DeepSearchErrorCode, DeepSearchQuestionSource, LedgerEntry, Mention, QuestionSnapshot } from "./types";
+import type { DeepSearchErrorCode, DeepSearchMode, DeepSearchQuestionSource, LedgerEntry, Mention, QuestionSnapshot } from "./types";
+import { ACTIVE_QUESTION_STATES, isActiveState } from "./constants";
 import { enqueueQuestion, publishCancel } from "./worker/queue";
 
 const logger = createLogger('deepsearch-service');
@@ -46,6 +51,7 @@ const toQuestionResponse = (question: DeepSearchQuestion & { artifacts: DeepSear
     question: question.text,
     mentions: question.mentions as Mention[],
     state: question.state,
+    mode: question.mode === 'DEEP' ? 'deep' : 'standard',
     error: question.state === 'ERROR' ? {
         code: (question.errorCode ?? 'ERROR_INTERNAL') as DeepSearchErrorCode,
         message: question.errorMessage ?? 'Unknown error',
@@ -241,6 +247,8 @@ const audit = async (ctx: DeepSearchAccessContext, action: string, conversationI
     }).catch((error) => logger.warn(`Failed to write audit event ${action}`, error));
 };
 
+const toQuestionMode = (mode: DeepSearchMode | undefined) => mode === 'deep' ? 'DEEP' as const : 'STANDARD' as const;
+
 const enqueueOrFail = async (questionId: string) => {
     try {
         await enqueueQuestion(questionId);
@@ -259,7 +267,7 @@ const enqueueOrFail = async (questionId: string) => {
  */
 export const createConversation = (request: CreateConversationRequest, { source = 'web' }: { source?: DeepSearchQuestionSource } = {}) => sew(() =>
     withOptionalAuth(async (ctx) => {
-        const denied = await checkDeepSearchAccess(ctx, 'write');
+        const denied = await checkDeepSearchAccess(ctx, request.mode === 'deep' ? 'deep' : 'write');
         if (denied) {
             return denied;
         }
@@ -286,6 +294,7 @@ export const createConversation = (request: CreateConversationRequest, { source 
                         mentions: (request.mentions ?? []) as unknown as Prisma.InputJsonValue,
                         askedById: ctx.user!.id,
                         source,
+                        mode: toQuestionMode(request.mode),
                     },
                 },
             },
@@ -303,7 +312,7 @@ export const createConversation = (request: CreateConversationRequest, { source 
  */
 export const addQuestion = (conversationId: string, request: AddQuestionRequest, { source = 'web' }: { source?: DeepSearchQuestionSource } = {}) => sew(() =>
     withOptionalAuth(async (ctx) => {
-        const denied = await checkDeepSearchAccess(ctx, 'write');
+        const denied = await checkDeepSearchAccess(ctx, request.mode === 'deep' ? 'deep' : 'write');
         if (denied) {
             return denied;
         }
@@ -311,7 +320,7 @@ export const addQuestion = (conversationId: string, request: AddQuestionRequest,
         if ('statusCode' in conversation) {
             return conversation;
         }
-        if (conversation.questions.some((question) => question.state === 'QUEUED' || question.state === 'PROCESSING')) {
+        if (conversation.questions.some((question) => isActiveState(question.state))) {
             return {
                 statusCode: StatusCodes.CONFLICT,
                 errorCode: ErrorCode.DEEPSEARCH_QUESTION_IN_PROGRESS,
@@ -328,6 +337,7 @@ export const addQuestion = (conversationId: string, request: AddQuestionRequest,
                 mentions: (request.mentions ?? []) as unknown as Prisma.InputJsonValue,
                 askedById: ctx.user!.id,
                 source,
+                mode: toQuestionMode(request.mode),
             },
         });
         await ctx.prisma.deepSearchConversation.update({
@@ -359,8 +369,21 @@ export const getConversation = (
         if ('statusCode' in result) {
             return result;
         }
-        return toConversationResponse(result.conversation, { includeMessages, isOwner: result.isOwner });
+        return addFanoutSummaries(toConversationResponse(result.conversation, { includeMessages, isOwner: result.isOwner }));
     }));
+
+/** Adds the batches of sub-tasks that run or await approval to the questions being researched. */
+const addFanoutSummaries = async (conversation: ConversationResponse) => {
+    await Promise.all(conversation.questions
+        .filter((question) => isActiveState(question.state))
+        .map(async (question) => {
+            const fanout = await getActiveBatchSummaries(question.id);
+            if (fanout.length > 0) {
+                question.fanout = fanout;
+            }
+        }));
+    return conversation;
+};
 
 export type DeepSearchViewerAccess = {
     enabled: boolean;
@@ -369,6 +392,8 @@ export type DeepSearchViewerAccess = {
     isAuthenticated: boolean;
     read: boolean;
     write: boolean;
+    /** Whether the viewer may ask questions in deep mode. */
+    deep: boolean;
     /** The viewer's quota usage; undefined when they cannot run Deep Searches or have no quota. */
     usage?: EntitlementUsage;
 };
@@ -382,7 +407,7 @@ export const getDeepSearchViewerAccess = () => sew(() =>
     withOptionalAuth(async (ctx): Promise<DeepSearchViewerAccess> => {
         const { enabled, sharingEnabled } = getDeepSearchSettings(ctx.org);
         if (!enabled || !ctx.user) {
-            return { enabled, sharingEnabled, isAuthenticated: !!ctx.user, read: false, write: false };
+            return { enabled, sharingEnabled, isAuthenticated: !!ctx.user, read: false, write: false, deep: false };
         }
         const permissions = await getEffectivePermissions(ctx);
         const usage = permissions.write ? await getEntitlementUsage(ctx.org.id, ctx.user.id) : undefined;
@@ -442,32 +467,38 @@ export const listConversations = ({ query, limit, cursor }: ListConversationsQue
         };
     }));
 
+/** Active states in which no worker runs the question. */
+const NOT_RUNNING_STATES = ACTIVE_QUESTION_STATES.filter((state) => state !== 'PROCESSING');
+
 const cancelActiveQuestions = async (ctx: DeepSearchAccessContext, conversation: ConversationWithQuestions) => {
-    const active = conversation.questions.filter((question) => question.state === 'QUEUED' || question.state === 'PROCESSING');
+    const active = conversation.questions.filter((question) => isActiveState(question.state));
+    let canceled = 0;
     for (const question of active) {
-        const { count } = await ctx.prisma.deepSearchQuestion.updateMany({
-            where: { id: question.id, state: question.state },
+        const cancel = (states: string[]) => ctx.prisma.deepSearchQuestion.updateMany({
+            where: { id: question.id, state: { in: states as typeof NOT_RUNNING_STATES } },
             data: { state: 'CANCELED', finishedAt: new Date() },
         });
-        if (count === 0) {
+        // The state may have changed since the conversation was loaded (e.g. a paused question resumed).
+        const notRunning = (await cancel(NOT_RUNNING_STATES)).count > 0;
+        const running = !notRunning && (await cancel(['PROCESSING'])).count > 0;
+        if (!notRunning && !running) {
             continue;
         }
+        canceled += 1;
+        // Stops the run, or the background work of a paused question.
         await publishCancel(question.id).catch((error) => logger.warn(`Failed to publish cancel for ${question.id}`, error));
-        if (question.state === 'QUEUED') {
-            await publishSnapshot({
-                questionId: question.id,
-                version: Number.MAX_SAFE_INTEGER,
-                state: 'CANCELED',
-                sources: [],
-                stepCount: 0,
-            }).catch(() => undefined);
-            // The worker never sees a question canceled before it started; tell Slack here.
+        if (notRunning) {
+            // A paused question may be waiting for a batch of sub-agents; a running one stops its batches itself.
+            await cancelFanoutBatches(question.id).catch((error) => logger.error(`Failed to stop the batches of ${question.id}`, error));
+            // A running question publishes its outcome itself; a queued or paused one does not.
+            await publishQuestionState(question.id).catch(() => undefined);
+            // The worker never sees these questions finish; tell Slack here.
             void import('./slack/events.server')
                 .then(({ notifySlackQuestionFinished }) => notifySlackQuestionFinished(question.id))
                 .catch((error) => logger.warn(`Failed to notify Slack about ${question.id}`, error));
         }
     }
-    return active.length;
+    return canceled;
 };
 
 /**
@@ -488,6 +519,81 @@ export const cancelConversation = (conversationId: string) => sew(() =>
             await audit(ctx, 'deepsearch.canceled', conversationId);
         }
         return { canceled };
+    }));
+
+/**
+ * Decides on the batch of sub-tasks (deep mode) that waits for the owner's
+ * approval after its pilot: `continue` runs the remaining items; `adjust` and
+ * `skip` end the batch, and the agent continues with the pilot's results (and
+ * the comment).
+ */
+export const decideFanoutApproval = (conversationId: string, request: FanoutApprovalRequest) => sew(() =>
+    withOptionalAuth(async (ctx): Promise<FanoutApprovalResponse | ServiceError> => {
+        // Only `continue` runs anything: it is checked against the quota and
+        // the concurrency limit below, not here.
+        const denied = await checkDeepSearchAccess(ctx, 'read');
+        if (denied) {
+            return denied;
+        }
+        const conversation = await loadOwnedConversation(ctx, conversationId);
+        if ('statusCode' in conversation) {
+            return conversation;
+        }
+        const comment = request.comment || undefined;
+        if (request.decision === 'adjust' && !comment) {
+            return {
+                statusCode: StatusCodes.BAD_REQUEST,
+                errorCode: ErrorCode.INVALID_REQUEST_BODY,
+                message: 'Say what to change in `comment`.',
+            } satisfies ServiceError;
+        }
+
+        const noPendingApproval: ServiceError = {
+            statusCode: StatusCodes.CONFLICT,
+            errorCode: ErrorCode.DEEPSEARCH_NO_PENDING_APPROVAL,
+            message: 'Nothing in this conversation is waiting for approval.',
+        };
+        const question = conversation.questions.find((question) => question.state === 'AWAITING_APPROVAL');
+        const batch = question
+            ? await __unsafePrisma.deepSearchFanoutBatch.findFirst({ where: { questionId: question.id, state: 'AWAITING_APPROVAL' } })
+            : null;
+        if (!batch || !ctx.user) {
+            return noPendingApproval;
+        }
+
+        if (request.decision === 'continue') {
+            const permissions = await getEffectivePermissions(ctx);
+            if (!permissions.deep) {
+                return forbidden('You do not have permission to use deep mode.');
+            }
+            // The remaining items count towards the quota: check that they fit.
+            const estimate = getBatchSpec(batch).estimate;
+            const usage = await getEntitlementUsage(ctx.org.id, ctx.user.id);
+            if (usage && estimate && usage.used + estimate.quota > usage.limit) {
+                return {
+                    statusCode: StatusCodes.TOO_MANY_REQUESTS,
+                    errorCode: ErrorCode.DEEPSEARCH_ENTITLEMENT_EXCEEDED,
+                    message: `The remaining ${estimate.remainingItems} items count as ${estimate.quota} Deep Searches, but only ${Math.max(0, usage.limit - usage.used)} of the ${usage.limit} allowed per ${usage.window.toLowerCase()} by "${usage.name}" are left.${usage.resetsAt ? ` More are available after ${usage.resetsAt.toISOString()}.` : ''}`,
+                } satisfies ServiceError;
+            }
+            // A question that awaits approval holds no concurrent run.
+            const busy = await checkConcurrentRuns(ctx.user.id, { action: 'continue' });
+            if (busy) {
+                return busy;
+            }
+        }
+
+        const decided = await decideFanoutBatch(batch, {
+            action: request.decision,
+            ...(comment ? { comment } : {}),
+            userId: ctx.user.id,
+            at: new Date().toISOString(),
+        });
+        if (!decided) {
+            return noPendingApproval;
+        }
+        await audit(ctx, `deepsearch.fanout_${request.decision}`, conversationId);
+        return { batchId: batch.id, decision: request.decision };
     }));
 
 export const deleteConversation = (conversationId: string) => sew(() =>
@@ -622,27 +728,3 @@ export const openQuestionStream = (
         }
         return { snapshot, canView };
     }));
-
-/**
- * Builds the snapshot of a question, preferring the live snapshot in Redis.
- * The caller must have authorized access to the question.
- */
-export const getSnapshotFromQuestion = async (question: DeepSearchQuestion): Promise<QuestionSnapshot> => {
-    const live = (question.state === 'PROCESSING' || question.state === 'QUEUED')
-        ? await getLatestSnapshot(question.id).catch(() => undefined)
-        : undefined;
-    if (live) {
-        return live;
-    }
-    const messages = question.messages as unknown as QuestionSnapshot['message'][];
-    return {
-        questionId: question.id,
-        version: 0,
-        state: question.state,
-        message: messages[messages.length - 1],
-        sources: question.sources as LedgerEntry[],
-        stepCount: question.stepCount,
-        errorCode: (question.errorCode ?? undefined) as DeepSearchErrorCode | undefined,
-        errorMessage: question.errorMessage ?? undefined,
-    };
-};

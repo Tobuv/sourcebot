@@ -1,24 +1,45 @@
 import 'server-only';
+import type { DeepSearchGuidance } from "@sourcebot/db";
 import { createLogger, env, loadConfig } from "@sourcebot/shared";
 import { __unsafePrisma } from "@/prisma";
-import type { GuidanceLayer } from "../runtime/promptBuilder";
+import type { GuidanceSource } from "./sources";
 
 const logger = createLogger('deepsearch-guidance');
 
-/** The global guidance from the config file (`deepSearch.guidance`), if any. */
-export const getGlobalGuidance = async (): Promise<string | undefined> => {
+/**
+ * The global guidance from the config file: the text (`deepSearch.guidance`)
+ * and the repository to load guidance and skills from (`deepSearch.source`).
+ */
+export const getGlobalGuidanceConfig = async (): Promise<{ guidance?: string, source?: GuidanceSource }> => {
     if (!env.CONFIG_PATH) {
-        return undefined;
+        return {};
     }
     try {
         const config = await loadConfig(env.CONFIG_PATH);
         const guidance = config.deepSearch?.guidance?.trim();
-        return guidance ? guidance : undefined;
+        const source = config.deepSearch?.source;
+        return {
+            ...(guidance ? { guidance } : {}),
+            ...(source?.repo.trim() ? { source } : {}),
+        };
     } catch (error) {
         logger.error('Failed to load the Deep Search guidance from the config file', error);
-        return undefined;
+        return {};
     }
 };
+
+/** The global guidance text from the config file (`deepSearch.guidance`), if any. */
+export const getGlobalGuidance = async (): Promise<string | undefined> => (await getGlobalGuidanceConfig()).guidance;
+
+/** The repository a stored guidance loads guidance and skills from, if any. */
+export const getStoredSource = (row: Pick<DeepSearchGuidance, 'sourceRepo' | 'sourcePath' | 'sourceRef'> | undefined): GuidanceSource | undefined =>
+    row?.sourceRepo
+        ? {
+            repo: row.sourceRepo,
+            ...(row.sourcePath ? { path: row.sourcePath } : {}),
+            ...(row.sourceRef ? { ref: row.sourceRef } : {}),
+        }
+        : undefined;
 
 /** The workspace guidance and the user's personal guidance stored in the database. */
 export const getStoredGuidance = async (orgId: number, userId: string) => {
@@ -33,21 +54,4 @@ export const getStoredGuidance = async (orgId: number, userId: string) => {
         workspace: rows.find((row) => row.scope === 'WORKSPACE'),
         user: rows.find((row) => row.scope === 'USER'),
     };
-};
-
-/**
- * The guidance layers injected into the agent's system prompt, from the
- * lowest to the highest precedence: global, workspace, personal.
- */
-export const loadGuidanceLayers = async (orgId: number, userId: string): Promise<GuidanceLayer[]> => {
-    const [global, { workspace, user }] = await Promise.all([
-        getGlobalGuidance(),
-        getStoredGuidance(orgId, userId),
-    ]);
-    const layers: GuidanceLayer[] = [
-        { scope: 'global', content: global ?? '' },
-        { scope: 'workspace', content: workspace?.content ?? '' },
-        { scope: 'user', content: user?.content ?? '' },
-    ];
-    return layers.filter((layer) => layer.content.trim().length > 0);
 };

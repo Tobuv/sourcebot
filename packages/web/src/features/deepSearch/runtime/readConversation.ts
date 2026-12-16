@@ -21,6 +21,14 @@ const dedent = _dedent.withOptions({ alignValues: true });
 
 const MAX_ANSWER_CHARS = 6_000;
 const MAX_FILES_PER_QUESTION = 30;
+/**
+ * Budget for the turns of a conversation, below the tool output limit
+ * (MAX_TOOL_OUTPUT_CHARS) so that the output is never cut off at the end,
+ * where the most recent turns are.
+ */
+export const MAX_CONVERSATION_TURNS_CHARS = 16_000;
+/** How much of an omitted question is shown. */
+const OMITTED_QUESTION_PREVIEW_CHARS = 150;
 
 export type ConversationLoader = (ref: ConversationRef) => Promise<ConversationResponse | ServiceError>;
 
@@ -62,10 +70,26 @@ export const formatConversation = (conversation: ConversationResponse) => {
         ].join('\n');
     });
 
+    // Keep the most recent turns that fit; older ones are listed by their question only.
+    let firstKept = turns.length - 1;
+    let size = turns[firstKept]?.length ?? 0;
+    while (firstKept > 0 && size + turns[firstKept - 1].length + 2 <= MAX_CONVERSATION_TURNS_CHARS) {
+        firstKept -= 1;
+        size += turns[firstKept].length + 2;
+    }
+    const omitted = conversation.questions.slice(0, Math.max(0, firstKept)).map((question, index) => {
+        const text = question.question.replace(/\s+/g, ' ').trim();
+        const preview = text.length > OMITTED_QUESTION_PREVIEW_CHARS ? `${text.slice(0, OMITTED_QUESTION_PREVIEW_CHARS)}…` : text;
+        return `- ${index + 1}. ${preview}`;
+    });
+    const omittedNote = omitted.length > 0
+        ? `<omitted_turns>\nThe answers to the ${omitted.length} earliest question(s) are omitted to save context:\n${omitted.join('\n')}\n</omitted_turns>\n\n`
+        : '';
+
     return dedent`
         Conversation "${conversation.title ?? 'Untitled'}" (${conversation.url}), ${conversation.questions.length} question(s):
 
-    ` + '\n' + turns.join('\n\n') + '\n\n' + dedent`
+    ` + '\n' + omittedNote + turns.slice(Math.max(0, firstKept)).join('\n\n') + '\n\n' + dedent`
         This is an earlier Deep Search conversation, not your own research. Its answers may be outdated: verify the claims you rely on, and read a file yourself before citing it.
     `;
 };

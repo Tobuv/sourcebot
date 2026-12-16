@@ -15,7 +15,7 @@ import { createChildContext, type RunContext } from "./context";
 import { createReadOnlyCodeTools } from "./tools";
 import { env } from "@sourcebot/shared";
 import { withToolMiddleware } from "./toolMiddleware";
-import { compactToolResults, estimateTokens } from "./prepareStep";
+import { COMPACTION_TARGET_RATIO, compactToolResults, estimateTokens } from "./prepareStep";
 
 const dedent = _dedent.withOptions({ alignValues: true });
 
@@ -89,8 +89,9 @@ export const extractReport = (steps: { toolCalls: { toolName: string, input: unk
  * sources and token usage are merged into the parent run.
  */
 export const runCodeFinder = async (input: CodeFinderInput, ctx: RunContext): Promise<ToolResult<CodeFinderMetadata>> => {
-    if (ctx.subagentCalls.count >= CODE_FINDER_MAX_CALLS) {
-        throw new Error(`code_finder can be called at most ${CODE_FINDER_MAX_CALLS} times per question. Use the other tools directly.`);
+    const maxCalls = ctx.callLimits?.codeFinder ?? CODE_FINDER_MAX_CALLS;
+    if (ctx.subagentCalls.count >= maxCalls) {
+        throw new Error(`code_finder can be called at most ${maxCalls} times per question. Use the other tools directly.`);
     }
     ctx.subagentCalls.count += 1;
 
@@ -126,7 +127,12 @@ export const runCodeFinder = async (input: CodeFinderInput, ctx: RunContext): Pr
             prepareStep: ({ stepNumber, messages }) => ({
                 // Keep the sub-agent's context small, like the main agent's.
                 ...(estimateTokens(messages) > env.DEEPSEARCH_CONTEXT_COMPACTION_TOKENS
-                    ? { messages: compactToolResults(messages, CODE_FINDER_KEEP_RECENT_MESSAGES, (toolCallId) => child.contextTracker.markCompacted([toolCallId])) }
+                    ? {
+                        messages: compactToolResults(messages, {
+                            keepRecent: CODE_FINDER_KEEP_RECENT_MESSAGES,
+                            targetTokens: Math.floor(env.DEEPSEARCH_CONTEXT_COMPACTION_TOKENS * COMPACTION_TARGET_RATIO),
+                        }, (toolCallId) => child.contextTracker.markCompacted([toolCallId])),
+                    }
                     : {}),
                 // Near the end of the budget, the sub-agent must report what it has.
                 ...((child.budget.mustAnswer || stepNumber >= CODE_FINDER_MAX_STEPS - 1)

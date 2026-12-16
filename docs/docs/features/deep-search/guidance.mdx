@@ -8,7 +8,7 @@ There are three levels, combined in this order. When they conflict, the more spe
 
 | Level | Applies to | Set by |
 |:---|:---|:---|
-| Global | Every workspace of the instance | The `deepSearch.guidance` field of the [config file](/docs/configuration/config-file) |
+| Global | Every workspace of the instance | The `deepSearch.guidance` and `deepSearch.source` fields of the [config file](/docs/configuration/config-file) |
 | Workspace | Every member of the workspace | Owners, in **Settings → Deep Search → Guidance** |
 | Personal | Only you | Each member, in **Settings → Deep Search → Guidance** |
 
@@ -23,6 +23,40 @@ Each level can be up to 20,000 characters. Members who are not owners can read t
 ```
 
 Guidance applies to questions asked from anywhere: the app, the API, [MCP](/docs/features/deep-search/mcp) and [Slack](/docs/features/deep-search/slack). Personal guidance is that of the person who asked the question.
+
+## Load guidance and skills from a repository
+
+Each level can also load its guidance from a repository, so that guidance and [skills](/docs/features/deep-search/skills) are reviewed and versioned like code. In the chosen directory of the repository:
+
+- `AGENTS.md` is added to that level's guidance, after the text entered in the settings.
+- Each `skills/<name>/SKILL.md` and `.agents/skills/<name>/SKILL.md` becomes a skill.
+
+```text
+deepsearch-guidance/
+├── AGENTS.md
+└── skills/
+    └── report-metric-check/
+        └── SKILL.md
+```
+
+For the workspace and personal levels, set the repository under **Load from a repository** in **Settings → Deep Search → Guidance**, with an optional directory (the root by default) and branch or tag (the default branch by default). For the global level, use `deepSearch.source` in the config file:
+
+```json
+{
+    "deepSearch": {
+        "source": {
+            "repo": "github.com/acme/deepsearch-guidance",
+            "path": "platform",
+            "ref": "main"
+        }
+    }
+}
+```
+
+- The repository must be indexed by Sourcebot. Files are read from the indexed copy, so changes apply once the repository has been re-indexed.
+- Guidance and skills from a repository only apply to questions of members who can see that repository.
+- `AGENTS.md` is cut at 20,000 characters, at most 30 skills are loaded from a repository, and files larger than 256 KB are ignored.
+- The settings show what was read: the commit, the length of `AGENTS.md`, the skills found and any problems, such as a `SKILL.md` without frontmatter. If the repository cannot be read, questions run without it.
 
 <Tip>
 Keep guidance short and factual. Facts about the code ("authentication lives in `pkg/auth`") help the agent find its way faster; long style guides mostly cost tokens.

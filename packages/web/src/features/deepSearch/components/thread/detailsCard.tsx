@@ -30,9 +30,10 @@ import { CodeFinderToolComponent } from './tools/codeFinderToolComponent';
 import { ReadConversationToolComponent } from './tools/readConversationToolComponent';
 import { RunAnalysisToolComponent } from './tools/runAnalysisToolComponent';
 import { ReadArtifactToolComponent } from './tools/readArtifactToolComponent';
+import { FanOutToolComponent } from './tools/fanOutToolComponent';
 import { ToolOutputGuard } from './tools/toolOutputGuard';
 import { useLocale, useTranslations } from "next-intl";
-import { formatCost } from "@/features/deepSearch/cost";
+import { formatCost, sumCostAmounts } from "@/features/deepSearch/cost";
 
 
 interface DetailsCardProps {
@@ -123,7 +124,7 @@ const DetailsCardComponent = ({
                                                 <TooltipTrigger asChild>
                                                     <div className="flex items-center text-xs cursor-help">
                                                         <Zap className="w-3 h-3 mr-1 flex-shrink-0" />
-                                                        {t('tokens', { count: getShortenedNumberDisplayString(metadata.totalTokens, 0) })}
+                                                        {t('tokens', { count: getShortenedNumberDisplayString(metadata.totalTokens + (metadata.subtaskTokens ?? 0), 0) })}
                                                     </div>
                                                 </TooltipTrigger>
                                                 <TooltipContent side="bottom">
@@ -155,10 +156,22 @@ const DetailsCardComponent = ({
                                                             <span className="text-muted-foreground">{t('tokensTotal')}</span>
                                                             <span>{metadata.totalTokens.toLocaleString()}</span>
                                                         </div>
-                                                        {!!metadata.estimatedCost?.length && (
+                                                        {!!metadata.subtaskTokens && (
+                                                            <>
+                                                                <div className="flex justify-between gap-4">
+                                                                    <span className="text-muted-foreground">{t('tokensSubtasks')}</span>
+                                                                    <span>{metadata.subtaskTokens.toLocaleString()}</span>
+                                                                </div>
+                                                                <div className="flex justify-between gap-4 border-t border-border pt-1">
+                                                                    <span className="text-muted-foreground">{t('tokensGrandTotal')}</span>
+                                                                    <span>{(metadata.totalTokens + metadata.subtaskTokens).toLocaleString()}</span>
+                                                                </div>
+                                                            </>
+                                                        )}
+                                                        {sumCostAmounts(metadata.estimatedCost, metadata.subtaskEstimatedCost).length > 0 && (
                                                             <div className="flex justify-between gap-4">
                                                                 <span className="text-muted-foreground">{t('estimatedCost')}</span>
-                                                                <span>{formatCost(metadata.estimatedCost, locale)}</span>
+                                                                <span>{formatCost(sumCostAmounts(metadata.estimatedCost, metadata.subtaskEstimatedCost), locale)}</span>
                                                             </div>
                                                         )}
                                                     </div>
@@ -389,6 +402,15 @@ export const StepPartRenderer = ({ part }: { part: SBChatMessagePart }) => {
                     loadingText={tTools('loading.readArtifact')}
                 >
                     {(output) => <ReadArtifactToolComponent {...output} />}
+                </ToolOutputGuard>
+            )
+        case 'tool-fan_out':
+            return (
+                <ToolOutputGuard
+                    part={part}
+                    loadingText={tTools('loading.fanOut')}
+                >
+                    {(output) => <FanOutToolComponent {...output} />}
                 </ToolOutputGuard>
             )
         case 'data-source':

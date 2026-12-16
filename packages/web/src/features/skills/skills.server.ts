@@ -32,6 +32,8 @@ export const toSkillInfo = (skill: ChatSkillWithCreator, userId: string | undefi
     createdByName: skill.createdBy?.name ?? skill.createdBy?.email ?? undefined,
     updatedAt: skill.updatedAt.toISOString(),
     isShadowed,
+    origin: 'stored',
+    level: skill.scope === 'WORKSPACE' ? 'workspace' : 'user',
 });
 
 /**

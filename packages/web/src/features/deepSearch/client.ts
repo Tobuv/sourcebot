@@ -5,6 +5,8 @@ import type {
     AddQuestionRequest,
     ConversationResponse,
     CreateConversationRequest,
+    FanoutApprovalRequest,
+    FanoutApprovalResponse,
     listConversationsResponseSchema,
 } from "./schemas";
 import type { z } from "zod";
@@ -68,3 +70,6 @@ export const resetDeepSearchSharing = (conversationId: string) =>
 
 export const disableDeepSearchSharing = (conversationId: string) =>
     request<ShareResponse>(`${BASE_PATH}/${conversationId}/share`, { method: 'DELETE' });
+
+export const decideDeepSearchApproval = (conversationId: string, body: FanoutApprovalRequest) =>
+    request<FanoutApprovalResponse>(`${BASE_PATH}/${conversationId}/approval`, { method: 'POST', body: JSON.stringify(body) });

@@ -11,6 +11,7 @@ const question = (overrides: Partial<Question> = {}): Question => ({
     question: 'How does auth work?',
     mentions: [],
     state: 'COMPLETED',
+    mode: 'standard',
     answer: 'Tokens are checked in @file:{github.com/acme/api::src/auth.ts:10-20}.',
     sources: [
         { type: 'search', tool: 'grep', query: 'auth' },

@@ -153,6 +153,15 @@ export const formatCostAmount = ({ currency, amount }: CostAmount, locale?: stri
     }
 };
 
+/** Adds up lists of amounts, one amount per currency. */
+export const sumCostAmounts = (...lists: (CostAmount[] | undefined)[]) => {
+    const total: CostAmount[] = [];
+    for (const amount of lists.flatMap((list) => list ?? [])) {
+        addAmount(total, amount);
+    }
+    return total;
+};
+
 /** Formats all amounts of an estimate, e.g. "$0.12 + ¥0.80". Empty when nothing is priced. */
 export const formatCost = (amounts: CostAmount[], locale?: string) =>
     amounts.map((amount) => formatCostAmount(amount, locale)).join(' + ');

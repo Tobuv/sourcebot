@@ -2740,6 +2740,14 @@
                   "languageModelKey": {
                     "type": "string",
                     "description": "The language model to use. Defaults to the model of your most recent conversation, or else the configured Deep Search model."
+                  },
+                  "mode": {
+                    "type": "string",
+                    "enum": [
+                      "standard",
+                      "deep"
+                    ],
+                    "description": "`deep` gives the agent a much larger budget for thorough research of large scopes, and lets it run batches of sub-agents (e.g. one per repository) that may need the owner's approval. Requires the deep mode permission. Defaults to `standard`."
                   }
                 },
                 "required": [
@@ -2909,9 +2917,19 @@
                             "enum": [
                               "QUEUED",
                               "PROCESSING",
+                              "WAITING",
+                              "AWAITING_APPROVAL",
                               "COMPLETED",
                               "ERROR",
                               "CANCELED"
+                            ],
+                            "description": "QUEUED: waiting to start. PROCESSING: being researched. WAITING: paused until a batch of sub-tasks (deep mode) finishes. AWAITING_APPROVAL: paused until the owner approves a batch of sub-tasks. COMPLETED, ERROR, CANCELED: finished."
+                          },
+                          "mode": {
+                            "type": "string",
+                            "enum": [
+                              "standard",
+                              "deep"
                             ]
                           },
                           "error": {
@@ -3076,6 +3094,268 @@
                           "finishedAt": {
                             "type": "string"
                           },
+                          "fanout": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "id": {
+                                  "type": "string"
+                                },
+                                "toolCallId": {
+                                  "type": "string"
+                                },
+                                "description": {
+                                  "type": "string"
+                                },
+                                "task": {
+                                  "type": "string",
+                                  "description": "The instructions given to the sub-agent of each item."
+                                },
+                                "outputFields": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "object",
+                                    "properties": {
+                                      "name": {
+                                        "type": "string"
+                                      },
+                                      "description": {
+                                        "type": "string"
+                                      }
+                                    },
+                                    "required": [
+                                      "name",
+                                      "description"
+                                    ]
+                                  }
+                                },
+                                "tools": {
+                                  "type": "string",
+                                  "enum": [
+                                    "repository",
+                                    "none"
+                                  ]
+                                },
+                                "state": {
+                                  "type": "string",
+                                  "enum": [
+                                    "PILOT",
+                                    "AWAITING_APPROVAL",
+                                    "RUNNING",
+                                    "COMPLETED",
+                                    "DECLINED",
+                                    "CANCELED"
+                                  ]
+                                },
+                                "totalItems": {
+                                  "type": "number"
+                                },
+                                "finishedItems": {
+                                  "type": "number"
+                                },
+                                "failedItems": {
+                                  "type": "number"
+                                },
+                                "pilotItems": {
+                                  "type": "number"
+                                },
+                                "inputTokens": {
+                                  "type": "number"
+                                },
+                                "outputTokens": {
+                                  "type": "number"
+                                },
+                                "startedAt": {
+                                  "type": "string"
+                                },
+                                "pilot": {
+                                  "type": "object",
+                                  "properties": {
+                                    "items": {
+                                      "type": "array",
+                                      "items": {
+                                        "type": "object",
+                                        "properties": {
+                                          "index": {
+                                            "type": "number"
+                                          },
+                                          "key": {
+                                            "type": "string"
+                                          },
+                                          "repo": {
+                                            "type": "string"
+                                          },
+                                          "state": {
+                                            "type": "string",
+                                            "enum": [
+                                              "PENDING",
+                                              "RUNNING",
+                                              "DONE",
+                                              "FAILED",
+                                              "SKIPPED"
+                                            ]
+                                          },
+                                          "report": {
+                                            "type": "object",
+                                            "properties": {
+                                              "outcome": {
+                                                "type": "string",
+                                                "enum": [
+                                                  "answered",
+                                                  "not_found",
+                                                  "unclear"
+                                                ]
+                                              },
+                                              "fields": {
+                                                "type": "object",
+                                                "additionalProperties": {
+                                                  "anyOf": [
+                                                    {
+                                                      "type": "string"
+                                                    },
+                                                    {
+                                                      "type": "number"
+                                                    },
+                                                    {
+                                                      "type": "boolean"
+                                                    },
+                                                    {
+                                                      "nullable": true
+                                                    },
+                                                    {
+                                                      "nullable": true
+                                                    }
+                                                  ]
+                                                }
+                                              },
+                                              "evidence": {
+                                                "type": "array",
+                                                "items": {
+                                                  "type": "object",
+                                                  "properties": {
+                                                    "path": {
+                                                      "type": "string"
+                                                    },
+                                                    "startLine": {
+                                                      "type": "number"
+                                                    },
+                                                    "endLine": {
+                                                      "type": "number"
+                                                    },
+                                                    "note": {
+                                                      "type": "string"
+                                                    },
+                                                    "verified": {
+                                                      "type": "boolean",
+                                                      "description": "Whether the sub-agent read this file."
+                                                    }
+                                                  },
+                                                  "required": [
+                                                    "path",
+                                                    "verified"
+                                                  ]
+                                                }
+                                              },
+                                              "notes": {
+                                                "type": "string"
+                                              }
+                                            },
+                                            "required": [
+                                              "outcome",
+                                              "fields",
+                                              "evidence"
+                                            ],
+                                            "description": "What the item's sub-agent reported."
+                                          },
+                                          "error": {
+                                            "type": "string"
+                                          }
+                                        },
+                                        "required": [
+                                          "index",
+                                          "key",
+                                          "state"
+                                        ]
+                                      }
+                                    },
+                                    "estimate": {
+                                      "type": "object",
+                                      "properties": {
+                                        "remainingItems": {
+                                          "type": "number"
+                                        },
+                                        "tokensPerItem": {
+                                          "type": "number"
+                                        },
+                                        "tokens": {
+                                          "type": "number"
+                                        },
+                                        "cost": {
+                                          "type": "array",
+                                          "items": {
+                                            "type": "object",
+                                            "properties": {
+                                              "currency": {
+                                                "type": "string"
+                                              },
+                                              "amount": {
+                                                "type": "number"
+                                              }
+                                            },
+                                            "required": [
+                                              "currency",
+                                              "amount"
+                                            ]
+                                          }
+                                        },
+                                        "durationMs": {
+                                          "type": "number"
+                                        },
+                                        "quota": {
+                                          "type": "number",
+                                          "description": "How much the remaining items count towards your quota."
+                                        }
+                                      },
+                                      "required": [
+                                        "remainingItems",
+                                        "tokensPerItem",
+                                        "tokens",
+                                        "cost",
+                                        "durationMs",
+                                        "quota"
+                                      ],
+                                      "description": "What running the remaining items is expected to take."
+                                    },
+                                    "previousItems": {
+                                      "type": "number",
+                                      "description": "Items run by the question's earlier batches, when this batch awaits approval before any of its items runs."
+                                    }
+                                  },
+                                  "required": [
+                                    "items"
+                                  ],
+                                  "description": "While the batch awaits approval: the results of its pilot items (none when it awaits approval before running)."
+                                }
+                              },
+                              "required": [
+                                "id",
+                                "toolCallId",
+                                "description",
+                                "task",
+                                "outputFields",
+                                "tools",
+                                "state",
+                                "totalItems",
+                                "finishedItems",
+                                "failedItems",
+                                "pilotItems",
+                                "inputTokens",
+                                "outputTokens"
+                              ]
+                            },
+                            "description": "Batches of sub-tasks (deep mode) that are running or await approval. A batch in state AWAITING_APPROVAL waits for the owner's decision (see POST /api/v1/deepsearch/conversations/{id}/approval), with the results of the pilot items it ran first (none for small batches, which wait before any item runs)."
+                          },
                           "messages": {
                             "type": "array",
                             "items": {
@@ -3089,6 +3369,7 @@
                           "question",
                           "mentions",
                           "state",
+                          "mode",
                           "sources",
                           "artifacts",
                           "stepCount",
@@ -3225,10 +3506,13 @@
                             "enum": [
                               "QUEUED",
                               "PROCESSING",
+                              "WAITING",
+                              "AWAITING_APPROVAL",
                               "COMPLETED",
                               "ERROR",
                               "CANCELED"
-                            ]
+                            ],
+                            "description": "QUEUED: waiting to start. PROCESSING: being researched. WAITING: paused until a batch of sub-tasks (deep mode) finishes. AWAITING_APPROVAL: paused until the owner approves a batch of sub-tasks. COMPLETED, ERROR, CANCELED: finished."
                           },
                           "createdAt": {
                             "type": "string"
@@ -3460,9 +3744,19 @@
                             "enum": [
                               "QUEUED",
                               "PROCESSING",
+                              "WAITING",
+                              "AWAITING_APPROVAL",
                               "COMPLETED",
                               "ERROR",
                               "CANCELED"
+                            ],
+                            "description": "QUEUED: waiting to start. PROCESSING: being researched. WAITING: paused until a batch of sub-tasks (deep mode) finishes. AWAITING_APPROVAL: paused until the owner approves a batch of sub-tasks. COMPLETED, ERROR, CANCELED: finished."
+                          },
+                          "mode": {
+                            "type": "string",
+                            "enum": [
+                              "standard",
+                              "deep"
                             ]
                           },
                           "error": {
@@ -3627,6 +3921,268 @@
                           "finishedAt": {
                             "type": "string"
                           },
+                          "fanout": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "id": {
+                                  "type": "string"
+                                },
+                                "toolCallId": {
+                                  "type": "string"
+                                },
+                                "description": {
+                                  "type": "string"
+                                },
+                                "task": {
+                                  "type": "string",
+                                  "description": "The instructions given to the sub-agent of each item."
+                                },
+                                "outputFields": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "object",
+                                    "properties": {
+                                      "name": {
+                                        "type": "string"
+                                      },
+                                      "description": {
+                                        "type": "string"
+                                      }
+                                    },
+                                    "required": [
+                                      "name",
+                                      "description"
+                                    ]
+                                  }
+                                },
+                                "tools": {
+                                  "type": "string",
+                                  "enum": [
+                                    "repository",
+                                    "none"
+                                  ]
+                                },
+                                "state": {
+                                  "type": "string",
+                                  "enum": [
+                                    "PILOT",
+                                    "AWAITING_APPROVAL",
+                                    "RUNNING",
+                                    "COMPLETED",
+                                    "DECLINED",
+                                    "CANCELED"
+                                  ]
+                                },
+                                "totalItems": {
+                                  "type": "number"
+                                },
+                                "finishedItems": {
+                                  "type": "number"
+                                },
+                                "failedItems": {
+                                  "type": "number"
+                                },
+                                "pilotItems": {
+                                  "type": "number"
+                                },
+                                "inputTokens": {
+                                  "type": "number"
+                                },
+                                "outputTokens": {
+                                  "type": "number"
+                                },
+                                "startedAt": {
+                                  "type": "string"
+                                },
+                                "pilot": {
+                                  "type": "object",
+                                  "properties": {
+                                    "items": {
+                                      "type": "array",
+                                      "items": {
+                                        "type": "object",
+                                        "properties": {
+                                          "index": {
+                                            "type": "number"
+                                          },
+                                          "key": {
+                                            "type": "string"
+                                          },
+                                          "repo": {
+                                            "type": "string"
+                                          },
+                                          "state": {
+                                            "type": "string",
+                                            "enum": [
+                                              "PENDING",
+                                              "RUNNING",
+                                              "DONE",
+                                              "FAILED",
+                                              "SKIPPED"
+                                            ]
+                                          },
+                                          "report": {
+                                            "type": "object",
+                                            "properties": {
+                                              "outcome": {
+                                                "type": "string",
+                                                "enum": [
+                                                  "answered",
+                                                  "not_found",
+                                                  "unclear"
+                                                ]
+                                              },
+                                              "fields": {
+                                                "type": "object",
+                                                "additionalProperties": {
+                                                  "anyOf": [
+                                                    {
+                                                      "type": "string"
+                                                    },
+                                                    {
+                                                      "type": "number"
+                                                    },
+                                                    {
+                                                      "type": "boolean"
+                                                    },
+                                                    {
+                                                      "nullable": true
+                                                    },
+                                                    {
+                                                      "nullable": true
+                                                    }
+                                                  ]
+                                                }
+                                              },
+                                              "evidence": {
+                                                "type": "array",
+                                                "items": {
+                                                  "type": "object",
+                                                  "properties": {
+                                                    "path": {
+                                                      "type": "string"
+                                                    },
+                                                    "startLine": {
+                                                      "type": "number"
+                                                    },
+                                                    "endLine": {
+                                                      "type": "number"
+                                                    },
+                                                    "note": {
+                                                      "type": "string"
+                                                    },
+                                                    "verified": {
+                                                      "type": "boolean",
+                                                      "description": "Whether the sub-agent read this file."
+                                                    }
+                                                  },
+                                                  "required": [
+                                                    "path",
+                                                    "verified"
+                                                  ]
+                                                }
+                                              },
+                                              "notes": {
+                                                "type": "string"
+                                              }
+                                            },
+                                            "required": [
+                                              "outcome",
+                                              "fields",
+                                              "evidence"
+                                            ],
+                                            "description": "What the item's sub-agent reported."
+                                          },
+                                          "error": {
+                                            "type": "string"
+                                          }
+                                        },
+                                        "required": [
+                                          "index",
+                                          "key",
+                                          "state"
+                                        ]
+                                      }
+                                    },
+                                    "estimate": {
+                                      "type": "object",
+                                      "properties": {
+                                        "remainingItems": {
+                                          "type": "number"
+                                        },
+                                        "tokensPerItem": {
+                                          "type": "number"
+                                        },
+                                        "tokens": {
+                                          "type": "number"
+                                        },
+                                        "cost": {
+                                          "type": "array",
+                                          "items": {
+                                            "type": "object",
+                                            "properties": {
+                                              "currency": {
+                                                "type": "string"
+                                              },
+                                              "amount": {
+                                                "type": "number"
+                                              }
+                                            },
+                                            "required": [
+                                              "currency",
+                                              "amount"
+                                            ]
+                                          }
+                                        },
+                                        "durationMs": {
+                                          "type": "number"
+                                        },
+                                        "quota": {
+                                          "type": "number",
+                                          "description": "How much the remaining items count towards your quota."
+                                        }
+                                      },
+                                      "required": [
+                                        "remainingItems",
+                                        "tokensPerItem",
+                                        "tokens",
+                                        "cost",
+                                        "durationMs",
+                                        "quota"
+                                      ],
+                                      "description": "What running the remaining items is expected to take."
+                                    },
+                                    "previousItems": {
+                                      "type": "number",
+                                      "description": "Items run by the question's earlier batches, when this batch awaits approval before any of its items runs."
+                                    }
+                                  },
+                                  "required": [
+                                    "items"
+                                  ],
+                                  "description": "While the batch awaits approval: the results of its pilot items (none when it awaits approval before running)."
+                                }
+                              },
+                              "required": [
+                                "id",
+                                "toolCallId",
+                                "description",
+                                "task",
+                                "outputFields",
+                                "tools",
+                                "state",
+                                "totalItems",
+                                "finishedItems",
+                                "failedItems",
+                                "pilotItems",
+                                "inputTokens",
+                                "outputTokens"
+                              ]
+                            },
+                            "description": "Batches of sub-tasks (deep mode) that are running or await approval. A batch in state AWAITING_APPROVAL waits for the owner's decision (see POST /api/v1/deepsearch/conversations/{id}/approval), with the results of the pilot items it ran first (none for small batches, which wait before any item runs)."
+                          },
                           "messages": {
                             "type": "array",
                             "items": {
@@ -3640,6 +4196,7 @@
                           "question",
                           "mentions",
                           "state",
+                          "mode",
                           "sources",
                           "artifacts",
                           "stepCount",
@@ -3812,6 +4369,14 @@
                         }
                       ]
                     }
+                  },
+                  "mode": {
+                    "type": "string",
+                    "enum": [
+                      "standard",
+                      "deep"
+                    ],
+                    "description": "`deep` gives the agent a much larger budget for thorough research of large scopes, and lets it run batches of sub-agents (e.g. one per repository) that may need the owner's approval. Requires the deep mode permission. Defaults to `standard`."
                   }
                 },
                 "required": [
@@ -3981,9 +4546,19 @@
                             "enum": [
                               "QUEUED",
                               "PROCESSING",
+                              "WAITING",
+                              "AWAITING_APPROVAL",
                               "COMPLETED",
                               "ERROR",
                               "CANCELED"
+                            ],
+                            "description": "QUEUED: waiting to start. PROCESSING: being researched. WAITING: paused until a batch of sub-tasks (deep mode) finishes. AWAITING_APPROVAL: paused until the owner approves a batch of sub-tasks. COMPLETED, ERROR, CANCELED: finished."
+                          },
+                          "mode": {
+                            "type": "string",
+                            "enum": [
+                              "standard",
+                              "deep"
                             ]
                           },
                           "error": {
@@ -4148,6 +4723,268 @@
                           "finishedAt": {
                             "type": "string"
                           },
+                          "fanout": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "id": {
+                                  "type": "string"
+                                },
+                                "toolCallId": {
+                                  "type": "string"
+                                },
+                                "description": {
+                                  "type": "string"
+                                },
+                                "task": {
+                                  "type": "string",
+                                  "description": "The instructions given to the sub-agent of each item."
+                                },
+                                "outputFields": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "object",
+                                    "properties": {
+                                      "name": {
+                                        "type": "string"
+                                      },
+                                      "description": {
+                                        "type": "string"
+                                      }
+                                    },
+                                    "required": [
+                                      "name",
+                                      "description"
+                                    ]
+                                  }
+                                },
+                                "tools": {
+                                  "type": "string",
+                                  "enum": [
+                                    "repository",
+                                    "none"
+                                  ]
+                                },
+                                "state": {
+                                  "type": "string",
+                                  "enum": [
+                                    "PILOT",
+                                    "AWAITING_APPROVAL",
+                                    "RUNNING",
+                                    "COMPLETED",
+                                    "DECLINED",
+                                    "CANCELED"
+                                  ]
+                                },
+                                "totalItems": {
+                                  "type": "number"
+                                },
+                                "finishedItems": {
+                                  "type": "number"
+                                },
+                                "failedItems": {
+                                  "type": "number"
+                                },
+                                "pilotItems": {
+                                  "type": "number"
+                                },
+                                "inputTokens": {
+                                  "type": "number"
+                                },
+                                "outputTokens": {
+                                  "type": "number"
+                                },
+                                "startedAt": {
+                                  "type": "string"
+                                },
+                                "pilot": {
+                                  "type": "object",
+                                  "properties": {
+                                    "items": {
+                                      "type": "array",
+                                      "items": {
+                                        "type": "object",
+                                        "properties": {
+                                          "index": {
+                                            "type": "number"
+                                          },
+                                          "key": {
+                                            "type": "string"
+                                          },
+                                          "repo": {
+                                            "type": "string"
+                                          },
+                                          "state": {
+                                            "type": "string",
+                                            "enum": [
+                                              "PENDING",
+                                              "RUNNING",
+                                              "DONE",
+                                              "FAILED",
+                                              "SKIPPED"
+                                            ]
+                                          },
+                                          "report": {
+                                            "type": "object",
+                                            "properties": {
+                                              "outcome": {
+                                                "type": "string",
+                                                "enum": [
+                                                  "answered",
+                                                  "not_found",
+                                                  "unclear"
+                                                ]
+                                              },
+                                              "fields": {
+                                                "type": "object",
+                                                "additionalProperties": {
+                                                  "anyOf": [
+                                                    {
+                                                      "type": "string"
+                                                    },
+                                                    {
+                                                      "type": "number"
+                                                    },
+                                                    {
+                                                      "type": "boolean"
+                                                    },
+                                                    {
+                                                      "nullable": true
+                                                    },
+                                                    {
+                                                      "nullable": true
+                                                    }
+                                                  ]
+                                                }
+                                              },
+                                              "evidence": {
+                                                "type": "array",
+                                                "items": {
+                                                  "type": "object",
+                                                  "properties": {
+                                                    "path": {
+                                                      "type": "string"
+                                                    },
+                                                    "startLine": {
+                                                      "type": "number"
+                                                    },
+                                                    "endLine": {
+                                                      "type": "number"
+                                                    },
+                                                    "note": {
+                                                      "type": "string"
+                                                    },
+                                                    "verified": {
+                                                      "type": "boolean",
+                                                      "description": "Whether the sub-agent read this file."
+                                                    }
+                                                  },
+                                                  "required": [
+                                                    "path",
+                                                    "verified"
+                                                  ]
+                                                }
+                                              },
+                                              "notes": {
+                                                "type": "string"
+                                              }
+                                            },
+                                            "required": [
+                                              "outcome",
+                                              "fields",
+                                              "evidence"
+                                            ],
+                                            "description": "What the item's sub-agent reported."
+                                          },
+                                          "error": {
+                                            "type": "string"
+                                          }
+                                        },
+                                        "required": [
+                                          "index",
+                                          "key",
+                                          "state"
+                                        ]
+                                      }
+                                    },
+                                    "estimate": {
+                                      "type": "object",
+                                      "properties": {
+                                        "remainingItems": {
+                                          "type": "number"
+                                        },
+                                        "tokensPerItem": {
+                                          "type": "number"
+                                        },
+                                        "tokens": {
+                                          "type": "number"
+                                        },
+                                        "cost": {
+                                          "type": "array",
+                                          "items": {
+                                            "type": "object",
+                                            "properties": {
+                                              "currency": {
+                                                "type": "string"
+                                              },
+                                              "amount": {
+                                                "type": "number"
+                                              }
+                                            },
+                                            "required": [
+                                              "currency",
+                                              "amount"
+                                            ]
+                                          }
+                                        },
+                                        "durationMs": {
+                                          "type": "number"
+                                        },
+                                        "quota": {
+                                          "type": "number",
+                                          "description": "How much the remaining items count towards your quota."
+                                        }
+                                      },
+                                      "required": [
+                                        "remainingItems",
+                                        "tokensPerItem",
+                                        "tokens",
+                                        "cost",
+                                        "durationMs",
+                                        "quota"
+                                      ],
+                                      "description": "What running the remaining items is expected to take."
+                                    },
+                                    "previousItems": {
+                                      "type": "number",
+                                      "description": "Items run by the question's earlier batches, when this batch awaits approval before any of its items runs."
+                                    }
+                                  },
+                                  "required": [
+                                    "items"
+                                  ],
+                                  "description": "While the batch awaits approval: the results of its pilot items (none when it awaits approval before running)."
+                                }
+                              },
+                              "required": [
+                                "id",
+                                "toolCallId",
+                                "description",
+                                "task",
+                                "outputFields",
+                                "tools",
+                                "state",
+                                "totalItems",
+                                "finishedItems",
+                                "failedItems",
+                                "pilotItems",
+                                "inputTokens",
+                                "outputTokens"
+                              ]
+                            },
+                            "description": "Batches of sub-tasks (deep mode) that are running or await approval. A batch in state AWAITING_APPROVAL waits for the owner's decision (see POST /api/v1/deepsearch/conversations/{id}/approval), with the results of the pilot items it ran first (none for small batches, which wait before any item runs)."
+                          },
                           "messages": {
                             "type": "array",
                             "items": {
@@ -4161,6 +4998,7 @@
                           "question",
                           "mentions",
                           "state",
+                          "mode",
                           "sources",
                           "artifacts",
                           "stepCount",
@@ -4240,6 +5078,134 @@
                   "required": [
                     "canceled"
                   ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/deepsearch/conversations/{conversationId}/approval": {
+      "post": {
+        "operationId": "approveDeepSearchBatch",
+        "tags": [
+          "Deep Search"
+        ],
+        "summary": "Approve or decline a batch of sub-tasks",
+        "description": "In deep mode the agent can run a batch of sub-tasks, one per item (e.g. per repository). A large batch first runs a few pilot items, then the question pauses in the AWAITING_APPROVAL state: the question's `fanout` field shows the pilot's results and the estimated tokens, cost, time and quota of the remaining items. Decide here whether to run them. Without a decision within 24 hours the batch is declined. Only the owner of the conversation can decide.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "conversationId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "decision": {
+                    "type": "string",
+                    "enum": [
+                      "continue",
+                      "adjust",
+                      "skip"
+                    ],
+                    "description": "`continue`: run the remaining items of the batch. `adjust`: do not run them; the agent reads your comment and continues (e.g. with a corrected batch). `skip`: do not run them; the agent continues with the pilot's results."
+                  },
+                  "comment": {
+                    "type": "string",
+                    "maxLength": 4000,
+                    "description": "What to change. Required with `adjust`."
+                  }
+                },
+                "required": [
+                  "decision"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The decision was recorded; the question continues.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "batchId": {
+                      "type": "string"
+                    },
+                    "decision": {
+                      "type": "string",
+                      "enum": [
+                        "continue",
+                        "adjust",
+                        "skip"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "batchId",
+                    "decision"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request body (e.g. `adjust` without a comment).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicApiServiceError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not the owner of the conversation, or no permission to use deep mode.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicApiServiceError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Conversation not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicApiServiceError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Nothing in the conversation is waiting for approval (DEEPSEARCH_NO_PENDING_APPROVAL).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicApiServiceError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "The remaining items do not fit in your quota (DEEPSEARCH_ENTITLEMENT_EXCEEDED).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicApiServiceError"
                 }
               }
             }

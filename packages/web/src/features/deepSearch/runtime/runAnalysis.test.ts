@@ -50,7 +50,8 @@ const createContext = (scopeRepos: string[] = []): RunContext => ({
 });
 
 const searchResponse = {
-    stats: { actualMatchCount: 3 },
+    stats: { actualMatchCount: 3, totalMatchCount: 3, crashes: 0 },
+    isSearchExhaustive: true,
     files: [{
         repository: 'github.com/acme/app',
         fileName: { text: 'main.go' },
@@ -114,6 +115,41 @@ describe('createAnalysisHost', () => {
         expect(ctx.ledger.entries).toEqual([expect.objectContaining({
             type: 'search', tool: 'run_analysis.search', query: 'context.TODO', resultCount: 3, resultRepos: ['github.com/acme/app'],
         })]);
+    });
+
+    it('reports incomplete searches as warnings', async () => {
+        mocks.search.mockResolvedValue({ ...searchResponse, stats: { ...searchResponse.stats, totalMatchCount: 12_000 }, isSearchExhaustive: false });
+        const onWarning = vi.fn();
+        const host = createAnalysisHost(createContext(), { onArtifact: vi.fn(), onWarning });
+
+        await host.search(['context.TODO']);
+
+        expect(onWarning).toHaveBeenCalledWith(expect.stringContaining('returned 3 of 12000 matches'));
+    });
+
+    it('collects every match with searchAll, searching per repository when needed', async () => {
+        const repoFile = (repo: string) => ({ ...searchResponse.files[0], repository: repo });
+        mocks.search.mockImplementation(async ({ query }: { query: string }) => {
+            // The whole scope and the batch of both repositories have too many matches.
+            if (query.endsWith('reposet:github.com/acme/app,github.com/acme/lib')) {
+                return { ...searchResponse, files: [repoFile('github.com/acme/app')], stats: { ...searchResponse.stats, totalMatchCount: 20_000 }, isSearchExhaustive: false };
+            }
+            if (query.endsWith('reposet:github.com/acme/app')) {
+                return { ...searchResponse, files: [repoFile('github.com/acme/app')] };
+            }
+            return { ...searchResponse, files: [repoFile('github.com/acme/lib')], stats: { ...searchResponse.stats, totalMatchCount: 15_000 }, isSearchExhaustive: false };
+        });
+        const ctx = createContext(['github.com/acme/app', 'github.com/acme/lib']);
+        const onWarning = vi.fn();
+        const host = createAnalysisHost(ctx, { onArtifact: vi.fn(), onWarning });
+
+        const result = await host.searchAll(['context.TODO']) as { files: { repo: string }[], complete: boolean, truncatedRepos: unknown[] };
+
+        expect(result.files.map((file) => file.repo).sort()).toEqual(['github.com/acme/app', 'github.com/acme/lib']);
+        expect(result.complete).toBe(false);
+        expect(result.truncatedRepos).toEqual([{ repo: 'github.com/acme/lib', returned: 2, total: 15_000 }]);
+        expect(onWarning).toHaveBeenCalledWith(expect.stringContaining('github.com/acme/lib: 2 of 15000'));
+        expect(ctx.ledger.entries).toEqual([expect.objectContaining({ tool: 'run_analysis.searchAll', query: 'context.TODO' })]);
     });
 
     it('refuses repositories outside the scope and records files read', async () => {
@@ -194,6 +230,22 @@ describe('runAnalysis', () => {
         expect(result.metadata.ok).toBe(false);
         expect(result.output).toContain('The analysis failed');
         expect(result.output).toContain('undefinedVariable');
+    });
+
+    it('points analyses that only read a file or two to read_file', async () => {
+        const host = () => ({
+            readFile: async () => ({ content: 'a\nb\nc' }),
+            search: async () => [],
+        });
+        const readOnly = await runAnalysis({ description: 'Read', code: "const f = await sb.readFile('r', 'p'); return f.content.split('\\n').slice(1).join('\\n');" }, createContext(), host);
+        expect(readOnly.metadata.ok).toBe(true);
+        expect(readOnly.output).toContain('use `read_file` instead');
+
+        const manyReads = await runAnalysis({ description: 'Reads', code: "for (const p of ['a', 'b', 'c']) await sb.readFile('r', p); return 1;" }, createContext(), host);
+        expect(manyReads.output).not.toContain('read_file');
+
+        const searchAndRead = await runAnalysis({ description: 'Search', code: "await sb.search('x'); await sb.readFile('r', 'p'); return 1;" }, createContext(), host);
+        expect(searchAndRead.output).not.toContain('read_file');
     });
 });
 

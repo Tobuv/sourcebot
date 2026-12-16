@@ -8,11 +8,11 @@ Owners manage Deep Search in **Settings → Deep Search**. The same rules apply 
 
 - **Enable Deep Search.** When off, nobody can run or view Deep Searches, including through the API, and the MCP tools are hidden.
 - **Link sharing.** Lets owners of a conversation share it through a link. See [Sharing](/docs/features/deep-search/sharing).
-- **Default permissions by role.** Two permissions: **View** (open conversations) and **Run** (ask questions). By default, owners and members can do both and guests neither. Anonymous visitors can never use Deep Search.
+- **Default permissions by role.** Three permissions: **View** (open conversations), **Run** (ask questions) and **Deep mode** (ask questions in [deep mode](/docs/features/deep-search/deep-mode), which also requires Run). By default, owners can do all three, members can view and run, and guests can do none. Anonymous visitors can never use Deep Search.
 
 ## Permissions
 
-On the **Members** tab, override the role defaults for individual members, for example to let only some members run Deep Searches.
+On the **Members** tab, override the role defaults for individual members, for example to let only some members run Deep Searches, or to allow deep mode for a few members.
 
 ## Quotas
 
@@ -22,9 +22,9 @@ Quotas limit how many questions a member can ask in a rolling window (an hour, a
 - Assign a different quota to a member on the **Members** tab, which also shows their current usage and when it frees up.
 - **Reset usage** lets a member start again from zero without waiting for the window to pass.
 
-Every question counts as one, including follow-up questions and questions asked through the API, MCP or Slack. A [`code_finder`](/docs/features/deep-search/mcp#code_finder) MCP call counts as a tenth of a question. Questions that failed before the agent took a single step (for example because the language model was unreachable) do not count.
+Every question counts as one, including follow-up questions and questions asked through the API, MCP or Slack. A [`code_finder`](/docs/features/deep-search/mcp#code_finder) MCP call counts as a tenth of a question, and each item of a batch of [sub-tasks](/docs/features/deep-search/deep-mode#sub-tasks) that ran counts as 0.05 of a question. Questions that failed before the agent took a single step (for example because the language model was unreachable) do not count.
 
-Members also cannot run more than `DEEPSEARCH_MAX_CONCURRENT_RUNS_PER_USER` (default 2) questions at the same time.
+Members also cannot run more than `DEEPSEARCH_MAX_CONCURRENT_RUNS_PER_USER` (default 2) questions at the same time. Questions waiting for the approval of a batch of sub-tasks do not count, but approving the batch is refused while the member is at the limit.
 
 When a member is over their quota, new questions are rejected with HTTP status `429` and a message saying when they can ask again.
 
@@ -44,14 +44,16 @@ To see costs, set the prices of your language models: the `pricing` property of 
 }
 ```
 
-Costs are estimated from the tokens each model used (sub-agents may use the `fast` model) at the prices currently configured, so changing a price also changes the estimate of past questions. Tokens of models without a price are reported separately. The estimated cost of a question is also shown in its details.
+Costs are estimated from the tokens each model used (sub-agents may use the `fast` model) at the prices currently configured, so changing a price also changes the estimate of past questions. Prices of every model used in the workspace are taken into account, including members' personal models. Tokens of models without a price are reported separately. The estimated cost of a question is also shown in its details.
 
 ## Limits of a question
 
-Each question is limited by environment variables (see [Deep Search environment variables](/docs/configuration/environment-variables#deep-search-environment-variables)): steps (`DEEPSEARCH_MAX_STEP_COUNT`), tokens (`DEEPSEARCH_MAX_TOKENS`) and duration (`DEEPSEARCH_MAX_DURATION_MS`). When a question reaches `DEEPSEARCH_ANSWER_PHASE_THRESHOLD` (85% by default) of any limit, the agent stops researching and answers.
+Each question is limited by environment variables (see [Deep Search environment variables](/docs/configuration/environment-variables#deep-search-environment-variables)): steps (`DEEPSEARCH_MAX_STEP_COUNT`), tokens (`DEEPSEARCH_MAX_TOKENS`) and duration (`DEEPSEARCH_MAX_DURATION_MS`). When a question reaches `DEEPSEARCH_ANSWER_PHASE_THRESHOLD` (85% by default) of any limit, the agent stops researching and answers. Input tokens served from the provider's prompt cache count as a tenth of a token towards `DEEPSEARCH_MAX_TOKENS`.
+
+Questions in [deep mode](/docs/features/deep-search/deep-mode) use the larger `DEEPSEARCH_DEEP_*` limits instead, and their batches of sub-tasks the `DEEPSEARCH_FANOUT_*` limits.
 
 To keep each step cheap, the output of older tool calls is replaced by a short summary once the conversation grows beyond `DEEPSEARCH_CONTEXT_COMPACTION_TOKENS` (about 32,000 tokens by default), and re-reading lines the agent still has in its context returns a pointer to them instead of the content.
 
 ## Audit log
 
-Creating, canceling, deleting and sharing conversations, as well as changes to settings, permissions, quotas and workspace guidance, are recorded in the [audit log](/docs/configuration/audit-logs).
+Creating, canceling, deleting and sharing conversations, decisions on batches of sub-tasks, as well as changes to settings, permissions, quotas and workspace guidance (including its repository), are recorded in the [audit log](/docs/configuration/audit-logs).

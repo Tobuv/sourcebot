@@ -1,0 +1,67 @@
+---
+title: Deep mode and sub-tasks
+sidebarTitle: Deep mode
+---
+
+Some questions need a judgment on each of many repositories: "Is GMV computed the same way in our 150 reporting services?", "Which services retry without backoff?", "Which repositories still log personal data?". A search finds the candidates, but deciding whether each one is right means reading the code of every repository. Deep mode is made for these questions.
+
+## Deep mode
+
+Turn on **Deep mode** below the question box, or pass `"mode": "deep"` to the [REST API](/docs/api-reference) or to the [MCP](/docs/features/deep-search/mcp) `deepsearch` tool. A question in deep mode:
+
+- Has a much larger budget: by default 400 steps, 3 million tokens and 1 hour of research. Time spent waiting for sub-tasks or for your approval does not count, so a question can run for a few hours in total.
+- Can run batches of **sub-tasks**, for example one per repository (see below).
+
+By default only owners can use deep mode. Owners can allow it for other roles or for individual members; see [Administration](/docs/features/deep-search/administration).
+
+## Sub-tasks
+
+In deep mode, the agent can hand a list of items to a batch of sub-agents (the `fan_out` tool):
+
+1. **Items.** It lists the items, usually with an exhaustive search in a [batch analysis](/docs/features/deep-search/analysis) that exports them to a CSV file. A batch has up to 100 items listed in the call, or up to 1,000 (`DEEPSEARCH_FANOUT_MAX_ITEMS`) read from a file.
+2. **Task.** It writes one task for all items (what to look for and how to judge it) and the fields each sub-agent reports, for example `formula`, `filters` and `time_window`.
+3. **Sub-agents.** Each item runs in its own sub-agent, which can only search and read the repository of its item (read-only). For items that need no code access, such as classifying snippets the agent already collected, sub-agents only see the item's details. Sub-agents take up to 15 steps by default and use the language model marked `deepSearchRole: "fast"`, if any.
+4. **Parallelism.** Up to `DEEPSEARCH_FANOUT_CONCURRENCY` (8 by default) items run at the same time on each Sourcebot instance. A failed item is retried up to two more times.
+5. **Results.** Results are exported to a CSV file and a JSON file with one row per item, including the evidence: the files and line ranges that support each answer. Files the sub-agent neither read nor saw in search results are marked as unverified. The agent itself only receives a summary and reads the details from these files, so a batch of hundreds of items does not fill its context.
+
+While a batch runs, the question shows a panel with the state of each item. Stopping the question stops the batch: items that have not finished are skipped.
+
+## Approval
+
+Before a large batch runs in full, you review a sample. When the items of a question's batches add up to more than `DEEPSEARCH_FANOUT_APPROVAL_THRESHOLD` (10 by default):
+
+- The first 5 items, spread over the list, run as a pilot.
+- The question then pauses and shows the plan (the task, the fields and the number of items), the results of the pilot and an estimate for the remaining items: tokens, duration, quota and, when [model prices](/docs/features/deep-search/administration#estimated-cost) are set, cost.
+- **Run all** runs the remaining items. **Adjust with a comment** sends your comment to the agent, which can start a new batch with a better task or different items. **Cancel (don't run)** does not run the rest; the agent answers with what it has.
+- If nobody decides within 24 hours, the batch is canceled.
+
+Splitting a list into several small batches does not avoid the review: items are counted across all the batches of the question that have not been reviewed yet. A small batch that brings the total over the threshold waits for approval before any of its items runs.
+
+Only the owner of the conversation can decide. A question waiting for approval does not count towards the number of questions a member can run at the same time, but continuing a batch does.
+
+### Approval through the API
+
+`GET /api/v1/deepsearch/conversations/{id}` lists the batches of the current question under `fanout`, with the results of the pilot and the estimate. Decide with `POST /api/v1/deepsearch/conversations/{id}/approval`:
+
+```json
+{ "decision": "adjust", "comment": "Only check the services of the payments team." }
+```
+
+`decision` is `continue`, `adjust` (with a `comment`) or `skip`. Questions asked through MCP or Slack link to the conversation in the app when they wait for approval.
+
+## Quota and limits
+
+- Each item that ran counts as 0.05 of a question towards [quotas](/docs/features/deep-search/administration#quotas). Items that were skipped before they ran do not count.
+- The sub-agent of one item can use up to `DEEPSEARCH_FANOUT_ITEM_MAX_TOKENS` tokens (300,000 by default).
+- Items still pending `DEEPSEARCH_FANOUT_MAX_DURATION_MS` (2 hours by default) after their batch started are skipped.
+
+See [Deep Search environment variables](/docs/configuration/environment-variables#deep-search-environment-variables) for all limits.
+
+## Example: checking a metric across reporting repositories
+
+Many services compute the same metric, each on its own. To find the services whose computation differs from the standard:
+
+1. Write the standard definition in [guidance](/docs/features/deep-search/guidance), for example in the `AGENTS.md` of a guidance repository: which order states count, whether refunds are deducted, which timestamp and time zone define a day, and the unit and rounding.
+2. Ask in deep mode, scoped to the reporting repositories: "Is GMV computed according to the standard definition in every report-svc repository? Check each repository and list the differences." The built-in skill [`cross-repo-consistency-check`](/docs/features/deep-search/skills#built-in-skill-cross-repo-consistency-check) is loaded automatically.
+3. Review the pilot results and continue.
+4. The answer groups the repositories by variant, details each difference with citations to the code, and lists the repositories where the metric was not found. The full table is exported to a CSV file.

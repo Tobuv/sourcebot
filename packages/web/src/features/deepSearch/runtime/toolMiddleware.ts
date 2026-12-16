@@ -2,7 +2,7 @@ import { createLogger } from "@sourcebot/shared";
 import { tool } from "ai";
 import { z } from "zod";
 import type { ToolContext, ToolDefinition, ToolResult } from "@/features/tools/types";
-import { MAX_TOOL_OUTPUT_CHARS } from "../constants";
+import { MAX_LISTED_SCOPE_REPOS, MAX_TOOL_OUTPUT_CHARS } from "../constants";
 import type { RunContext } from "./context";
 import { getFileReadKey } from "./contextTracker";
 import type { ReadFileMetadata } from "@/features/tools/readFile";
@@ -51,6 +51,18 @@ export const truncateToolOutput = (output: string, maxChars = MAX_TOOL_OUTPUT_CH
     return `${output.slice(0, maxChars)}\n\n[Output truncated: ${output.length - maxChars} more characters. Narrow the request (e.g. a more specific pattern, a \`path\` or \`include\` filter, or a line range) to see the rest.]`;
 };
 
+/** From this many repeats of a call on, the model is told to stop repeating it. */
+const REPEATED_CALL_WARNING_AFTER = 2;
+
+/**
+ * The note added to the result of a call made again after its result was
+ * compacted. A model that keeps re-reading the same output is thrashing (what
+ * it needs does not fit in its context) and must take notes instead.
+ */
+export const getRepeatedCallNote = (repeats: number) => repeats >= REPEATED_CALL_WARNING_AFTER
+    ? `[You have now made this exact call ${repeats + 1} times: its result keeps being removed from your context because the context is full. Do not make it again. In your next message, write down briefly the facts you need from this result (file, lines, what they show), then continue from your notes, or answer with what you have.]`
+    : '[Same call already made earlier in this run; returning the previous result.]';
+
 /**
  * Returns an error message if the tool input targets a repository outside of
  * the run's scope, otherwise undefined.
@@ -66,7 +78,10 @@ export const checkRepoScope = (input: Record<string, unknown>, scopeRepos: strin
     if (outOfScope.length === 0) {
         return undefined;
     }
-    return `Repository ${outOfScope.map((repo) => `"${repo}"`).join(', ')} is outside of the search scope of this conversation. Only these repositories can be used: ${scopeRepos.join(', ')}.`;
+    const allowed = scopeRepos.length <= MAX_LISTED_SCOPE_REPOS
+        ? `Only these repositories can be used: ${scopeRepos.join(', ')}.`
+        : `Only the ${scopeRepos.length} repositories in scope can be used; call \`list_repos\` to see their exact names.`;
+    return `Repository ${outOfScope.map((repo) => `"${repo}"`).join(', ')} is outside of the search scope of this conversation. ${allowed}`;
 };
 
 const withTimeout = async <T>(promise: Promise<T>, timeoutMs: number, signal: AbortSignal): Promise<T> => {
@@ -172,7 +187,7 @@ export const withToolMiddleware = <TInput extends Record<string, unknown>>(
                 }
                 return {
                     ...cached,
-                    output: `[Same call already made earlier in this run; returning the previous result.]\n${cached.output}`,
+                    output: `${getRepeatedCallNote(ctx.contextTracker.recordRepeat(cacheKey))}\n${cached.output}`,
                 };
             }
         }

@@ -47,8 +47,18 @@ export type SkillInfo = SkillInput & {
     canEdit: boolean;
     createdByName?: string;
     updatedAt: string;
-    /** A workspace skill hidden by a personal skill with the same name. */
+    /** A skill replaced by a skill with the same name from a higher level (e.g. a workspace skill by a personal one). */
     isShadowed: boolean;
+    /**
+     * Where the skill comes from: saved in the settings (`stored`, the
+     * default), loaded from a guidance repository (`repo`) or shipped with
+     * Sourcebot (`builtin`). Only stored skills can be edited.
+     */
+    origin?: 'stored' | 'repo' | 'builtin';
+    /** The guidance level of a repository skill. */
+    level?: 'global' | 'workspace' | 'user';
+    /** The file a repository skill is loaded from. */
+    source?: { repo: string, path: string, ref?: string };
 };
 
 /** Reference to an explicitly invoked skill, stored on the user message. */

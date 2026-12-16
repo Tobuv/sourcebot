@@ -25,11 +25,14 @@ const getQueue = () => {
 };
 
 /**
- * Enqueues a question for research. The job id is the question id, so a
- * question can only be enqueued once.
+ * Enqueues a question for research. The job id of the first run is the
+ * question id, so a question can only be started once; a paused or
+ * interrupted question is resumed by a new job (`resume`).
  */
-export const enqueueQuestion = async (questionId: string) => {
-    await getQueue().add('research', { questionId }, { jobId: questionId });
+export const enqueueQuestion = async (questionId: string, { resume = false }: { resume?: boolean } = {}) => {
+    await getQueue().add(resume ? 'resume' : 'research', { questionId }, {
+        jobId: resume ? `${questionId}-resume-${Date.now()}` : questionId,
+    });
 };
 
 /**

@@ -47,6 +47,8 @@ export const listReposDefinition: ToolDefinition<
             direction,
             query,
             source: context.source,
+            // Agents limited to a search scope only see the repositories in it.
+            names: context.selectedRepos && context.selectedRepos.length > 0 ? context.selectedRepos : undefined,
         });
 
         if (isServiceError(reposResponse)) {

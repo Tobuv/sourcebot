@@ -20,21 +20,22 @@ import { getIntlLocale } from "@/i18n/dateLocale";
 import { cn } from "@/lib/utils";
 import { useAdminAction } from "./useAdminAction";
 
-type AccessLevel = 'default' | 'write' | 'read' | 'none';
+type AccessLevel = 'default' | 'deep' | 'write' | 'read' | 'none';
 
 const DEFAULT_QUOTA = '__default__';
 
 const toOverride = (level: AccessLevel) => {
     switch (level) {
-        case 'default': return { canRead: null, canWrite: null };
-        case 'write': return { canRead: true, canWrite: true };
-        case 'read': return { canRead: true, canWrite: false };
-        case 'none': return { canRead: false, canWrite: false };
+        case 'default': return { canRead: null, canWrite: null, canDeep: null };
+        case 'deep': return { canRead: true, canWrite: true, canDeep: true };
+        case 'write': return { canRead: true, canWrite: true, canDeep: false };
+        case 'read': return { canRead: true, canWrite: false, canDeep: false };
+        case 'none': return { canRead: false, canWrite: false, canDeep: false };
     }
 };
 
-const toLevel = (permissions: { read: boolean, write: boolean }): Exclude<AccessLevel, 'default'> =>
-    permissions.write ? 'write' : permissions.read ? 'read' : 'none';
+const toLevel = (permissions: { read: boolean, write: boolean, deep: boolean }): Exclude<AccessLevel, 'default'> =>
+    permissions.deep ? 'deep' : permissions.write ? 'write' : permissions.read ? 'read' : 'none';
 
 const MemberRow = ({ member, entitlements, defaultEntitlement }: {
     member: AdminMember;
@@ -68,11 +69,12 @@ const MemberRow = ({ member, entitlements, defaultEntitlement }: {
                     disabled={isPending}
                     onValueChange={(value) => run(() => setDeepSearchPermissionOverride({ userId: member.userId, ...toOverride(value as AccessLevel) }))}
                 >
-                    <SelectTrigger className="h-8 w-[150px]"><SelectValue /></SelectTrigger>
+                    <SelectTrigger className="h-8 w-[190px]"><SelectValue /></SelectTrigger>
                     <SelectContent>
                         <SelectItem value="default">
                             {t('accessDefault', { level: t(`access.${toLevel(member.roleDefault)}`) })}
                         </SelectItem>
+                        <SelectItem value="deep">{t('access.deep')}</SelectItem>
                         <SelectItem value="write">{t('access.write')}</SelectItem>
                         <SelectItem value="read">{t('access.read')}</SelectItem>
                         <SelectItem value="none">{t('access.none')}</SelectItem>

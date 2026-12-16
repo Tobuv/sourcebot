@@ -20,6 +20,8 @@ export type RunAnalysisMetadata = {
     resultPreview?: string;
     resultTruncated: boolean;
     logs: string[];
+    /** Problems the analysis code should know about, e.g. incomplete searches. */
+    warnings?: string[];
     hostCalls: number;
     durationMs: number;
     artifacts: ArtifactInfo[];

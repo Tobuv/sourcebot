@@ -5,7 +5,8 @@ import { StatusCodes } from "http-status-codes";
 import { __unsafePrisma } from "@/prisma";
 import { ErrorCode } from "@/lib/errorCodes";
 import { notAuthenticated, ServiceError } from "@/lib/serviceError";
-import { getDeepSearchSettings, DeepSearchPermissions } from "./settings";
+import { getDeepSearchSettings, DeepSearchPermissions, resolvePermissions } from "./settings";
+import { RUNNING_QUESTION_STATES } from "./constants";
 
 export type DeepSearchAccessContext = {
     org: Org;
@@ -14,7 +15,8 @@ export type DeepSearchAccessContext = {
     prisma: PrismaClient;
 };
 
-export type DeepSearchOperation = 'read' | 'write';
+/** `deep`: run a question in deep mode (long runs, fan_out batches). */
+export type DeepSearchOperation = 'read' | 'write' | 'deep';
 
 export const WINDOW_MS: Record<DeepSearchEntitlementWindow, number> = {
     HOUR: 60 * 60 * 1000,
@@ -31,15 +33,12 @@ export const getEffectivePermissions = async (ctx: DeepSearchAccessContext): Pro
     const settings = getDeepSearchSettings(ctx.org);
     const base = settings.rolePermissions[ctx.role];
     if (!ctx.user) {
-        return { read: false, write: false };
+        return { read: false, write: false, deep: false };
     }
     const override = await __unsafePrisma.deepSearchPermissionOverride.findUnique({
         where: { userId: ctx.user.id },
     });
-    return {
-        read: override?.canRead ?? base.read,
-        write: override?.canWrite ?? base.write,
-    };
+    return resolvePermissions(base, override);
 };
 
 export type EntitlementUsage = {
@@ -144,8 +143,8 @@ export const getEntitlementUsage = async (orgId: number, userId: string, now = n
  * REST API, MCP and integrations. Checks, in order:
  * 1. Deep Search is enabled;
  * 2. the caller is authenticated (anonymous access is never allowed);
- * 3. the caller's role / override grants the operation;
- * 4. for `write`, the caller's entitlement and concurrency limits.
+ * 3. the caller's role / override grants the operation (`deep` also needs `write`);
+ * 4. for `write` and `deep`, the caller's entitlement and concurrency limits.
  *
  * Returns a ServiceError when access is denied, otherwise undefined.
  */
@@ -173,7 +172,9 @@ export const checkDeepSearchAccess = async (
             errorCode: ErrorCode.INSUFFICIENT_PERMISSIONS,
             message: operation === 'read'
                 ? 'You do not have permission to view Deep Searches.'
-                : 'You do not have permission to run Deep Searches.',
+                : operation === 'deep'
+                    ? 'You do not have permission to use deep mode.'
+                    : 'You do not have permission to run Deep Searches.',
         };
     }
 
@@ -190,16 +191,25 @@ export const checkDeepSearchAccess = async (
         };
     }
 
+    return checkConcurrentRuns(ctx.user.id);
+};
+
+/**
+ * Checks that the user has a free concurrent run. Questions that await
+ * approval do not count (see RUNNING_QUESTION_STATES).
+ */
+export const checkConcurrentRuns = async (userId: string, { action = 'start' }: { action?: 'start' | 'continue' } = {}): Promise<ServiceError | undefined> => {
     const running = await __unsafePrisma.deepSearchQuestion.count({
-        where: { askedById: ctx.user.id, state: { in: ['QUEUED', 'PROCESSING'] } },
+        where: { askedById: userId, state: { in: [...RUNNING_QUESTION_STATES] } },
     });
     if (running >= env.DEEPSEARCH_MAX_CONCURRENT_RUNS_PER_USER) {
         return {
             statusCode: StatusCodes.TOO_MANY_REQUESTS,
             errorCode: ErrorCode.DEEPSEARCH_CONCURRENCY_LIMIT,
-            message: `You already have ${running} Deep Searches running. Wait for one to finish or cancel it.`,
+            message: action === 'continue'
+                ? `You already have ${running} Deep Searches running. Wait for one to finish (or cancel it) before running this batch.`
+                : `You already have ${running} Deep Searches running. Wait for one to finish or cancel it.`,
         };
     }
-
     return undefined;
 };

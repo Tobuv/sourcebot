@@ -70,4 +70,19 @@ describe('Budget usage by model', () => {
             fast: { inputTokens: 50, cachedInputTokens: 20, outputTokens: 5 },
         });
     });
+
+    test('counts cached input at a discount towards the token limit', () => {
+        const budget = new Budget({ ...limits, maxTokens: 100_000 });
+        // 90k cached input counts 9k; 10k uncached input and 1k output count fully.
+        budget.recordUsage({ inputTokens: 100_000, outputTokens: 1_000, inputTokenDetails: { cacheReadTokens: 90_000 } }, 'main');
+        expect(budget.usage.totalTokens).toBe(101_000);
+        expect(budget.budgetTokens).toBeCloseTo(20_000);
+        expect(budget.tokensExceeded).toBe(false);
+        expect(budget.mustAnswer).toBe(false);
+        // Children get a share of what is left of the discounted budget.
+        expect(budget.child(0.5).limits.maxTokens).toBe(40_000);
+
+        budget.recordUsage({ inputTokens: 70_000, outputTokens: 0 }, 'main');
+        expect(budget.mustAnswer).toBe(true);
+    });
 });

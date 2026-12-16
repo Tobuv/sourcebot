@@ -1,6 +1,8 @@
 import { z } from "zod";
 import type { SBChatMessage } from "@/features/deepSearch/message/types";
 import { searchScopeSchema } from "@/features/deepSearch/message/types";
+import { ACTIVE_QUESTION_STATES, TERMINAL_QUESTION_STATES } from "./constants";
+import type { FanoutBatchSummary } from "./fanout/types";
 
 export const deepSearchErrorCodes = [
     'ERROR_INTERNAL',
@@ -12,6 +14,18 @@ export const deepSearchErrorCodes = [
 export type DeepSearchErrorCode = typeof deepSearchErrorCodes[number];
 
 export const deepSearchQuestionSources = ['web', 'api', 'mcp', 'slack'] as const;
+
+/**
+ * The state of a question. Active states: QUEUED (waiting for a worker),
+ * PROCESSING (the agent is researching), WAITING (paused until a batch of
+ * sub-tasks finishes) and AWAITING_APPROVAL (paused until the user approves a
+ * batch of sub-tasks).
+ */
+export type QuestionState = typeof ACTIVE_QUESTION_STATES[number] | typeof TERMINAL_QUESTION_STATES[number];
+
+/** `deep`: a larger budget for long research, with batches of sub-agents (fan_out). */
+export const deepSearchModes = ['standard', 'deep'] as const;
+export type DeepSearchMode = typeof deepSearchModes[number];
 export type DeepSearchQuestionSource = typeof deepSearchQuestionSources[number];
 
 /**
@@ -66,10 +80,12 @@ export type LedgerEntry = LedgerSearch | LedgerFile;
 export type QuestionSnapshot = {
     questionId: string;
     version: number;
-    state: 'QUEUED' | 'PROCESSING' | 'COMPLETED' | 'ERROR' | 'CANCELED';
+    state: QuestionState;
     message?: DeepSearchMessage;
     sources: LedgerEntry[];
     stepCount: number;
     errorCode?: DeepSearchErrorCode;
     errorMessage?: string;
+    /** Progress of the batches of sub-agents the question waits for (deep mode). */
+    fanout?: FanoutBatchSummary[];
 };

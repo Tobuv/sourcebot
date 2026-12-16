@@ -291,6 +291,21 @@ const options = {
         DEEPSEARCH_ANSWER_PHASE_THRESHOLD: numberSchema.default(0.85),
         // Estimated context size (tokens) above which older tool results are replaced by short summaries.
         DEEPSEARCH_CONTEXT_COMPACTION_TOKENS: numberSchema.default(32_000),
+        // Deep mode: limits of the main agent of a question asked in deep mode. The duration
+        // excludes pauses (waiting for a fan_out batch or for approval).
+        DEEPSEARCH_DEEP_MAX_STEP_COUNT: numberSchema.default(400),
+        DEEPSEARCH_DEEP_MAX_DURATION_MS: numberSchema.default(60 * 60 * 1000),
+        DEEPSEARCH_DEEP_MAX_TOKENS: numberSchema.default(3_000_000),
+        // fan_out (deep mode): sub-agents run in parallel in each web process.
+        DEEPSEARCH_FANOUT_CONCURRENCY: numberSchema.default(8),
+        // Most items in one fan_out batch.
+        DEEPSEARCH_FANOUT_MAX_ITEMS: numberSchema.default(1000),
+        // Batches with more items first run a few (the pilot) and wait for the user's approval.
+        DEEPSEARCH_FANOUT_APPROVAL_THRESHOLD: numberSchema.default(10),
+        // Token limit of one item's sub-agent (cached input counts as a tenth).
+        DEEPSEARCH_FANOUT_ITEM_MAX_TOKENS: numberSchema.default(300_000),
+        // Items of a batch still pending after this long are skipped.
+        DEEPSEARCH_FANOUT_MAX_DURATION_MS: numberSchema.default(2 * 60 * 60 * 1000),
         // Slack integration: mention the Slack app in a channel to ask Deep Search. Enabled when both are set.
         // @see: docs/docs/features/deep-search/slack.mdx
         DEEPSEARCH_SLACK_BOT_TOKEN: z.string().optional(),

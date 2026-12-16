@@ -57,6 +57,13 @@ export const RunAnalysisToolComponent = ({ metadata, output }: ToolResult<RunAna
                 {metadata.error && (
                     <pre className="text-xs whitespace-pre-wrap break-words text-destructive font-mono">{metadata.error}</pre>
                 )}
+                {metadata.warnings && metadata.warnings.length > 0 && (
+                    <Section label={t('analysisWarnings')}>
+                        <ul className="text-xs list-disc pl-4 text-amber-600 dark:text-amber-400 space-y-0.5">
+                            {metadata.warnings.map((warning) => <li key={warning} className="break-words">{warning}</li>)}
+                        </ul>
+                    </Section>
+                )}
                 {metadata.resultPreview !== undefined && (
                     <Section label={t('analysisResult')}>
                         <pre className="text-xs whitespace-pre-wrap break-all font-mono max-h-60 overflow-auto rounded-md border bg-muted/40 p-2">{metadata.resultPreview}</pre>

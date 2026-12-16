@@ -1,0 +1,58 @@
+---
+title: Skills
+---
+
+Skills are reusable instructions for the Deep Search agent: how to check a metric across repositories, how to trace a request through your services, which checklist to follow for an incident. Unlike [guidance](/docs/features/deep-search/guidance), which applies to every question, a skill is only loaded when it is needed.
+
+## Using skills
+
+- **Explicitly.** Type `/` and the skill's name in a question, for example `/report-metric-check Is GMV computed the same way in every reporting service?`. The skill is loaded before the agent starts. This also works in questions asked through the API, MCP and Slack.
+- **Automatically.** Skills with automatic invocation are listed to the agent with their description, and the agent loads one when a question matches it. Write the description so that it says when the skill applies.
+
+A skill can tell the agent to load another skill, for example to build on a built-in skill.
+
+## Where skills come from
+
+| Source | Who can use it | Managed in |
+|:---|:---|:---|
+| Built in | Everyone | Shipped with Sourcebot |
+| Repository | Members who can see the repository | A [guidance repository](/docs/features/deep-search/guidance#load-guidance-and-skills-from-a-repository) |
+| Workspace | Every member | **Settings → Skills**, by owners |
+| Personal | Only you | **Settings → Skills**, by each member |
+
+When two skills have the same name, the more specific one replaces the other. From lowest to highest precedence: built in, global guidance repository, workspace guidance repository, workspace, personal guidance repository, personal. **Settings → Skills** marks skills that are replaced.
+
+Skills from repositories and built-in skills are read-only in Sourcebot. To change a repository skill, commit to its repository. To customize any of them, use **Copy and edit**: it creates a workspace skill (for owners) or a personal skill with the same name, which then replaces the original.
+
+## The SKILL.md format
+
+A skill is a `SKILL.md` file: YAML frontmatter with a `name` and a `description`, followed by the instructions in Markdown.
+
+```markdown
+---
+name: report-metric-check
+description: Checks whether a metric (such as GMV) of the report-svc repositories follows the standard definition. Use when asked whether reporting repositories compute a metric consistently.
+---
+
+1. Load the skill `cross-repo-consistency-check` and follow it.
+2. Compare against the standard definitions in AGENTS.md.
+3. Export the results as `gmv-consistency.csv` with the columns repo, verdict (consistent, inconsistent, not_found, unclear) and difference.
+```
+
+- `name`: lowercase letters, digits and single hyphens, up to 64 characters. It is what you type after `/`.
+- `description`: up to 1,024 characters.
+- Instructions: up to 32 KB.
+
+Use **Import SKILL.md** in **Settings → Skills** to add a skill from a file.
+
+## Built-in skill: cross-repo-consistency-check
+
+`cross-repo-consistency-check` finds places where the same logic is implemented differently across repositories: the computation of a metric with the same name, a business rule, a configuration default, an API contract or error codes. It guides the agent to:
+
+1. Pin down what to check, the names it goes by in the code, and the reference to compare against: a standard definition (for example from guidance) or, without one, the most common implementation.
+2. List every candidate implementation with an exhaustive search ([`sb.searchAll`](/docs/features/deep-search/analysis#what-the-sandbox-can-do)), including repositories without a match, and export the list.
+3. Extract the details of each implementation in one batch of [sub-tasks](/docs/features/deep-search/deep-mode#sub-tasks): the formula, filters, time window, unit and rounding, and data source, with evidence. Without deep mode, it checks up to 10 repositories with Code Finder and otherwise suggests deep mode.
+4. Group the implementations, tell real differences from equivalent ones, and re-read the code of every difference before reporting it.
+5. Answer with a summary, a table of the variants, the details of each difference with citations, what could not be determined or was not found, the coverage, and suggestions.
+
+Copy and edit it to add your own definitions and output format, or load it from your own skill as in the example above.

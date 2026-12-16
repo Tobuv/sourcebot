@@ -6,6 +6,7 @@ import { CustomLanguageModel, OrgRole, PrismaClient } from "@sourcebot/db";
 import type { LanguageModel } from "@sourcebot/schemas/v3/languageModel.type";
 import type { Token } from "@sourcebot/schemas/v3/shared.type";
 import { createLogger, decrypt, encrypt } from "@sourcebot/shared";
+import { getLanguageModelKey } from "../types";
 import {
     CUSTOM_MODEL_PROVIDERS,
     CustomModelInfo,
@@ -225,4 +226,26 @@ export const isCustomModelDisplayNameTaken = async ({
         select: { id: true },
     });
     return existing !== null;
+}
+
+/**
+ * Prices and labels of every custom model of the organization, including the
+ * personal models of all members (whose usage shows up in organization-wide
+ * statistics). Never includes API keys.
+ */
+export const getOrgCustomModelPricing = async (orgId: number) => {
+    const records = await __unsafePrisma.customLanguageModel.findMany({
+        where: { orgId },
+        select: { provider: true, model: true, displayName: true, settings: true, scope: true, updatedAt: true },
+        // Workspace models take precedence over personal ones with the same key.
+        orderBy: [{ scope: 'desc' }, { updatedAt: 'desc' }],
+    });
+    return records.map((record) => {
+        const parsed = customModelSettingsSchema.safeParse(record.settings ?? {});
+        return {
+            key: getLanguageModelKey({ provider: record.provider as CustomModelProvider, model: record.model, displayName: record.displayName }),
+            label: record.displayName,
+            pricing: parsed.success ? parsed.data.pricing : undefined,
+        };
+    });
 }

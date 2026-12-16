@@ -8,7 +8,7 @@ import { getAnswerText, truncateTitle } from "./answer";
 import { generateTitleFromMessage } from "@/features/llm/models.server";
 import type { DeepSearchMessage } from "../types";
 import type { Budget } from "./budget";
-import type { SnapshotPublisher } from "./events";
+import { getRunProgress, type SnapshotPublisher } from "./events";
 import type { SourceLedger } from "./ledger";
 
 const logger = createLogger('deepsearch-finalize');
@@ -98,10 +98,7 @@ export const finalizeQuestion = async ({
             sources: ledger.entries as unknown as Prisma.InputJsonValue,
             referencedRepoIds,
             stepCount: budget.usage.steps,
-            inputTokens: budget.usage.inputTokens,
-            cachedInputTokens: budget.usage.cachedInputTokens,
-            outputTokens: budget.usage.outputTokens,
-            usageByModel: budget.usageByModel as Prisma.InputJsonValue,
+            ...getRunProgress(budget),
             modelKey,
             finishedAt: new Date(),
         },

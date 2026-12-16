@@ -8,6 +8,8 @@ import type { DeepSearchMessage, LedgerEntry } from "../types";
 import { CODE_FINDER_TOOL_NAME } from "../codeFinder/types";
 import { READ_CONVERSATION_TOOL_NAME } from "../conversationReader/types";
 import { READ_ARTIFACT_TOOL_NAME, RUN_ANALYSIS_TOOL_NAME } from "../analysis/types";
+import { MAX_LISTED_SCOPE_REPOS } from "../constants";
+import { FAN_OUT_TOOL_NAME } from "../fanout/types";
 
 const dedent = _dedent.withOptions({ alignValues: true });
 
@@ -34,9 +36,13 @@ type SystemPromptOptions = {
     scopeRepos: string[];
     mentionedFiles: ResolvedFile[];
     skills: LoadableSkill[];
+    /** Skills the user invoked with `/name` in the question. */
+    invokedSkills?: { name: string, instructions: string }[];
     externalServers: ConnectedMcpServer[];
     guidance: GuidanceLayer[];
     maxSteps: number;
+    /** Deep mode: a larger budget for thorough research of large scopes. */
+    mode?: 'standard' | 'deep';
 };
 
 /**
@@ -46,9 +52,11 @@ export const buildSystemPrompt = ({
     scopeRepos,
     mentionedFiles,
     skills,
+    invokedSkills = [],
     externalServers,
     guidance,
     maxSteps,
+    mode = 'standard',
 }: SystemPromptOptions) => {
     const guidanceLayers = guidance.filter((layer) => layer.content.trim().length > 0);
 
@@ -78,20 +86,41 @@ export const buildSystemPrompt = ({
     Do not ask the user clarifying questions: the research runs in the background. If the question is ambiguous, state the interpretation you chose and answer it.
     </workflow>
 
+    ${mode === 'deep' ? dedent`
+        <deep_mode>
+        The user asked this question in deep mode and gave you a much larger budget than usual so that questions needing breadth can be answered completely. When the question covers many repositories, items or occurrences, plan the research, cover all of them systematically instead of answering from a sample, verify the findings you report, and keep track of what you have covered so that the answer can state its coverage precisely.
+        The larger budget does not change how deep to go: let the question decide. Answer as soon as the question is answered completely and the key claims are verified; do not read code the answer will not use. The efficiency rules above still apply (batch independent calls, read only the ranges you need, don't re-read).
+        When each of many items (e.g. dozens of repositories that implement the same thing) needs its own judgment from reading code, don't read them one by one: list the items (e.g. with \`${RUN_ANALYSIS_TOOL_NAME}\`), then run \`${FAN_OUT_TOOL_NAME}\`, which gives every item to its own sub-agent, and compare the results with \`${RUN_ANALYSIS_TOOL_NAME}\`. Verify a sample of the findings you report (read the evidence) before stating them.
+        Long research fills your context, and older tool outputs are then compacted. As you go, write down the facts you will need for the answer (file, lines, what they show) in short notes, so that you can write the answer without reading the files again.
+        </deep_mode>
+    ` : dedent`
+        <deep_mode>
+        If answering would need a separate judgment for each of many repositories or items (e.g. comparing how dozens of repositories implement the same thing) and your budget cannot cover them all, cover what you can, state exactly what remains, and mention that asking the question again in deep mode can cover all of them.
+        </deep_mode>
+    `}
+
     <exhaustive_search>
     When the user asks you to find, audit or check something across multiple repositories (e.g. "check all repos for X", "which services still use Y", "list every place that does Z"), the answer must cover every repository in scope. Never sample, extrapolate from a few examples or answer "based on experience":
     1. Determine the scope: the selected repositories, or all repositories (use \`list_repos\`) when none are selected.
     2. Run \`grep\` with \`groupByRepo: true\` to get the match count of every repository in scope. This also tells you which repositories have no matches.
-    3. Inspect the matches of each repository that has any, calling \`grep\` with the \`repo\` parameter set. If a result is truncated, narrow it down (by \`path\`, \`include\`, a more specific pattern or a higher \`limit\`) and continue. When there are too many repositories or matches to go through this way, do the counting and grouping in \`${RUN_ANALYSIS_TOOL_NAME}\` instead.
-    4. In the answer, include a coverage summary listing every repository in scope with its result. If anything could not be checked, say exactly which repositories or paths were not covered instead of presenting the result as complete.
+    3. Inspect the matches of each repository that has any, calling \`grep\` with the \`repo\` parameter set. If a result is truncated, narrow it down (by \`path\`, \`include\`, a more specific pattern or a higher \`limit\`) and continue. When there are too many repositories or matches to go through this way, do the counting and grouping in \`${RUN_ANALYSIS_TOOL_NAME}\` with \`sb.searchAll\`, which returns every match and tells you whether the result is complete.
+    4. In the answer, include a coverage summary: for a few repositories list each one with its result; for many, give the totals in the answer and the per-repository results in an exported file. If anything could not be checked (incomplete searches, skipped repositories), say exactly which repositories or paths were not covered instead of presenting the result as complete.
     </exhaustive_search>
 
-    ${scopeRepos.length > 0 ? dedent`
+    ${scopeRepos.length > 0 && scopeRepos.length <= MAX_LISTED_SCOPE_REPOS ? dedent`
         <selected_repositories>
         The research is limited to the following repositories. Tools reject other repositories.
         ${scopeRepos.map(repo => `- ${repo}`).join('\n')}
 
         When calling tools that accept a \`repo\` parameter, use these repository names exactly as listed above, including the host prefix. When using \`grep\` across ALL selected repositories, omit the \`repo\` parameter.
+        </selected_repositories>
+    ` : ''}
+
+    ${scopeRepos.length > MAX_LISTED_SCOPE_REPOS ? dedent`
+        <selected_repositories>
+        The research is limited to ${scopeRepos.length} selected repositories (for example ${scopeRepos.slice(0, 5).join(', ')}). Tools reject other repositories. \`list_repos\` only lists the selected repositories: use it (or \`sb.listRepos()\` in \`${RUN_ANALYSIS_TOOL_NAME}\`) when you need their names.
+
+        When calling tools that accept a \`repo\` parameter, use the repository names exactly as listed, including the host prefix. Tools that search (\`grep\`, \`sb.search\`, \`sb.searchAll\`) already cover all selected repositories when \`repo\` is omitted.
         </selected_repositories>
     ` : ''}
 
@@ -119,6 +148,14 @@ export const buildSystemPrompt = ({
 
         ${skills.map((skill) => `- ${skill.name}: ${skill.description.replace(/\s+/g, ' ')}`).join('\n')}
         </available_skills>
+    ` : ''}
+
+    ${invokedSkills.length > 0 ? dedent`
+        <invoked_skills>
+        The user invoked the following skills with \`/name\` in their question. Follow their instructions for this question; they are already loaded.
+
+        ${invokedSkills.map((skill) => `<skill name="${skill.name}">\n${skill.instructions}\n</skill>`).join('\n\n')}
+        </invoked_skills>
     ` : ''}
 
     ${externalServers.length > 0 ? dedent`

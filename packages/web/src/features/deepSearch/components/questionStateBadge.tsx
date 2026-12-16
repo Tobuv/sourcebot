@@ -11,6 +11,8 @@ type QuestionState = QuestionSnapshot['state'];
 const STATE_KEYS = {
     QUEUED: 'stateQueued',
     PROCESSING: 'stateProcessing',
+    WAITING: 'stateWaiting',
+    AWAITING_APPROVAL: 'stateAwaitingApproval',
     COMPLETED: 'stateCompleted',
     ERROR: 'stateError',
     CANCELED: 'stateCanceled',
@@ -18,7 +20,8 @@ const STATE_KEYS = {
 
 export const QuestionStateBadge = ({ state, className }: { state: QuestionState, className?: string }) => {
     const t = useTranslations('deepSearch');
-    const isActive = state === 'QUEUED' || state === 'PROCESSING';
+    // Waiting for the user is not progress: no spinner.
+    const isActive = state === 'QUEUED' || state === 'PROCESSING' || state === 'WAITING';
     return (
         <Badge
             variant={state === 'ERROR' ? 'destructive' : state === 'COMPLETED' ? 'secondary' : 'outline'}

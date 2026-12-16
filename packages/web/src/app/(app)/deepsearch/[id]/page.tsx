@@ -99,6 +99,7 @@ export default async function Page({ params }: PageProps) {
                     repos={repos.filter((repo) => repo.indexedAt !== undefined)}
                     searchContexts={searchContexts}
                     canAskFollowUp={canAskFollowUp}
+                    canUseDeepMode={canAskFollowUp && access.deep}
                 />
             </div>
         </div>

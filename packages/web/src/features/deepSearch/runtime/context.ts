@@ -1,6 +1,7 @@
 import type { LanguageModelV3 } from "@ai-sdk/provider";
 import type { JSONValue } from "ai";
 import type { ToolResult } from "@/features/tools/types";
+import type { ModelPricing } from "../cost";
 import { Budget } from "./budget";
 import { SourceLedger } from "./ledger";
 import { ContextTracker } from "./contextTracker";
@@ -10,6 +11,8 @@ export type RunModel = {
     /** The key of the model config (see getLanguageModelKey). */
     key: string;
     displayName: string;
+    /** The price of the model, if configured. */
+    pricing?: ModelPricing;
     providerOptions?: Record<string, Record<string, JSONValue>>;
     temperature?: number;
 };
@@ -38,6 +41,10 @@ export type RunContext = {
     toolCache: Map<string, ToolResult<unknown>>;
     /** Number of sub-agent calls made during the run. */
     subagentCalls: { count: number };
+    /** Number of analyses run during the question (restored when a paused run resumes). */
+    analysisCalls?: { count: number };
+    /** Per-question limits of sub-agent calls and analyses; larger in deep mode. */
+    callLimits?: { codeFinder: number, analyses: number };
     /** Which tool results are still in the agent's context (one per agent). */
     contextTracker: ContextTracker;
 };

@@ -13,7 +13,8 @@ Programs run in [QuickJS](https://bellard.org/quickjs/) inside WebAssembly. They
 
 | Function | Description |
 |:---|:---|
-| `sb.search(query, options)` | Code search (up to 10,000 matches). |
+| `sb.search(query, options)` | Code search (up to 10,000 matches). The result says whether it is complete. |
+| `sb.searchAll(query, options)` | Collects every match in the repositories in scope, searching them in batches when needed (up to 50,000 matches). Reports the repositories whose results were truncated or that could not be searched. Used for inventories that must be complete. |
 | `sb.readFile(repo, path, ref)` | Reads a file (up to 1 MB). |
 | `sb.listRepos(filter)` | Lists repositories. |
 | `sb.findDefinitions(symbol, options)` / `sb.findReferences(symbol, options)` | Code navigation. |

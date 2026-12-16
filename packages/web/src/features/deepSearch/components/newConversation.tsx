@@ -24,6 +24,8 @@ interface NewConversationProps {
     repos: RepositoryQuery[];
     searchContexts: SearchContextQuery[];
     canWrite: boolean;
+    /** Whether the viewer may ask in deep mode. */
+    canUseDeepMode?: boolean;
     /** Restricts the conversation to these scopes; the scope selector is read-only. */
     fixedSearchScopes?: SearchScope[];
     /** Called instead of creating the conversation when the viewer must sign in first. */
@@ -37,7 +39,7 @@ interface NewConversationProps {
     defaultSearchScopes?: SearchScope[];
 }
 
-export const NewConversation = ({ languageModels, repos, searchContexts, canWrite, fixedSearchScopes, onSignInRequired, usage, defaultSearchScopes }: NewConversationProps) => {
+export const NewConversation = ({ languageModels, repos, searchContexts, canWrite, canUseDeepMode = false, fixedSearchScopes, onSignInRequired, usage, defaultSearchScopes }: NewConversationProps) => {
     const t = useTranslations('deepSearch');
     const intlLocale = getIntlLocale(useLocale());
     const router = useRouter();
@@ -54,7 +56,7 @@ export const NewConversation = ({ languageModels, repos, searchContexts, canWrit
     const onSelectedSearchScopesChange = hasDefaultScopes ? setScopesFromDefault : setStoredSearchScopes;
     const { selectedLanguageModel } = useSelectedLanguageModel({ languageModels });
 
-    const onSubmit = useCallback(async ({ question, mentions }: ComposerSubmission) => {
+    const onSubmit = useCallback(async ({ question, mentions, mode }: ComposerSubmission) => {
         if (onSignInRequired) {
             onSignInRequired();
             return false;
@@ -69,6 +71,7 @@ export const NewConversation = ({ languageModels, repos, searchContexts, canWrit
             mentions,
             searchScopes: selectedSearchScopes,
             languageModelKey: getLanguageModelKey(selectedLanguageModel),
+            mode,
         });
         if (isServiceError(result)) {
             setIsSubmitting(false);
@@ -95,6 +98,7 @@ export const NewConversation = ({ languageModels, repos, searchContexts, canWrit
                 onSubmit={onSubmit}
                 isSubmitting={isSubmitting}
                 isDisabled={!canWrite}
+                canUseDeepMode={canUseDeepMode}
             />
             <div className="flex flex-row justify-between gap-4 text-xs text-muted-foreground">
                 <p>{canWrite ? t('composerHint') : t('readOnlyAccess')}</p>

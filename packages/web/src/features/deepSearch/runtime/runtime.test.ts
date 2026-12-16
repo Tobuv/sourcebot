@@ -2,11 +2,11 @@ import { describe, expect, it, vi } from "vitest";
 import type { ModelMessage } from "ai";
 import { Budget } from "./budget";
 import { SourceLedger } from "./ledger";
-import { checkRepoScope, truncateToolOutput } from "./toolMiddleware";
+import { checkRepoScope, getRepeatedCallNote, truncateToolOutput } from "./toolMiddleware";
 import { getAnswerText } from "./answer";
 import { isTruncatedStep } from "./errors";
 import type { DeepSearchMessage } from "../types";
-import { ANSWER_NOW_MESSAGE, compactToolResults, COMPACTED_TOOL_OUTPUT_PREFIX, createDeepSearchPrepareStep, summarizeToolOutput } from "./prepareStep";
+import { ANSWER_NOW_MESSAGE, compactToolResults, COMPACTED_TOOL_OUTPUT_PREFIX, createDeepSearchPrepareStep, estimateTokens, summarizeToolOutput } from "./prepareStep";
 
 vi.mock('@sourcebot/shared', () => ({
     createLogger: () => ({ debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() }),
@@ -45,6 +45,32 @@ describe('Budget', () => {
         expect(child.limits.maxSteps).toBe(3);
         expect(child.limits.maxTokens).toBe(500);
     });
+
+    it('continues from the usage of an earlier run segment', () => {
+        let now = 1_000;
+        const budget = Budget.restore(limits, {
+            steps: 6,
+            inputTokens: 300,
+            cachedInputTokens: 100,
+            outputTokens: 50,
+            usageByModel: { main: { inputTokens: 300, cachedInputTokens: 100, outputTokens: 50 } },
+            durationMs: 5_000,
+        }, () => now);
+        expect(budget.usage).toMatchObject({ steps: 6, inputTokens: 300, cachedInputTokens: 100, outputTokens: 50, durationMs: 5_000 });
+        // Time spent before the pause counts, the pause itself does not.
+        now = 3_000;
+        expect(budget.usage.durationMs).toBe(7_000);
+        expect(budget.remainingDurationMs).toBe(3_000);
+
+        budget.recordStep();
+        budget.recordUsage({ inputTokens: 100, outputTokens: 10 }, 'main');
+        expect(budget.usage.steps).toBe(7);
+        expect(budget.usageByModel.main).toEqual({ inputTokens: 400, cachedInputTokens: 100, outputTokens: 60 });
+        // 7 of 10 steps, 7s of 10s: past the 0.8 threshold only once time passes.
+        expect(budget.mustAnswer).toBe(false);
+        now = 4_000;
+        expect(budget.mustAnswer).toBe(true);
+    });
 });
 
 describe('SourceLedger', () => {
@@ -78,6 +104,20 @@ describe('tool middleware helpers', () => {
         expect(checkRepoScope({}, ['a'])).toBeUndefined();
     });
 
+    it('does not list a large scope in the error', () => {
+        const scope = Array.from({ length: 200 }, (_, index) => `github.com/acme/repo-${index}`);
+        const error = checkRepoScope({ repo: 'github.com/acme/other' }, scope);
+        expect(error).toContain('200 repositories in scope');
+        expect(error).toContain('list_repos');
+        expect(error).not.toContain('repo-150');
+    });
+
+    it('tells the model to stop repeating a call whose result keeps being compacted', () => {
+        expect(getRepeatedCallNote(1)).toContain('Same call already made');
+        expect(getRepeatedCallNote(2)).toContain('3 times');
+        expect(getRepeatedCallNote(2)).toContain('write down');
+    });
+
     it('truncates long outputs with a hint', () => {
         expect(truncateToolOutput('abc', 10)).toBe('abc');
         const truncated = truncateToolOutput('x'.repeat(20), 10);
@@ -99,10 +139,29 @@ describe('prepareStep', () => {
             toolMessage('2', 10),
             toolMessage('3', 5000),
         ];
-        const compacted = compactToolResults(messages, 1);
+        const compacted = compactToolResults(messages, { keepRecent: 1 });
         expect(JSON.stringify(compacted[1])).toContain(COMPACTED_TOOL_OUTPUT_PREFIX);
         expect(compacted[2]).toEqual(messages[2]);
         expect(compacted[3]).toEqual(messages[3]);
+    });
+
+    it('compacts the oldest results first, only until the target is met', () => {
+        const messages: ModelMessage[] = [
+            { role: 'user', content: 'q' },
+            toolMessage('1', 8000),
+            toolMessage('2', 8000),
+            toolMessage('3', 8000),
+            toolMessage('4', 8000),
+        ];
+        const compactedIds: string[] = [];
+        // About 8000 tokens in total: removing the two oldest results gets it below 5000.
+        const compacted = compactToolResults(messages, { keepRecent: 1, targetTokens: 5000 }, (id) => compactedIds.push(id));
+        expect(compactedIds).toEqual(['1', '2']);
+        expect(compacted[3]).toEqual(messages[3]);
+        expect(compacted[4]).toEqual(messages[4]);
+        expect(estimateTokens(compacted)).toBeLessThanOrEqual(5000);
+        // Nothing to do once the context is below the target.
+        expect(compactToolResults(compacted, { keepRecent: 1, targetTokens: 5000 })).toEqual(compacted);
     });
 
     it('summarizes compacted file reads with the file and line range', () => {
@@ -129,12 +188,12 @@ describe('prepareStep', () => {
             content: [{ type: 'tool-result', toolCallId: toolName, toolName, output: { type: 'content', value: [{ type: 'text', text: 'k'.repeat(5000) }] } }],
         });
         const messages: ModelMessage[] = [message('code_finder'), message('load_skill'), message('list_tree'), { role: 'user', content: 'q' }];
-        const compacted = compactToolResults(messages, 1);
+        const compacted = compactToolResults(messages, { keepRecent: 1 });
         expect(compacted[0]).toEqual(messages[0]);
         expect(compacted[1]).toEqual(messages[1]);
         expect(JSON.stringify(compacted[2])).toContain(COMPACTED_TOOL_OUTPUT_PREFIX);
         // Already compacted outputs are left alone.
-        expect(compactToolResults(compacted, 1)).toEqual(compacted);
+        expect(compactToolResults(compacted, { keepRecent: 1 })).toEqual(compacted);
     });
 
     it('forces the answer phase when the budget is nearly exhausted', () => {

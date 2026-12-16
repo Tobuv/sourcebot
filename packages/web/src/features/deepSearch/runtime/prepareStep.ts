@@ -75,41 +75,55 @@ export const summarizeToolOutput = (toolName: string, text: string): string => {
     return `${removed} Its beginning was:\n${preview}${omittedLines > 0 ? `\n… (${omittedLines} more lines)` : ''}\nRepeat the call (narrowed down if possible) if you need the rest.`;
 };
 
+/** After a compaction the context is at most this share of the threshold. */
+export const COMPACTION_TARGET_RATIO = 0.6;
+
 /**
- * Replaces the output of every tool result except those in the last
- * `keepRecent` messages with a short summary. The sources the tools returned
- * are already recorded in the ledger, so the model can re-read a file if it
- * needs the content again.
+ * Replaces the output of tool results with a short summary, oldest first,
+ * until the context is estimated at `targetTokens` (all of them when no target
+ * is given). Results in the last `keepRecent` messages are kept. Removing only
+ * what is needed keeps the files the model read recently, which it is likely
+ * still working with. The sources the tools returned are recorded in the
+ * ledger, so the model can re-read a file if it needs the content again.
  */
 export const compactToolResults = (
     messages: ModelMessage[],
-    keepRecent: number,
+    { keepRecent, targetTokens }: { keepRecent: number, targetTokens?: number },
     onCompacted?: (toolCallId: string) => void,
 ): ModelMessage[] => {
     const cutoff = messages.length - keepRecent;
-    return messages.map((message, index) => {
-        if (index >= cutoff || message.role !== 'tool') {
-            return message;
+    let excessTokens = targetTokens === undefined ? Infinity : estimateTokens(messages) - targetTokens;
+    const result = [...messages];
+    for (let index = 0; index < cutoff && excessTokens > 0; index++) {
+        const message = result[index];
+        if (message.role !== 'tool') {
+            continue;
         }
-        return {
-            ...message,
-            content: message.content.map((part) => {
-                if (part.type !== 'tool-result' || NEVER_COMPACTED_TOOLS.has(part.toolName)) {
-                    return part;
-                }
-                const text = getToolOutputText(part.output);
-                if (text.startsWith(COMPACTED_TOOL_OUTPUT_PREFIX) || text.length < MIN_COMPACTED_OUTPUT_CHARS) {
-                    return part;
-                }
-                const compacted: ToolResultPart = {
-                    ...part,
-                    output: { type: 'text', value: summarizeToolOutput(part.toolName, text) },
-                };
-                onCompacted?.(part.toolCallId);
-                return compacted;
-            }),
-        };
-    });
+        let changed = false;
+        const content = message.content.map((part) => {
+            if (excessTokens <= 0 || part.type !== 'tool-result' || NEVER_COMPACTED_TOOLS.has(part.toolName)) {
+                return part;
+            }
+            const text = getToolOutputText(part.output);
+            if (text.startsWith(COMPACTED_TOOL_OUTPUT_PREFIX) || text.length < MIN_COMPACTED_OUTPUT_CHARS) {
+                return part;
+            }
+            const summary = summarizeToolOutput(part.toolName, text);
+            // Measured like estimateTokens (JSON-encoded), so that the target is met.
+            excessTokens -= (JSON.stringify(text).length - JSON.stringify(summary).length) / 4;
+            changed = true;
+            onCompacted?.(part.toolCallId);
+            const compacted: ToolResultPart = {
+                ...part,
+                output: { type: 'text', value: summary },
+            };
+            return compacted;
+        });
+        if (changed) {
+            result[index] = { ...message, content };
+        }
+    }
+    return result;
 };
 
 export const ANSWER_NOW_MESSAGE = 'The research budget for this question is nearly exhausted. Stop calling tools and write the final answer now, based on what you have found. Clearly state anything you could not verify or cover.';
@@ -149,7 +163,10 @@ export const createDeepSearchPrepareStep = ({
             : messages;
 
         if (estimateTokens(current) > compactionThresholdTokens) {
-            current = compactToolResults(current, keepRecentMessages, onCompacted);
+            current = compactToolResults(current, {
+                keepRecent: keepRecentMessages,
+                targetTokens: Math.floor(compactionThresholdTokens * COMPACTION_TARGET_RATIO),
+            }, onCompacted);
             compacted = current;
             compactedFromLength = messages.length;
         } else if (compacted) {

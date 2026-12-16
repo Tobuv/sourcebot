@@ -6,7 +6,8 @@ import { useStickToBottom } from "use-stick-to-bottom";
 import { useLocale, useTranslations } from "next-intl";
 import { getStartErrorReason } from "./startErrorMessage";
 import { getIntlLocale } from "@/i18n/dateLocale";
-import { AlertCircleIcon, ArrowDownIcon, BanIcon, Loader2 } from "lucide-react";
+import { AlertCircleIcon, ArrowDownIcon, BanIcon, Loader2, PauseCircleIcon, TelescopeIcon } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
@@ -23,6 +24,8 @@ import { SourcesPanel } from "./sourcesPanel";
 import { ArtifactLinkProvider } from "./artifactLinks";
 import { ArtifactsPanel } from "./artifactList";
 import { isActiveQuestionState, useQuestionSnapshot } from "./useQuestionSnapshot";
+import { FanoutPanel } from "./fanoutPanel";
+import type { FanoutBatchSummary } from "../fanout/types";
 
 interface DeepSearchThreadProps {
     conversation: ConversationResponse;
@@ -31,6 +34,8 @@ interface DeepSearchThreadProps {
     searchContexts: SearchContextQuery[];
     /** Whether the viewer can ask follow-up questions. */
     canAskFollowUp: boolean;
+    /** Whether the viewer may ask follow-up questions in deep mode. */
+    canUseDeepMode?: boolean;
     /** Set when the conversation is viewed through a share link. */
     shareToken?: string;
 }
@@ -43,6 +48,8 @@ type QuestionView = {
     stepCount: number;
     errorMessage?: string;
     sources: LedgerEntry[];
+    /** Batches of sub-tasks that run or await approval. */
+    fanout?: FanoutBatchSummary[];
 };
 
 const toQuestionView = (question: QuestionResponse, snapshot: QuestionSnapshot | undefined): QuestionView => {
@@ -64,6 +71,7 @@ const toQuestionView = (question: QuestionResponse, snapshot: QuestionSnapshot |
         stepCount: live?.stepCount ?? question.stepCount,
         errorMessage: live?.errorMessage ?? question.error?.message,
         sources: (live?.sources ?? question.sources) as LedgerEntry[],
+        fanout: isActiveQuestionState(question.state) ? (live ? live.fanout : question.fanout) : undefined,
     };
 };
 
@@ -73,6 +81,7 @@ export const DeepSearchThread = ({
     repos,
     searchContexts,
     canAskFollowUp,
+    canUseDeepMode = false,
     shareToken,
 }: DeepSearchThreadProps) => {
     const t = useTranslations('deepSearch');
@@ -113,9 +122,9 @@ export const DeepSearchThread = ({
             .filter((part) => part.type === 'data-source')
             .map((part) => part.data)), [views]);
 
-    const onFollowUp = useCallback(async ({ question, mentions }: ComposerSubmission) => {
+    const onFollowUp = useCallback(async ({ question, mentions, mode }: ComposerSubmission) => {
         setIsSubmitting(true);
-        const result = await addDeepSearchQuestion(conversation.id, { question, mentions });
+        const result = await addDeepSearchQuestion(conversation.id, { question, mentions, mode });
         setIsSubmitting(false);
         if (isServiceError(result)) {
             toast({ description: t('followUpFailed', { reason: getStartErrorReason(t, result, intlLocale) }), variant: 'destructive' });
@@ -156,11 +165,26 @@ export const DeepSearchThread = ({
                                             showNoAnswerMessage={false}
                                             outcome={view.state === 'ERROR' ? 'failed' : view.state === 'CANCELED' ? 'canceled' : 'completed'}
                                             afterDetails={
-                                                <QuestionStatus
-                                                    view={view}
-                                                    onCancel={canAskFollowUp ? onCancel : undefined}
-                                                    isCanceling={isCanceling}
-                                                />
+                                                <>
+                                                    {view.question.mode === 'deep' && (
+                                                        <Badge variant="outline" className="gap-1 mt-4 font-normal text-muted-foreground">
+                                                            <TelescopeIcon className="h-3 w-3" />
+                                                            {t('deepModeBadge')}
+                                                        </Badge>
+                                                    )}
+                                                    <QuestionStatus
+                                                        view={view}
+                                                        onCancel={canAskFollowUp ? onCancel : undefined}
+                                                        isCanceling={isCanceling}
+                                                    />
+                                                    {isLive && view.fanout && view.fanout.length > 0 && (
+                                                        <FanoutPanel
+                                                            batches={view.fanout}
+                                                            conversationId={conversation.id}
+                                                            canDecide={conversation.isOwner && !shareToken}
+                                                        />
+                                                    )}
+                                                </>
                                             }
                                             afterAnswer={
                                                 <>
@@ -201,6 +225,8 @@ export const DeepSearchThread = ({
                         isResearching={isResearching}
                         onCancel={onCancel}
                         suggestionsPlacement="top-start"
+                        canUseDeepMode={canUseDeepMode}
+                        initialMode={conversation.questions[conversation.questions.length - 1]?.mode}
                     />
                 ) : (
                     <div className="flex items-center justify-center p-4 border rounded-md bg-muted/50">
@@ -223,14 +249,20 @@ const QuestionStatus = ({
 }) => {
     const t = useTranslations('deepSearch');
 
-    if (view.state === 'QUEUED' || view.state === 'PROCESSING') {
+    if (isActiveQuestionState(view.state)) {
         return (
             <div className="flex flex-row items-center gap-3 my-4 text-sm text-muted-foreground">
-                <Loader2 className="h-4 w-4 animate-spin" />
+                {view.state === 'AWAITING_APPROVAL'
+                    ? <PauseCircleIcon className="h-4 w-4" />
+                    : <Loader2 className="h-4 w-4 animate-spin" />}
                 <span>
                     {view.state === 'QUEUED'
                         ? t('statusQueued')
-                        : t('statusResearching', { steps: view.stepCount })}
+                        : view.state === 'WAITING'
+                            ? t('statusWaiting')
+                            : view.state === 'AWAITING_APPROVAL'
+                                ? t('statusAwaitingApproval')
+                                : t('statusResearching', { steps: view.stepCount })}
                 </span>
                 {onCancel && (
                     <Button variant="outline" size="sm" className="h-7 ml-auto" onClick={onCancel} disabled={isCanceling}>

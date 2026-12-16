@@ -85,6 +85,23 @@ export interface SourcebotConfig {
      * Global guidance for the Deep Search agent (like an AGENTS.md file), e.g. conventions, terminology or where to look first. It applies to every workspace and is combined with workspace and personal guidance, which take precedence.
      */
     guidance?: string;
+    /**
+     * A repository to load global guidance and skills from: `AGENTS.md` is added to the global guidance, and every `skills/<name>/SKILL.md` or `.agents/skills/<name>/SKILL.md` becomes a skill the agent can load. The repository must be indexed by Sourcebot; users who cannot see it do not get its guidance and skills.
+     */
+    source?: {
+      /**
+       * The name of the repository, as shown in Sourcebot.
+       */
+      repo: string;
+      /**
+       * The directory of the repository that contains `AGENTS.md` and the skills (defaults to the root).
+       */
+      path?: string;
+      /**
+       * The branch, tag or commit to read (defaults to the default branch).
+       */
+      ref?: string;
+    };
   };
   /**
    * Defines a collection of apps that are available to Sourcebot.

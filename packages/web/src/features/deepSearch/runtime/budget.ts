@@ -13,6 +13,13 @@ export type BudgetLimits = {
     answerThreshold: number;
 };
 
+/**
+ * How much an input token served from the provider's prompt cache counts
+ * towards the token limit, relative to other tokens. Cached input is billed at
+ * about a tenth of the regular price by most providers.
+ */
+export const CACHED_INPUT_BUDGET_WEIGHT = 0.1;
+
 /** The usage reported by the AI SDK for a step (or a plain token count). */
 export type StepUsage = {
     inputTokens?: number;
@@ -25,6 +32,17 @@ export type StepUsage = {
 export const getCachedInputTokens = (usage: StepUsage) =>
     usage.inputTokenDetails?.cacheReadTokens ?? usage.cachedInputTokens ?? 0;
 
+/** What a run consumed before it was paused or interrupted. */
+export type BudgetUsageSnapshot = {
+    steps: number;
+    inputTokens: number;
+    cachedInputTokens: number;
+    outputTokens: number;
+    usageByModel?: UsageByModel;
+    /** Time spent researching (pauses excluded). */
+    durationMs: number;
+};
+
 export class Budget {
     private steps = 0;
     private inputTokens = 0;
@@ -32,9 +50,23 @@ export class Budget {
     private outputTokens = 0;
     private readonly byModel: UsageByModel = {};
     private readonly startedAt: number;
+    /** Time spent in earlier segments of the run (before a pause or a restart). */
+    private priorDurationMs = 0;
 
     constructor(public readonly limits: BudgetLimits, private readonly now: () => number = Date.now) {
         this.startedAt = now();
+    }
+
+    /** Creates a budget that continues from what an earlier segment of the run consumed. */
+    static restore(limits: BudgetLimits, usage: BudgetUsageSnapshot, now: () => number = Date.now) {
+        const budget = new Budget(limits, now);
+        budget.steps = usage.steps;
+        budget.inputTokens = usage.inputTokens;
+        budget.cachedInputTokens = Math.min(usage.cachedInputTokens, usage.inputTokens);
+        budget.outputTokens = usage.outputTokens;
+        addUsageByModel(budget.byModel, usage.usageByModel ?? {});
+        budget.priorDurationMs = Math.max(0, usage.durationMs);
+        return budget;
     }
 
     recordStep() {
@@ -77,16 +109,25 @@ export class Budget {
             cachedInputTokens: this.cachedInputTokens,
             outputTokens: this.outputTokens,
             totalTokens: this.inputTokens + this.outputTokens,
-            durationMs: this.now() - this.startedAt,
+            /** Tokens counted towards `maxTokens`: cached input is discounted. */
+            budgetTokens: this.budgetTokens,
+            durationMs: this.priorDurationMs + this.now() - this.startedAt,
         };
+    }
+
+    /** Tokens counted towards `maxTokens`: cached input counts `CACHED_INPUT_BUDGET_WEIGHT`. */
+    get budgetTokens() {
+        return this.inputTokens - this.cachedInputTokens
+            + this.cachedInputTokens * CACHED_INPUT_BUDGET_WEIGHT
+            + this.outputTokens;
     }
 
     /** The highest fraction consumed across all limits. */
     get consumedFraction() {
-        const { steps, totalTokens, durationMs } = this.usage;
+        const { steps, durationMs } = this.usage;
         return Math.max(
             steps / this.limits.maxSteps,
-            totalTokens / this.limits.maxTokens,
+            this.budgetTokens / this.limits.maxTokens,
             durationMs / this.limits.maxDurationMs,
         );
     }
@@ -97,7 +138,7 @@ export class Budget {
     }
 
     get tokensExceeded() {
-        return this.usage.totalTokens >= this.limits.maxTokens;
+        return this.budgetTokens >= this.limits.maxTokens;
     }
 
     get exhausted() {
@@ -112,10 +153,10 @@ export class Budget {
      * Creates a child budget (e.g. for a sub-agent) limited to a share of what is left.
      */
     child(share: number, overrides: Partial<BudgetLimits> = {}) {
-        const { steps, totalTokens } = this.usage;
+        const { steps } = this.usage;
         return new Budget({
             maxSteps: overrides.maxSteps ?? Math.max(1, Math.floor((this.limits.maxSteps - steps) * share)),
-            maxTokens: overrides.maxTokens ?? Math.max(1, Math.floor((this.limits.maxTokens - totalTokens) * share)),
+            maxTokens: overrides.maxTokens ?? Math.max(1, Math.floor((this.limits.maxTokens - this.budgetTokens) * share)),
             maxDurationMs: overrides.maxDurationMs ?? Math.max(1, Math.floor(this.remainingDurationMs * share)),
             answerThreshold: overrides.answerThreshold ?? this.limits.answerThreshold,
         }, this.now);

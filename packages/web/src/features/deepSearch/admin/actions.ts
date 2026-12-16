@@ -13,9 +13,11 @@ import { withAuth } from "@/middleware/withAuth";
 import { withMinimumOrgRole } from "@/middleware/withMinimumOrgRole";
 import { __unsafePrisma } from "@/prisma";
 import { computeEntitlementUsage, COUNTED_QUESTION_FILTER, EntitlementUsage, WINDOW_MS } from "../access";
-import { DeepSearchPermissions, DeepSearchSettings, getDeepSearchSettings } from "../settings";
+import { DeepSearchPermissions, DeepSearchSettings, getDeepSearchSettings, resolvePermissions } from "../settings";
 import { SOURCEBOT_GUEST_USER_ID } from "@/lib/constants";
 import { getConfiguredLanguageModels } from "@/features/llm/models.server";
+import { getOrgCustomModelPricing } from "@/features/llm/customModels/customModels.server";
+import type { ModelPricing } from "../cost";
 import { getLanguageModelKey } from "@/features/llm/types";
 import { aggregateUsage, DeepSearchUsage, resolveTimeZone, USAGE_PERIODS, UsagePeriod } from "./usage";
 
@@ -42,7 +44,7 @@ export type AdminMember = {
     image: string | null;
     role: OrgRole;
     /** Per-user override; null means the role default applies. */
-    override: { canRead: boolean | null, canWrite: boolean | null } | null;
+    override: { canRead: boolean | null, canWrite: boolean | null, canDeep: boolean | null } | null;
     /** The default permissions of the member's role. */
     roleDefault: DeepSearchPermissions;
     effective: DeepSearchPermissions;
@@ -151,12 +153,9 @@ export const getDeepSearchAdminData = async (): Promise<DeepSearchAdminData | Se
                 email: user.email,
                 image: user.image,
                 role,
-                override: override ? { canRead: override.canRead, canWrite: override.canWrite } : null,
+                override: override ? { canRead: override.canRead, canWrite: override.canWrite, canDeep: override.canDeep } : null,
                 roleDefault: base,
-                effective: {
-                    read: override?.canRead ?? base.read,
-                    write: override?.canWrite ?? base.write,
-                },
+                effective: resolvePermissions(base, override),
                 assignedEntitlementId: assigned?.id ?? null,
                 usage: applied
                     ? computeEntitlementUsage(applied, grant?.usageResetAt, userQuestions.map((question) => question.createdAt), now, userEvents)
@@ -185,7 +184,7 @@ export const getDeepSearchAdminData = async (): Promise<DeepSearchAdminData | Se
         };
     })));
 
-const permissionsSchema = z.object({ read: z.boolean(), write: z.boolean() });
+const permissionsSchema = z.object({ read: z.boolean(), write: z.boolean(), deep: z.boolean().optional() });
 const settingsUpdateSchema = z.object({
     enabled: z.boolean().optional(),
     sharingEnabled: z.boolean().optional(),
@@ -216,6 +215,9 @@ export const updateDeepSearchSettings = async (update: z.infer<typeof settingsUp
             if (permissions.write && !permissions.read) {
                 return badRequest('A role that can run Deep Searches must also be able to view them.');
             }
+            if (permissions.deep && !permissions.write) {
+                return badRequest('A role that can use deep mode must also be able to run Deep Searches.');
+            }
         }
 
         await __unsafePrisma.org.update({
@@ -230,6 +232,7 @@ const overrideSchema = z.object({
     userId: z.string().min(1),
     canRead: z.boolean().nullable(),
     canWrite: z.boolean().nullable(),
+    canDeep: z.boolean().nullable().optional(),
 });
 
 /** Sets a per-user permission override. Null values fall back to the role default; both null removes the override. */
@@ -241,24 +244,28 @@ export const setDeepSearchPermissionOverride = async (input: z.infer<typeof over
             return badRequest(parsed.error.message);
         }
         const { userId, canRead, canWrite } = parsed.data;
+        const canDeep = parsed.data.canDeep ?? null;
         if (canWrite === true && canRead === false) {
             return badRequest('A user who can run Deep Searches must also be able to view them.');
+        }
+        if (canDeep === true && canWrite === false) {
+            return badRequest('A user who can use deep mode must also be able to run Deep Searches.');
         }
         const membership = await __unsafePrisma.userToOrg.findUnique({ where: { orgId_userId: { orgId: ctx.orgId, userId } } });
         if (!membership || userId === SOURCEBOT_GUEST_USER_ID) {
             return notFound('This user is not a member of the organization.');
         }
 
-        if (canRead === null && canWrite === null) {
+        if (canRead === null && canWrite === null && canDeep === null) {
             await __unsafePrisma.deepSearchPermissionOverride.deleteMany({ where: { userId } });
         } else {
             await __unsafePrisma.deepSearchPermissionOverride.upsert({
                 where: { userId },
-                create: { userId, canRead, canWrite },
-                update: { canRead, canWrite },
+                create: { userId, canRead, canWrite, canDeep },
+                update: { canRead, canWrite, canDeep },
             });
         }
-        await audit(ctx, 'deepsearch.permission.updated', { id: userId, type: 'user' }, JSON.stringify({ canRead, canWrite }));
+        await audit(ctx, 'deepsearch.permission.updated', { id: userId, type: 'user' }, JSON.stringify({ canRead, canWrite, canDeep }));
         return { success: true } as const;
     })));
 
@@ -399,7 +406,7 @@ export const getDeepSearchUsage = async ({ days, timeZone }: { days: number, tim
         const now = new Date();
         // One extra day covers time zones ahead of UTC; days outside the period are dropped when aggregating.
         const since = new Date(now.getTime() - (days + 1) * 24 * 60 * 60 * 1000);
-        const [questions, events, models] = await Promise.all([
+        const [questions, events, models, orgCustomModels] = await Promise.all([
             __unsafePrisma.deepSearchQuestion.findMany({
                 where: { conversation: { orgId: org.id }, createdAt: { gte: since } },
                 select: {
@@ -416,8 +423,24 @@ export const getDeepSearchUsage = async ({ days, timeZone }: { days: number, tim
                 },
             }),
             getConfiguredLanguageModels().catch(() => []),
+            getOrgCustomModelPricing(org.id),
         ]);
-        const pricing = Object.fromEntries(models.map((model) => [getLanguageModelKey(model), model.pricing]));
+        // Prices and names of the models that were used: the config file and
+        // the custom models of the whole organization, including members'
+        // personal models (the viewer cannot otherwise see those).
+        const pricing: Record<string, ModelPricing | undefined> = {};
+        const modelLabels = new Map<string, string>();
+        for (const model of orgCustomModels) {
+            if (!modelLabels.has(model.key)) {
+                modelLabels.set(model.key, model.label);
+                pricing[model.key] = model.pricing;
+            }
+        }
+        for (const model of models) {
+            const key = getLanguageModelKey(model);
+            modelLabels.set(key, model.displayName ?? model.model);
+            pricing[key] = model.pricing ?? pricing[key];
+        }
         const usage = aggregateUsage(questions, { days, now, timeZone: resolveTimeZone(timeZone), events, pricing });
 
         const topUsers = usage.byUser.slice(0, TOP_USER_COUNT);
@@ -425,7 +448,6 @@ export const getDeepSearchUsage = async ({ days, timeZone }: { days: number, tim
             where: { id: { in: topUsers.map((item) => item.userId) } },
             select: { id: true, name: true, email: true, image: true },
         });
-        const modelLabels = new Map(models.map((model) => [getLanguageModelKey(model), model.displayName ?? model.model]));
 
         return {
             ...usage,

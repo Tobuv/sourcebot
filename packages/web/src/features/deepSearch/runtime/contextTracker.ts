@@ -21,6 +21,7 @@ export class ContextTracker {
     private readonly compacted = new Set<string>();
     private readonly fileReads = new Map<string, FileRead[]>();
     private readonly results = new Map<string, string>();
+    private readonly repeats = new Map<string, number>();
 
     /** Marks tool results whose output was removed from the context. */
     markCompacted(toolCallIds: Iterable<string>) {
@@ -42,6 +43,16 @@ export class ContextTracker {
     hasResultInContext(cacheKey: string) {
         const toolCallId = this.results.get(cacheKey);
         return toolCallId !== undefined && this.isInContext(toolCallId);
+    }
+
+    /**
+     * Records that a call was made again after its result left the context,
+     * and returns how often that happened for this call.
+     */
+    recordRepeat(cacheKey: string) {
+        const count = (this.repeats.get(cacheKey) ?? 0) + 1;
+        this.repeats.set(cacheKey, count);
+        return count;
     }
 
     recordFileRead(fileKey: string, read: FileRead) {

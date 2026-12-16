@@ -7,8 +7,10 @@ import { SINGLE_TENANT_ORG_ID } from "@/lib/constants";
 import { addQuestion, createConversation, getArtifactUrl, getConversationUrl } from "../service";
 import type { LedgerEntry } from "../types";
 import { getRedis } from "../redis.server";
+import { isActiveState } from "../constants";
 import { getSlackUserEmail, isSlackEnabled, postSlackMessage } from "./client.server";
-import { formatSlackAnswer } from "./format";
+import { formatSlackAnswer, formatSlackApprovalRequest } from "./format";
+import { getBatchSpec } from "../fanout/summary.server";
 import { stripMention } from "./text";
 
 const logger = createLogger('deepsearch-slack');
@@ -101,7 +103,7 @@ export const handleAppMention = async (event: SlackAppMentionEvent, { teamId, bo
     const latest = result.questions[result.questions.length - 1];
     if (latest) {
         const current = await __unsafePrisma.deepSearchQuestion.findUnique({ where: { id: latest.id }, select: { state: true } });
-        if (current && current.state !== 'QUEUED' && current.state !== 'PROCESSING') {
+        if (current && !isActiveState(current.state)) {
             await notifySlackQuestionFinished(latest.id);
         }
     }
@@ -122,7 +124,7 @@ export const notifySlackQuestionFinished = async (questionId: string) => {
             conversation: { select: { id: true, slackThreads: true } },
         },
     });
-    if (!question || question.source !== 'slack' || question.state === 'QUEUED' || question.state === 'PROCESSING') {
+    if (!question || question.source !== 'slack' || isActiveState(question.state)) {
         return;
     }
     const thread = question.conversation.slackThreads[0];
@@ -148,5 +150,42 @@ export const notifySlackQuestionFinished = async (questionId: string) => {
         await postSlackMessage({ channel: thread.channelId, threadTs: thread.threadTs, text });
     } catch (error) {
         logger.error(`Failed to post the answer of ${questionId} to Slack`, error);
+    }
+};
+
+/**
+ * Tells the Slack thread of a question that a batch of its sub-tasks waits
+ * for the owner's approval (they decide in the app). Posted once per batch.
+ */
+export const notifySlackApprovalNeeded = async (batchId: string) => {
+    if (!isSlackEnabled()) {
+        return;
+    }
+    const batch = await __unsafePrisma.deepSearchFanoutBatch.findUnique({
+        where: { id: batchId },
+        include: { question: { select: { source: true, conversation: { select: { id: true, slackThreads: true } } } } },
+    });
+    if (!batch || batch.state !== 'AWAITING_APPROVAL' || batch.question.source !== 'slack') {
+        return;
+    }
+    const thread = batch.question.conversation.slackThreads[0];
+    if (!thread) {
+        return;
+    }
+    const first = await getRedis().set(`deepsearch:slack:approval:${batchId}`, '1', 'EX', 2 * 24 * 60 * 60, 'NX');
+    if (first !== 'OK') {
+        return;
+    }
+    const text = formatSlackApprovalRequest({
+        conversationUrl: getConversationUrl(batch.question.conversation.id),
+        description: batch.description,
+        pilotItems: batch.finishedItems,
+        totalItems: batch.totalItems,
+        estimate: getBatchSpec(batch).estimate,
+    });
+    try {
+        await postSlackMessage({ channel: thread.channelId, threadTs: thread.threadTs, text });
+    } catch (error) {
+        logger.error(`Failed to ask for the approval of fan-out batch ${batchId} in Slack`, error);
     }
 };

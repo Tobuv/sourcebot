@@ -19,6 +19,7 @@ const toRunModel = async (config: LanguageModel): Promise<RunModel & { config: L
         temperature,
         key: getLanguageModelKey(config),
         displayName: config.displayName ?? config.model,
+        pricing: config.pricing,
         config,
     };
 };
@@ -49,9 +50,12 @@ export const resolveRunModels = async (languageModelKey: string | null | undefin
     return { main, fast };
 };
 
+/** The prices of a run's models, by model key. */
+export const getModelPricing = (models: ResolvedRunModels) => ({
+    [models.main.key]: models.main.config.pricing,
+    [models.fast.key]: models.fast.config.pricing,
+});
+
 /** Estimates the cost of a run from its token usage and the prices of its models. */
 export const estimateRunCost = (budget: Budget, models: ResolvedRunModels) =>
-    estimateCost(budget.usageByModel, {
-        [models.main.key]: models.main.config.pricing,
-        [models.fast.key]: models.fast.config.pricing,
-    });
+    estimateCost(budget.usageByModel, getModelPricing(models));

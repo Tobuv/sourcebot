@@ -11,11 +11,13 @@ import type { CustomEditor, LanguageModelInfo, SearchScope } from "@/features/de
 import { getAllMentionElements, resetEditor, slateContentToString } from "@/features/deepSearch/message/utils";
 import { RepositoryQuery, SearchContextQuery } from "@/lib/types";
 import { cn } from "@/lib/utils";
-import type { Mention } from "../types";
+import type { DeepSearchMode, Mention } from "../types";
+import { DeepModeToggle } from "./deepModeToggle";
 
 export type ComposerSubmission = {
     question: string;
     mentions: Mention[];
+    mode: DeepSearchMode;
 };
 
 interface DeepSearchComposerProps {
@@ -36,6 +38,10 @@ interface DeepSearchComposerProps {
     isDisabled?: boolean;
     suggestionsPlacement?: "top-start" | "bottom-start";
     className?: string;
+    /** Whether the viewer may ask in deep mode; the toggle is hidden otherwise. */
+    canUseDeepMode?: boolean;
+    /** The mode the toggle starts in (e.g. the mode of the previous question). */
+    initialMode?: DeepSearchMode;
 }
 
 const toMentions = (children: Descendant[]): Mention[] =>
@@ -59,20 +65,24 @@ export const DeepSearchComposer = ({
     isDisabled = false,
     suggestionsPlacement = "bottom-start",
     className,
+    canUseDeepMode = false,
+    initialMode = 'standard',
 }: DeepSearchComposerProps) => {
     const [isContextSelectorOpen, setIsContextSelectorOpen] = useState(false);
+    const [deepMode, setDeepMode] = useState(initialMode === 'deep');
     const noModels = languageModels.length === 0;
+    const mode: DeepSearchMode = canUseDeepMode && deepMode ? 'deep' : 'standard';
 
     const handleSubmit = useCallback(async (children: Descendant[], editor: CustomEditor) => {
         const question = slateContentToString(children).trim();
         if (!question) {
             return;
         }
-        const accepted = await onSubmit({ question, mentions: toMentions(children) });
+        const accepted = await onSubmit({ question, mentions: toMentions(children), mode });
         if (accepted) {
             resetEditor(editor);
         }
-    }, [onSubmit]);
+    }, [onSubmit, mode]);
 
     return (
         <div className={cn("w-full", className)}>
@@ -90,6 +100,13 @@ export const DeepSearchComposer = ({
                         languageModels={languageModels}
                         selectedSearchScopes={selectedSearchScopes}
                         searchContexts={searchContexts}
+                        actions={canUseDeepMode ? (
+                            <DeepModeToggle
+                                pressed={deepMode}
+                                onPressedChange={setDeepMode}
+                                disabled={isDisabled || isSubmitting}
+                            />
+                        ) : undefined}
                     />
                     {showToolbar && (
                         <>

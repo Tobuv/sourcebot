@@ -12,6 +12,7 @@ import type { SkillInvocation } from "@/features/skills/skillUtils";
 import type { CodeFinderUITool } from "../codeFinder/types";
 import type { ReadConversationUITool } from "../conversationReader/types";
 import type { ReadArtifactUITool, RunAnalysisUITool } from "../analysis/types";
+import type { FanOutUITool } from "../fanout/types";
 
 const fileReferenceSchema = z.object({
     type: z.literal('file'),
@@ -62,6 +63,10 @@ export const sbChatMessageMetadataSchema = z.object({
     totalResponseTimeMs: z.number().optional(),
     /** Estimated cost of the run, one amount per currency (models without a price are left out). */
     estimatedCost: z.array(z.object({ currency: z.string(), amount: z.number() })).optional(),
+    /** Tokens used by batches of sub-tasks (fan_out), not included in the totals above. */
+    subtaskTokens: z.number().optional(),
+    /** Estimated cost of the batches of sub-tasks. */
+    subtaskEstimatedCost: z.array(z.object({ currency: z.string(), amount: z.number() })).optional(),
     feedback: z.array(z.object({
         type: z.enum(['like', 'dislike']),
         timestamp: z.string(), // ISO date string
@@ -81,6 +86,7 @@ export type SBChatMessageToolTypes = {
     read_conversation: ReadConversationUITool;
     run_analysis: RunAnalysisUITool;
     read_artifact: ReadArtifactUITool;
+    fan_out: FanOutUITool;
 };
 
 export type SBChatMessageDataParts = {

@@ -4,6 +4,8 @@ import {
     addQuestionRequestSchema,
     conversationSchema,
     createConversationRequestSchema,
+    fanoutApprovalRequestSchema,
+    fanoutApprovalResponseSchema,
     listConversationsQuerySchema,
     listConversationsResponseSchema,
 } from '@/features/deepSearch/schemas';
@@ -105,6 +107,24 @@ export const registerDeepSearchPaths = (registry: OpenAPIRegistry) => {
         request: { params: conversationIdParams },
         responses: {
             200: { description: 'Number of questions canceled.', content: json(z.object({ canceled: z.number() })) },
+        },
+    });
+
+    registry.registerPath({
+        method: 'post',
+        path: '/api/v1/deepsearch/conversations/{conversationId}/approval',
+        operationId: 'approveDeepSearchBatch',
+        tags: [deepSearchTag.name],
+        summary: 'Approve or decline a batch of sub-tasks',
+        description: 'In deep mode the agent can run a batch of sub-tasks, one per item (e.g. per repository). A large batch first runs a few pilot items, then the question pauses in the AWAITING_APPROVAL state: the question\'s `fanout` field shows the pilot\'s results and the estimated tokens, cost, time and quota of the remaining items. Decide here whether to run them. Without a decision within 24 hours the batch is declined. Only the owner of the conversation can decide.',
+        request: { params: conversationIdParams, body: { required: true, content: json(fanoutApprovalRequestSchema) } },
+        responses: {
+            200: { description: 'The decision was recorded; the question continues.', content: json(fanoutApprovalResponseSchema) },
+            400: error('Invalid request body (e.g. `adjust` without a comment).'),
+            403: error('Not the owner of the conversation, or no permission to use deep mode.'),
+            404: error('Conversation not found.'),
+            409: error('Nothing in the conversation is waiting for approval (DEEPSEARCH_NO_PENDING_APPROVAL).'),
+            429: error('The remaining items do not fit in your quota (DEEPSEARCH_ENTITLEMENT_EXCEEDED).'),
         },
     });
 

@@ -763,6 +763,36 @@ enum DeepSearchQuestionState {
   COMPLETED
   ERROR
   CANCELED
+  /// The agent is paused until a batch of sub-tasks (fan_out) finishes.
+  WAITING
+  /// The agent is paused until the user approves a batch of sub-tasks.
+  AWAITING_APPROVAL
+}
+
+enum DeepSearchQuestionMode {
+  STANDARD
+  /// Longer research with a larger budget, batches of sub-agents (fan_out) and approval checkpoints.
+  DEEP
+}
+
+enum DeepSearchFanoutBatchState {
+  /// The first few items run so that the user can review them before the rest.
+  PILOT
+  AWAITING_APPROVAL
+  RUNNING
+  COMPLETED
+  /// The user chose not to run the rest of the batch.
+  DECLINED
+  CANCELED
+}
+
+enum DeepSearchFanoutItemState {
+  PENDING
+  RUNNING
+  DONE
+  FAILED
+  /// Not run: the batch was declined, canceled or ran out of time.
+  SKIPPED
 }
 
 enum DeepSearchGuidanceScope {
@@ -842,6 +872,7 @@ model DeepSearchQuestion {
   mentions Json   @default("[]")
 
   state        DeepSearchQuestionState @default(QUEUED)
+  mode         DeepSearchQuestionMode  @default(STANDARD)
   errorCode    String?
   errorMessage String?
   retryAfter   DateTime?
@@ -870,7 +901,13 @@ model DeepSearchQuestion {
   /// The user who asked the question. Used for usage accounting.
   askedById String?
 
-  artifacts DeepSearchArtifact[]
+  /// Time the agent spent researching (excluding pauses), counted towards the duration limit.
+  activeDurationMs Int @default(0)
+  /// How often the run was resumed after being interrupted (e.g. by a restart).
+  resumeCount      Int @default(0)
+
+  artifacts     DeepSearchArtifact[]
+  fanoutBatches DeepSearchFanoutBatch[]
 
   createdAt  DateTime  @default(now())
   updatedAt  DateTime  @updatedAt
@@ -899,6 +936,81 @@ model DeepSearchArtifact {
   @@index([questionId])
 }
 
+/// A batch of sub-tasks started by the `fan_out` tool: one sub-agent per item
+/// (e.g. per repository), run in the background while the question waits.
+model DeepSearchFanoutBatch {
+  id String @id @default(cuid())
+
+  question   DeepSearchQuestion @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  questionId String
+
+  /// The id of the fan_out tool call the batch answers.
+  toolCallId  String
+  description String
+  /// What each item does: task, output fields, tools, limits.
+  spec        Json
+
+  state DeepSearchFanoutBatchState
+
+  totalItems    Int
+  /// Items that finished (successfully or not).
+  finishedItems Int @default(0)
+  failedItems   Int @default(0)
+  /// Number of items run before asking for approval (0 when no approval is needed).
+  pilotItems    Int @default(0)
+
+  inputTokens       Int  @default(0)
+  cachedInputTokens Int  @default(0)
+  outputTokens      Int  @default(0)
+  usageByModel      Json?
+
+  /// The user's decision on the pilot: { action, comment, userId, at }.
+  decision Json?
+  /// Exported result files (artifact ids).
+  artifactIds String[] @default([])
+
+  items DeepSearchFanoutItem[]
+
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+  startedAt  DateTime?
+  finishedAt DateTime?
+
+  @@unique([questionId, toolCallId])
+}
+
+model DeepSearchFanoutItem {
+  id String @id @default(cuid())
+
+  batch   DeepSearchFanoutBatch @relation(fields: [batchId], references: [id], onDelete: Cascade)
+  batchId String
+
+  /// 0-based position in the batch.
+  index Int
+  /// The item's id as given to fan_out (defaults to its index).
+  key   String
+  /// The repository the item's sub-agent is limited to, if any.
+  repo  String?
+  input Json
+
+  state  DeepSearchFanoutItemState @default(PENDING)
+  /// The structured output of the sub-agent: { status, output, evidence, notes }.
+  result Json?
+  error  String?
+
+  attempts          Int @default(0)
+  stepCount         Int @default(0)
+  inputTokens       Int @default(0)
+  cachedInputTokens Int @default(0)
+  outputTokens      Int @default(0)
+
+  startedAt  DateTime?
+  finishedAt DateTime?
+
+  @@unique([batchId, index])
+  @@index([batchId, state])
+}
+
 /// AGENTS.md-style guidance injected into every Deep Search run.
 model DeepSearchGuidance {
   id String @id @default(cuid())
@@ -913,6 +1025,14 @@ model DeepSearchGuidance {
   userId String?
 
   content String
+
+  /// Optional repository location to load `AGENTS.md` and skills (`skills/<name>/SKILL.md`
+  /// or `.agents/skills/<name>/SKILL.md`) from, in addition to `content`.
+  sourceRepo String?
+  /// Directory in the repository (defaults to the root).
+  sourcePath String?
+  /// Branch, tag or commit (defaults to the default branch).
+  sourceRef  String?
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -970,6 +1090,8 @@ model DeepSearchPermissionOverride {
 
   canRead  Boolean?
   canWrite Boolean?
+  /// Whether the user may use deep mode (long runs, fan_out batches).
+  canDeep  Boolean?
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt

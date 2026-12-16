@@ -15,8 +15,11 @@ export const orgMetadataSchema = z.object({
         rolePermissions: z.record(z.string(), z.object({
             read: z.boolean(),
             write: z.boolean(),
+            /** Deep mode: long runs and fan_out batches. */
+            deep: z.boolean().optional(),
         })).optional(),
         codeFinderUsageWeight: z.number().optional(),
+        fanoutItemUsageWeight: z.number().optional(),
     }).optional(),
 })
 

@@ -9,7 +9,7 @@ import { cn } from "@/lib/utils";
 import { useIsMac } from "@/hooks/useIsMac";
 import { computePosition, flip, offset, shift, VirtualElement } from "@floating-ui/react";
 import { ArrowUp, Loader2, SparklesIcon, StopCircleIcon } from "lucide-react";
-import { Fragment, KeyboardEvent, memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, KeyboardEvent, memo, ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useHotkeys } from "react-hotkeys-hook";
 import { Descendant, insertText } from "slate";
 import { Editable, ReactEditor, RenderElementProps, RenderLeafProps, useFocused, useSelected, useSlate } from "slate-react";
@@ -34,6 +34,8 @@ interface ChatBoxProps {
     languageModels: LanguageModelInfo[];
     selectedSearchScopes: SearchScope[];
     searchContexts: SearchContextQuery[];
+    /** Rendered before the submit button (e.g. options of the next question). */
+    actions?: ReactNode;
 }
 
 const ChatBoxComponent = ({
@@ -47,6 +49,7 @@ const ChatBoxComponent = ({
     languageModels,
     selectedSearchScopes,
     searchContexts,
+    actions,
 }: ChatBoxProps) => {
     const suggestionsBoxRef = useRef<HTMLDivElement>(null);
     const [index, setIndex] = useState(0);
@@ -303,6 +306,7 @@ const ChatBoxComponent = ({
                 readOnly={isDisabled}
             />
             <div className="ml-auto z-10 flex items-center gap-1">
+                {!isGenerating && actions}
                 {isRedirecting ? (
                     <Button
                         variant="default"

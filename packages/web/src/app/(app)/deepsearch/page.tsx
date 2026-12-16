@@ -45,14 +45,14 @@ export default async function Page() {
                         </h1>
                         <p className="text-sm text-muted-foreground">{t('subtitle')}</p>
                     </div>
-                    {notice ? <DeepSearchNotice {...notice} /> : <DeepSearchHome canWrite={access.write} usage={access.usage} />}
+                    {notice ? <DeepSearchNotice {...notice} /> : <DeepSearchHome canWrite={access.write} canUseDeepMode={access.deep} usage={access.usage} />}
                 </div>
             </div>
         </div>
     );
 }
 
-const DeepSearchHome = async ({ canWrite, usage }: { canWrite: boolean, usage?: EntitlementUsage }) => {
+const DeepSearchHome = async ({ canWrite, canUseDeepMode, usage }: { canWrite: boolean, canUseDeepMode: boolean, usage?: EntitlementUsage }) => {
     const [languageModels, repos, searchContexts, history, defaultSearchScopes] = await Promise.all([
         getConfiguredLanguageModelsInfo(),
         getRepos(),
@@ -77,6 +77,7 @@ const DeepSearchHome = async ({ canWrite, usage }: { canWrite: boolean, usage?: 
                 repos={repos.filter((repo) => repo.indexedAt !== undefined)}
                 searchContexts={searchContexts}
                 canWrite={canWrite}
+                canUseDeepMode={canUseDeepMode}
                 usage={usage}
                 defaultSearchScopes={isServiceError(defaultSearchScopes) ? undefined : defaultSearchScopes}
             />

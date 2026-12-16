@@ -7,6 +7,7 @@ import { Budget } from "./budget";
 import type { RunContext } from "./context";
 import { SourceLedger } from "./ledger";
 import { createReadConversationTool, formatConversation, runReadConversation } from "./readConversation";
+import { MAX_TOOL_OUTPUT_CHARS } from "../constants";
 import { ContextTracker } from "./contextTracker";
 
 vi.mock('server-only', () => ({ default: vi.fn() }));
@@ -47,6 +48,7 @@ const conversation: ConversationResponse = {
             index: 0,
             question: 'Where is main?',
             mentions: [],
+            mode: 'standard',
             state: 'COMPLETED',
             answer: 'In `cmd/main.go`.',
             sources: [
@@ -64,6 +66,7 @@ const conversation: ConversationResponse = {
             index: 1,
             question: 'And the tests?',
             mentions: [],
+            mode: 'standard',
             state: 'ERROR',
             error: { code: 'ERROR_INTERNAL', message: 'Model unavailable' },
             sources: [],
@@ -149,5 +152,28 @@ describe('formatConversation', () => {
     it('truncates long answers', () => {
         const long = { ...conversation, questions: [{ ...conversation.questions[0], answer: 'x'.repeat(7_000) }] };
         expect(formatConversation(long)).toContain('answer truncated, 1000 more characters');
+    });
+
+    it('keeps the most recent turns of long conversations', () => {
+        const questions = Array.from({ length: 6 }, (_, index) => ({
+            ...conversation.questions[0],
+            id: `q-${index}`,
+            index,
+            question: `Question number ${index + 1}`,
+            answer: `answer-${index + 1} ` + 'y'.repeat(5_000),
+        }));
+        const output = formatConversation({ ...conversation, questions });
+        // The last turns are kept in full; the earliest are listed by their question.
+        expect(output).toContain('answer-6 ');
+        expect(output).toContain('answer-5 ');
+        expect(output).not.toContain('answer-1 ');
+        expect(output).toContain('<omitted_turns>');
+        expect(output).toContain('- 1. Question number 1');
+        expect(output.length).toBeLessThan(MAX_TOOL_OUTPUT_CHARS);
+        expect(output.trim().endsWith('read a file yourself before citing it.')).toBe(true);
+    });
+
+    it('does not omit anything from short conversations', () => {
+        expect(formatConversation(conversation)).not.toContain('<omitted_turns>');
     });
 });

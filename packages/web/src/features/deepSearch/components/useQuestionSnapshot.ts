@@ -3,10 +3,12 @@
 import { useEffect, useRef, useState } from "react";
 import type { QuestionSnapshot } from "../types";
 import { getQuestionStreamUrl } from "../client";
+import { TERMINAL_QUESTION_STATES } from "../constants";
 
-export const TERMINAL_QUESTION_STATES: ReadonlyArray<QuestionSnapshot['state']> = ['COMPLETED', 'ERROR', 'CANCELED'];
+const TERMINAL_STATES: ReadonlyArray<QuestionSnapshot['state']> = TERMINAL_QUESTION_STATES;
 
-export const isActiveQuestionState = (state: QuestionSnapshot['state']) => !TERMINAL_QUESTION_STATES.includes(state);
+/** Whether a question has not finished yet (queued, researching or paused). */
+export const isActiveQuestionState = (state: QuestionSnapshot['state']) => !TERMINAL_STATES.includes(state);
 
 /**
  * Subscribes to the progress of a question that is being researched. The

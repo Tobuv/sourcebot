@@ -2,7 +2,7 @@ import { describe, expect, test } from 'vitest';
 import { markdownToMrkdwn, truncateMrkdwn } from './mrkdwn';
 import { signSlackRequest, verifySlackSignature } from './signature';
 import { stripMention } from './text';
-import { formatSlackAnswer, MAX_SLACK_ANSWER_LENGTH } from './format';
+import { formatSlackAnswer, formatSlackApprovalRequest, MAX_SLACK_ANSWER_LENGTH } from './format';
 
 describe('verifySlackSignature', () => {
     const secret = 'shhh';
@@ -105,5 +105,30 @@ describe('formatSlackAnswer', () => {
     test('reports failures and cancellations', () => {
         expect(formatSlackAnswer({ ...base, state: 'ERROR', errorMessage: 'quota' })).toContain(':warning: The research failed: quota');
         expect(formatSlackAnswer({ ...base, state: 'CANCELED' })).toContain('canceled');
+    });
+});
+
+describe('formatSlackApprovalRequest', () => {
+    test('links to the pilot results with the estimate of the rest', () => {
+        const text = formatSlackApprovalRequest({
+            conversationUrl: 'https://code.example.com/deepsearch/c1',
+            description: 'Check GMV',
+            pilotItems: 5,
+            totalItems: 120,
+            estimate: { remainingItems: 115, tokensPerItem: 30_000, tokens: 3_450_000, cost: [{ currency: 'USD', amount: 0.5 }], durationMs: 25 * 60_000, quota: 5.75 },
+        });
+        expect(text).toContain('a pilot of 5 of the 120 items of "Check GMV"');
+        expect(text).toContain('the remaining 115 (about 3,450,000 tokens, 0.50 USD, 25 min)');
+        expect(text).toContain('<https://code.example.com/deepsearch/c1|Review the pilot\'s results and decide>');
+    });
+
+    test('works without an estimate', () => {
+        const text = formatSlackApprovalRequest({ conversationUrl: 'https://x/deepsearch/c1', description: 'd', pilotItems: 5, totalItems: 20 });
+        expect(text).toContain('the remaining 15.');
+    });
+
+    test('asks to approve a batch that has not run yet', () => {
+        const text = formatSlackApprovalRequest({ conversationUrl: 'https://x/deepsearch/c1', description: 'Check GMV', pilotItems: 0, totalItems: 3 });
+        expect(text).toContain('waits for your approval to run a batch of 3 items, "Check GMV".');
     });
 });

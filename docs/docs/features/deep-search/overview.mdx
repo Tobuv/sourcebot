@@ -17,13 +17,14 @@ Deep Search **uses a language model provider you configure**, so you control whe
 
 ## How it works
 
-- **Runs in the background.** A question keeps running if you close the page. Open the conversation again to see the progress, or stop the research at any time; the progress made so far is kept.
+- **Runs in the background.** A question keeps running if you close the page. Open the conversation again to see the progress, or stop the research at any time; the progress made so far is kept. If Sourcebot restarts while a question runs, the question continues from its last step.
 - **Runs as you.** The agent only reads repositories you have access to.
 - **Shows its work.** Each answer lists the searches the agent performed and the files it examined, and the details panel shows every step of the research.
 - **Follow-up questions.** Ask follow-up questions in the same conversation; the agent keeps the earlier questions and answers as context.
 - **Builds on earlier research.** Paste the link of another Deep Search conversation (or a share link) into a question and the agent reads it. It only sees conversations you can open, and verifies the claims it relies on.
 - **Scope.** Limit a question to specific repositories or search contexts, and `@`-mention files to point the agent at them. Repositories you recently committed to are suggested first. You can set [default search scopes](#preferences) for new conversations.
-- **Budget.** Each question is limited in steps, tokens and time (see the `DEEPSEARCH_*` [environment variables](/docs/configuration/environment-variables#deep-search-environment-variables)). Close to the limit, the agent stops researching and answers with what it found.
+- **Large scopes.** Questions can cover hundreds of repositories. Searches report when their results were truncated or repositories were skipped, and the agent states what it covered instead of claiming completeness.
+- **Budget.** Each question is limited in steps, tokens and time (see the `DEEPSEARCH_*` [environment variables](/docs/configuration/environment-variables#deep-search-environment-variables)). Close to the limit, the agent stops researching and answers with what it found. [Deep mode](/docs/features/deep-search/deep-mode) gives a question a much larger budget.
 
 ## Tools of the agent
 
@@ -31,11 +32,13 @@ Besides the code search and navigation tools also offered by the [MCP server](/d
 
 - **Delegate to Code Finder.** A fast sub-agent that locates code in one repository (several searches and file reads) and reports the relevant files and line ranges. The agent uses it to keep its own context focused, often for several repositories in parallel. Code Finder uses the language model marked `deepSearchRole: "fast"`, if any.
 - **Run batch analyses.** For questions about many files or matches (inventories, counts, comparisons), the agent writes JavaScript that runs in a sandbox and can export CSV, JSON, SVG and other files. See [Batch analysis and exported files](/docs/features/deep-search/analysis).
+- **Run sub-tasks (deep mode).** For questions that need a judgment on each of many repositories, the agent runs a batch of sub-agents, one per item, and collects their findings in a table. Large batches first run a pilot and wait for your approval. See [Deep mode and sub-tasks](/docs/features/deep-search/deep-mode).
+- **Load skills.** Reusable instructions for recurring tasks, loaded automatically when a question matches them or when you type `/name`. See [Skills](/docs/features/deep-search/skills).
 - **Use your MCP servers.** Tools of [MCP servers you connect](/docs/features/deep-search/mcp-servers) are available to the agent.
 
 ## Guidance
 
-Give the agent standing instructions, such as conventions, terminology or where to look first, at three levels: global, workspace and personal. See [Guidance](/docs/features/deep-search/guidance).
+Give the agent standing instructions, such as conventions, terminology or where to look first, at three levels: global, workspace and personal. Each level can also be loaded from an `AGENTS.md` file and skills in a repository. See [Guidance](/docs/features/deep-search/guidance).
 
 ## Preferences
 

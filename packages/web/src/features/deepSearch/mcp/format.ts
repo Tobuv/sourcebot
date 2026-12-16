@@ -9,6 +9,28 @@ const MAX_FILES_LISTED = 30;
 
 export const isQuestionFinished = (state: Question['state']) => state === 'COMPLETED' || state === 'ERROR' || state === 'CANCELED';
 
+/** Whether waiting for a question is pointless: it finished, or it waits for the owner. */
+export const isQuestionSettled = (state: Question['state']) => isQuestionFinished(state) || state === 'AWAITING_APPROVAL';
+
+/** The batches of sub-tasks of a paused question, e.g. ` ("Check X": 40 of 120 items done)`. */
+const describeBatches = (question: Question) => {
+    const batches = question.fanout ?? [];
+    if (batches.length === 0) {
+        return '';
+    }
+    return ` (${batches.map((batch) => {
+        if (batch.state !== 'AWAITING_APPROVAL') {
+            return `"${batch.description}": ${batch.finishedItems} of ${batch.totalItems} items done`;
+        }
+        const estimate = batch.pilot?.estimate;
+        const cost = estimate?.cost.map(({ currency, amount }) => `${amount.toFixed(2)} ${currency}`).join(' + ');
+        const ran = batch.pilotItems > 0 ? `a pilot of ${batch.finishedItems} of ${batch.totalItems} items ran` : `${batch.totalItems} items, none run yet`;
+        return `"${batch.description}": ${ran}${estimate && estimate.tokensPerItem > 0
+            ? `; the remaining ${estimate.remainingItems} items need about ${estimate.tokens} tokens${cost ? ` (${cost})` : ''} and ${Math.max(1, Math.round(estimate.durationMs / 60_000))} minute(s)`
+            : ''}`;
+    }).join('; ')})`;
+};
+
 /** Origin of the app (e.g. `https://sourcebot.example.com`), derived from a conversation URL. */
 const getBaseUrl = (conversationUrl: string) => {
     try {
@@ -47,6 +69,10 @@ export const formatQuestionForMcp = (question: Question, conversationUrl: string
         parts.push(`The research failed${question.error ? `: ${question.error.message}` : '.'}`);
     } else if (question.state === 'CANCELED') {
         parts.push('The research was canceled before it finished.');
+    } else if (question.state === 'AWAITING_APPROVAL') {
+        parts.push(`The research is paused (${question.stepCount} step(s) so far): it waits for its owner to approve the next batch of sub-tasks${describeBatches(question)} in the web app (${conversationUrl}).`);
+    } else if (question.state === 'WAITING') {
+        parts.push(`The research is in progress (${question.stepCount} step(s) so far): it waits for a batch of sub-tasks running in the background${describeBatches(question)}.`);
     } else {
         parts.push(`The research is still ${question.state === 'QUEUED' ? 'queued' : `in progress (${question.stepCount} step(s) so far)`}.`);
     }
@@ -77,7 +103,9 @@ export const formatDeepSearchResult = (conversation: ConversationResponse) => {
     }
     const footer = isQuestionFinished(question.state)
         ? `To ask a follow-up question, call \`deepsearch\` again with \`conversation\` set to "${conversation.id}".`
-        : `Deep Search keeps researching in the background (usually a few minutes). Call \`deepsearch_read\` with \`conversation\` set to "${conversation.id}" later to get the answer, or open the URL.`;
+        : question.state === 'AWAITING_APPROVAL'
+            ? `The research does not continue until its owner approves the next step at ${conversation.url}. Afterwards, call \`deepsearch_read\` with \`conversation\` set to "${conversation.id}" to get the answer.`
+            : `Deep Search keeps researching in the background (${question.mode === 'deep' ? 'deep mode can take up to a few hours' : 'usually a few minutes'}). Call \`deepsearch_read\` with \`conversation\` set to "${conversation.id}" later to get the answer, or open the URL.`;
     return [
         formatHeader(conversation),
         `State: ${question.state}`,

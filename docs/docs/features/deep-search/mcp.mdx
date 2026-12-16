@@ -33,8 +33,11 @@ Asks Deep Search a question, in a new conversation or as a follow-up in an exist
 | `conversation` | no | The id or URL of one of your conversations to ask a follow-up question in. |
 | `repos` | no | Repositories to limit a new conversation to (e.g. `github.com/org/repo`). Defaults to every repository you can access. |
 | `wait` | no | Whether to wait for the answer (default: `true`). |
+| `mode` | no | `standard` (default) or `deep`: a much larger budget and batches of sub-tasks, for questions that need a judgment on each of many repositories. Requires the deep mode permission. See [Deep mode](/docs/features/deep-search/deep-mode). |
 
 The answer is returned as Markdown in which citations are links to the code. Questions use the language model of your most recent conversation (or the configured default) and count towards your quota like questions asked in the app.
+
+A question in deep mode can pause until its owner approves a large batch of sub-tasks. The tool then returns the link to the conversation, where the owner decides; call `deepsearch_read` afterwards to get the answer.
 
 ### `deepsearch_read`
 

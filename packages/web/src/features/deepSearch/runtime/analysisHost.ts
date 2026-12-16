@@ -9,6 +9,9 @@ import { DEEPSEARCH_AGENT_SOURCE } from "../constants";
 import type { HostFunction } from "../sandbox/sandbox";
 import type { RunContext } from "./context";
 import { checkRepoScope } from "./toolMiddleware";
+import { describeIncompleteSearch, searchAllRepos, type SearchMatchFile } from "./searchAll";
+
+export type { SearchMatchFile } from "./searchAll";
 
 /** Limits of the host API. */
 export const ANALYSIS_LIMITS = {
@@ -18,16 +21,12 @@ export const ANALYSIS_LIMITS = {
     maxCommits: 1_000,
     maxSymbolResults: 2_000,
     maxRepos: 10_000,
+    /** Matches `sb.searchAll` collects by default / at most. */
+    defaultSearchAllMatches: 20_000,
+    maxSearchAllMatches: 50_000,
 };
 
 const TOOL_PREFIX = 'run_analysis';
-
-export type SearchMatchFile = {
-    repo: string;
-    path: string;
-    language: string;
-    matches: { line: number, text: string }[];
-};
 
 class HostError extends Error { }
 
@@ -80,7 +79,46 @@ export const toMatchLines = (chunks: { content: string, contentStart: { lineNumb
  * The `sb` API available to analysis code. Every call runs as the asking user,
  * is restricted to the run's search scope and is recorded in the run's sources.
  */
-export const createAnalysisHost = (ctx: RunContext, { onArtifact }: { onArtifact: (artifact: ArtifactInfo) => void }): Record<string, HostFunction> => {
+export const createAnalysisHost = (ctx: RunContext, {
+    onArtifact,
+    onWarning = () => { },
+}: {
+    onArtifact: (artifact: ArtifactInfo) => void,
+    /** Reports something the analysis code should know about, e.g. an incomplete search. */
+    onWarning?: (warning: string) => void,
+}): Record<string, HostFunction> => {
+    /** Runs a search restricted to `repos` (the whole scope when empty). */
+    const runSearch = async (queryString: string, repos: string[], limit: number, options: Record<string, unknown>) => {
+        const scoped = repos.length > 0 ? repos : ctx.scopeRepos;
+        const response = await search({
+            queryType: 'string',
+            query: scoped.length > 0 ? `(${queryString}) reposet:${scoped.join(',')}` : queryString,
+            options: {
+                matches: limit,
+                contextLines: 0,
+                isRegexEnabled: options.regex !== false,
+                isCaseSensitivityEnabled: options.caseSensitive === true,
+            },
+            source: DEEPSEARCH_AGENT_SOURCE,
+        });
+        if (isServiceError(response)) {
+            throw new HostError(response.message);
+        }
+        const files: SearchMatchFile[] = response.files.map((file) => ({
+            repo: file.repository,
+            path: file.fileName.text,
+            language: file.language,
+            matches: toMatchLines(file.chunks),
+        }));
+        return {
+            files,
+            matchCount: response.stats.actualMatchCount,
+            totalMatchCount: response.stats.totalMatchCount,
+            // A crashed index shard means some files were not searched.
+            complete: response.isSearchExhaustive && response.stats.crashes === 0,
+        };
+    };
+
     const findSymbols = async (kind: 'findReferences' | 'findDefinitions', [symbol, rawOptions]: unknown[]) => {
         const symbolName = asString(symbol, 'symbol');
         const options = asOptions(rawOptions);
@@ -123,34 +161,49 @@ export const createAnalysisHost = (ctx: RunContext, { onArtifact }: { onArtifact
             const options = asOptions(rawOptions);
             const limit = clampLimit(options.limit, ANALYSIS_LIMITS.defaultSearchMatches, ANALYSIS_LIMITS.maxSearchMatches);
             const queryString = asString(query, 'query');
-            const scopedQuery = ctx.scopeRepos.length > 0 ? `(${queryString}) reposet:${ctx.scopeRepos.join(',')}` : queryString;
-            const response = await search({
-                queryType: 'string',
-                query: scopedQuery,
-                options: {
-                    matches: limit,
-                    contextLines: 0,
-                    isRegexEnabled: options.regex !== false,
-                    isCaseSensitivityEnabled: options.caseSensitive === true,
-                },
-                source: DEEPSEARCH_AGENT_SOURCE,
-            });
-            if (isServiceError(response)) {
-                throw new HostError(response.message);
-            }
-                const files: SearchMatchFile[] = response.files.map((file) => ({
-                repo: file.repository,
-                path: file.fileName.text,
-                language: file.language,
-                matches: toMatchLines(file.chunks),
-            }));
+            const result = await runSearch(queryString, [], limit, options);
             ctx.ledger.addSearch({
                 tool: `${TOOL_PREFIX}.search`,
                 query: queryString,
-                resultCount: response.stats.actualMatchCount,
-                resultRepos: [...new Set(files.map((file) => file.repo))],
+                resultCount: result.matchCount,
+                resultRepos: [...new Set(result.files.map((file) => file.repo))],
             });
-            return files;
+            if (!result.complete) {
+                onWarning(`sb.search(${JSON.stringify(queryString)}) is incomplete: it returned ${result.matchCount} of ${result.totalMatchCount > result.matchCount ? result.totalMatchCount : 'more'} matches. Use sb.searchAll to collect every match, or narrow the query.`);
+            }
+            return result.files;
+        },
+
+        searchAll: async ([query, rawOptions]) => {
+            const options = asOptions(rawOptions);
+            const maxMatches = clampLimit(options.maxMatches, ANALYSIS_LIMITS.defaultSearchAllMatches, ANALYSIS_LIMITS.maxSearchAllMatches);
+            const queryString = asString(query, 'query');
+            const result = await searchAllRepos({
+                listRepos: async () => {
+                    if (ctx.scopeRepos.length > 0) {
+                        return ctx.scopeRepos;
+                    }
+                    const repos = await getRepos();
+                    if (isServiceError(repos)) {
+                        throw new HostError(repos.message);
+                    }
+                    return repos.filter((repo) => repo.indexedAt !== undefined).map((repo) => repo.repoName);
+                },
+                searchBatch: (repos, limit) => runSearch(queryString, repos, limit, options),
+                perCallLimit: ANALYSIS_LIMITS.maxSearchMatches,
+                maxMatches,
+                signal: ctx.abortSignal,
+            });
+            ctx.ledger.addSearch({
+                tool: `${TOOL_PREFIX}.searchAll`,
+                query: queryString,
+                resultCount: result.matchCount,
+                resultRepos: [...new Set(result.files.map((file) => file.repo))],
+            });
+            if (!result.complete) {
+                onWarning(`sb.searchAll(${JSON.stringify(queryString)}) is incomplete: ${describeIncompleteSearch(result)}.`);
+            }
+            return result;
         },
 
         readFile: async ([repo, path, ref]) => {

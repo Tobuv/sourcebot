@@ -8,6 +8,7 @@ import { __unsafePrisma } from "@/prisma";
 import { CODE_FINDER_TOOL_NAME, codeFinderInputSchema, type CodeFinderMetadata } from "../codeFinder/types";
 import { runStandaloneCodeFinder } from "../codeFinder/standalone.server";
 import { parseConversationRef } from "../conversationReader/types";
+import { deepSearchModes } from "../types";
 import { addQuestion, createConversation, getConversation, listConversations } from "../service";
 import { formatConversationForMcp, formatConversationListForMcp, formatDeepSearchResult } from "./format";
 import { waitForQuestion } from "./wait";
@@ -44,6 +45,7 @@ const deepSearchInputSchema = z.object({
     conversation: z.string().optional().describe("Ask a follow-up question in an existing conversation of yours: its id or URL (as returned by a previous `deepsearch` call). Omit to start a new conversation."),
     repos: z.array(z.string()).optional().describe("Repositories to limit a new conversation to (names as returned by list_repos, e.g. `github.com/org/repo`). Defaults to every repository you can access. Ignored for follow-ups."),
     wait: z.boolean().default(true).describe(`Whether to wait (up to about ${DEEPSEARCH_WAIT_MS / 1000} seconds) for the answer. When the research takes longer, the conversation id is returned and \`${DEEPSEARCH_READ_TOOL_NAME}\` gets the answer later.`),
+    mode: z.enum(deepSearchModes).default('standard').describe("`deep` gives the research a much larger budget (it can take up to a few hours) and lets it run a batch of sub-agents, e.g. one per repository, for questions that need a judgment on each of many repositories. Large batches wait for the user's approval in the web app. Use `deep` only when the user asks for it or a standard search cannot cover the scope; it requires the deep mode permission."),
 });
 
 export const deepSearchDefinition: ToolDefinition<typeof DEEPSEARCH_TOOL_NAME, typeof deepSearchInputSchema.shape, { conversationId: string, state: string }> = {
@@ -57,11 +59,11 @@ export const deepSearchDefinition: ToolDefinition<typeof DEEPSEARCH_TOOL_NAME, t
     inputSchema: deepSearchInputSchema,
     isReadOnly: false,
     isIdempotent: false,
-    execute: async ({ question, conversation: conversationRef, repos, wait }) => {
+    execute: async ({ question, conversation: conversationRef, repos, wait, mode }) => {
         const deadline = Date.now() + DEEPSEARCH_WAIT_MS;
         const started = conversationRef
-            ? unwrap(await addQuestion(resolveOwnConversationId(conversationRef), { question }, { source: 'mcp' }))
-            : unwrap(await createConversation({ question, repos }, { source: 'mcp' }));
+            ? unwrap(await addQuestion(resolveOwnConversationId(conversationRef), { question, mode }, { source: 'mcp' }))
+            : unwrap(await createConversation({ question, repos, mode }, { source: 'mcp' }));
 
         const latest = started.questions[started.questions.length - 1];
         if (wait && latest) {

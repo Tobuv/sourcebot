@@ -4,14 +4,14 @@ import { missingQueryParam, serviceErrorResponse } from "@/lib/serviceError";
 import { isServiceError } from "@/lib/utils";
 import { openQuestionStream } from "@/features/deepSearch/service";
 import { getLatestSnapshot } from "@/features/deepSearch/runtime/events";
-import { questionUpdatesChannel } from "@/features/deepSearch/constants";
+import { questionUpdatesChannel, TERMINAL_QUESTION_STATES } from "@/features/deepSearch/constants";
 import { createRedisConnection } from "@/features/deepSearch/redis.server";
 import type { QuestionSnapshot } from "@/features/deepSearch/types";
 
 export const dynamic = 'force-dynamic';
 
 const HEARTBEAT_INTERVAL_MS = 15_000;
-const TERMINAL_STATES = new Set<QuestionSnapshot['state']>(['COMPLETED', 'ERROR', 'CANCELED']);
+const TERMINAL_STATES = new Set<QuestionSnapshot['state']>(TERMINAL_QUESTION_STATES);
 
 /**
  * GET /api/v1/deepsearch/conversations/{id}/stream?questionId=...

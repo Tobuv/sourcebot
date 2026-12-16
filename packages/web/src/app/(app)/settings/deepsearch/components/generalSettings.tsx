@@ -29,12 +29,15 @@ export const GeneralSettings = ({ settings }: { settings: DeepSearchAdminData['s
     const t = useTranslations('deepSearchSettings');
     const { run, isPending } = useAdminAction();
 
-    const setRolePermission = (role: OrgRole, key: 'read' | 'write', value: boolean) => {
+    const setRolePermission = (role: OrgRole, key: 'read' | 'write' | 'deep', value: boolean) => {
         const current = settings.rolePermissions[role];
-        // Running Deep Searches requires being able to view them, and vice versa for revoking.
-        const next = key === 'write'
-            ? { read: value ? true : current.read, write: value }
-            : { read: value, write: value ? current.write : false };
+        // Each permission requires the previous one (deep mode → run → view):
+        // granting one grants those it needs, revoking one revokes those that need it.
+        const next = key === 'deep'
+            ? { read: value || current.read, write: value || current.write, deep: value }
+            : key === 'write'
+                ? { read: value || current.read, write: value, deep: value && current.deep }
+                : { read: value, write: value && current.write, deep: value && current.deep };
         void run(() => updateDeepSearchSettings({ rolePermissions: { [role]: next } }));
     };
 
@@ -65,6 +68,7 @@ export const GeneralSettings = ({ settings }: { settings: DeepSearchAdminData['s
                                 <TableHead>{t('role')}</TableHead>
                                 <TableHead className="text-center">{t('permissionRead')}</TableHead>
                                 <TableHead className="text-center">{t('permissionWrite')}</TableHead>
+                                <TableHead className="text-center">{t('permissionDeep')}</TableHead>
                             </TableRow>
                         </TableHeader>
                         <TableBody>
@@ -85,6 +89,14 @@ export const GeneralSettings = ({ settings }: { settings: DeepSearchAdminData['s
                                             disabled={isPending || !settings.enabled}
                                             onCheckedChange={(value) => setRolePermission(role, 'write', value)}
                                             aria-label={`${t(`roleName.${role}`)} ${t('permissionWrite')}`}
+                                        />
+                                    </TableCell>
+                                    <TableCell className="text-center">
+                                        <Switch
+                                            checked={settings.rolePermissions[role].deep}
+                                            disabled={isPending || !settings.enabled}
+                                            onCheckedChange={(value) => setRolePermission(role, 'deep', value)}
+                                            aria-label={`${t(`roleName.${role}`)} ${t('permissionDeep')}`}
                                         />
                                     </TableCell>
                                 </TableRow>
