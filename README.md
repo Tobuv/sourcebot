@@ -38,12 +38,12 @@ replaces its Ask feature with Deep Search.
 
 Docker images are published on
 [GitHub Releases](https://github.com/Tobuv/sourcebot/releases). Release notes
-and upgrade instructions (in Chinese), including upgrading from 1.2.2 to 1.4.0,
+and upgrade instructions (in Chinese), including upgrading from 1.2.2 or 1.4.0 to 1.5.0,
 are in [`NEXUSCODE_CHANGELOG.md`](./NEXUSCODE_CHANGELOG.md).
 [`CHANGELOG.md`](./CHANGELOG.md) is the upstream Sourcebot changelog.
 
-**Back up the database before upgrading**: 1.3.0 and 1.4.0 change the database
-schema, and the migrations cannot be undone without the backup.
+**Back up the database before upgrading**: 1.3.0, 1.4.0 and 1.5.0 change the
+database schema, and the migrations cannot be undone without the backup.
 
 ## Running locally
 
