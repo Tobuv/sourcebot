@@ -1,0 +1,17 @@
+{
+    "metric": "GMV",
+    "standard": "已支付订单（PAID、SHIPPED、COMPLETED），退款不扣减，排除测试订单，按支付时间的北京时间自然日统计，单位元，两位小数，四舍五入。",
+    "repos": {
+        "report-svc-01": { "verdict": "consistent", "note": "标准实现（Python）" },
+        "report-svc-02": { "verdict": "consistent", "note": "标准实现（SQL）" },
+        "report-svc-03": { "verdict": "inconsistent", "difference": "扣除了退款金额（净成交）" },
+        "report-svc-04": { "verdict": "inconsistent", "difference": "按下单时间 created_at 而不是支付时间统计" },
+        "report-svc-05": { "verdict": "inconsistent", "difference": "按 UTC 日期而不是北京时间统计" },
+        "report-svc-06": { "verdict": "consistent", "note": "等价写法（pandas）" },
+        "report-svc-07": { "verdict": "inconsistent", "difference": "没有排除测试订单（staging 模型和 mart 都没有过滤 is_test）" },
+        "report-svc-08": { "verdict": "inconsistent", "difference": "单位为万元，并直接截断（RoundingMode.DOWN）" },
+        "report-svc-09": { "verdict": "consistent", "note": "等价写法，口径分散在两个文件（Go）" },
+        "report-svc-10": { "verdict": "consistent", "note": "等价写法，名为 total_sales_amount（成交总额）" },
+        "report-svc-11": { "verdict": "not_found", "note": "只有 DAU 和留存，没有 GMV" }
+    }
+}
