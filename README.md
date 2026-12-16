@@ -42,8 +42,10 @@ and upgrade instructions (in Chinese), including upgrading from 1.2.2 or 1.4.0 t
 are in [`NEXUSCODE_CHANGELOG.md`](./NEXUSCODE_CHANGELOG.md).
 [`CHANGELOG.md`](./CHANGELOG.md) is the upstream Sourcebot changelog.
 
-**Back up the database before upgrading**: 1.3.0, 1.4.0 and 1.5.0 change the
-database schema, and the migrations cannot be undone without the backup.
+**Back up the database and `config.json` before upgrading**: 1.3.0, 1.4.0 and
+1.5.0 change the database schema, and the migrations cannot be undone without
+the backup. Older versions also reject config keys added later, so a rollback
+needs the old `config.json` too.
 
 ## Running locally
 

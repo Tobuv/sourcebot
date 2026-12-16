@@ -31,9 +31,10 @@ NexusCode 自己的版本记录（1.x）。同目录下的 `CHANGELOG.md` 是上
 在放 `docker-compose.prod.yml` 的目录里执行：
 
 ```bash
-# 1. 备份数据库（必做）
+# 1. 备份数据库和 config.json（必做）
 docker compose -f docker-compose.prod.yml exec postgres pg_dumpall -U postgres > nexuscode-backup-$(date +%Y%m%d).sql
 ls -lh nexuscode-backup-*.sql   # 确认备份文件不是空的
+cp config.json config.json.bak-$(date +%Y%m%d)   # 回退时要换回这份配置
 
 # 2. 校验并载入新镜像
 sha256sum -c nexuscode-1.5.0.tar.gz.sha256
@@ -78,15 +79,20 @@ docker compose -f docker-compose.prod.yml logs sourcebot 2>&1 | grep -E "Applyin
 - **Slack（可选）**：设置 `DEEPSEARCH_SLACK_BOT_TOKEN` 和 `DEEPSEARCH_SLACK_SIGNING_SECRET` 并取消 compose 文件里那两行的注释，详见文档 `features/deep-search/slack`。
 
 ### 回退
-迁移后的数据库旧版本不能直接使用，只能恢复升级前的备份。备份之后产生的数据（新的深度搜索会话等）会丢失。
+迁移后的数据库旧版本不能直接使用，只能恢复升级前的备份。备份之后产生的数据（新的深度搜索会话等）会丢失。config.json 也要换回升级前的那份：旧版本不认识新增的配置项（例如 `deepSearch`、`deepSearchRole`、`pricing`），会报 `Config file ... is invalid` 并不断重启。
 
 ```bash
 docker compose -f docker-compose.prod.yml down
 docker volume ls | grep postgres_data            # 找到数据库卷名，通常是 <目录名>_postgres_data
 docker volume rm <上一步找到的卷名>
 sed -i 's/image: nexuscode:1.5.0/image: nexuscode:1.2.2/' docker-compose.prod.yml   # 换成升级前的版本，例如 1.2.2 或 1.4.0
+cp config.json.bak-YYYYMMDD config.json            # 换回升级前备份的配置
 docker compose -f docker-compose.prod.yml up -d postgres
+# 新数据库要初始化几秒，等出现 accepting connections 再恢复，否则会因为连不上数据库而恢复失败
+until docker compose -f docker-compose.prod.yml exec -T postgres pg_isready -h 127.0.0.1 -U postgres; do sleep 2; done
 docker compose -f docker-compose.prod.yml exec -T postgres psql -U postgres < nexuscode-backup-YYYYMMDD.sql
+# 确认已恢复：应输出大于 0 的数字。如果报 relation "User" does not exist，说明没有恢复成功，不要启动，从第一条命令重新做
+docker compose -f docker-compose.prod.yml exec -T postgres psql -U postgres -Atc 'select count(*) from "User"'
 docker compose -f docker-compose.prod.yml up -d
 ```
 恢复时出现 `role "postgres" already exists` 属正常，可以忽略。
