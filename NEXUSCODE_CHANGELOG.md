@@ -4,13 +4,119 @@ NexusCode 自己的版本记录（1.x）。同目录下的 `CHANGELOG.md` 是上
 
 每个版本的 Docker 镜像包、校验文件和 `docker-compose.prod.yml` 见 [GitHub Releases](https://github.com/Tobuv/sourcebot/releases)。1.3.0 之前的版本说明也在那里。
 
-- [未发布](#未发布)
-- [从 1.2.2 或 1.4.0 升级到 1.5.0](#从-122-或-140-升级到-150)
+- [从 1.2.2、1.4.0 或 1.5.0 升级到 1.6.0](#从-122140-或-150-升级到-160)
+- [1.6.0 - 2026-12-18](#160---2026-12-18)
 - [1.5.0 - 2026-12-16](#150---2026-12-16)
 - [1.4.0 - 2026-12-12](#140---2026-12-12)
 - [1.3.0 - 2026-12-11](#130---2026-12-11)
 
-## 未发布
+## 从 1.2.2、1.4.0 或 1.5.0 升级到 1.6.0
+
+1.6.0 没有数据库迁移：从 1.5.0 升级只需换镜像，回退时换回 1.5.0 的镜像即可。
+
+也可以从 1.2.2 或 1.4.0 直接升级到 1.6.0，不需要先装中间的版本，1.3.0 到 1.5.0 的数据库迁移会在首次启动时依次自动执行。下面标着“从 1.2.2 或 1.4.0 升级时”“从 1.2.2 升级时”的内容，从 1.5.0 升级可以跳过。
+
+### 升级前要知道的
+- **不需要改 `.env` 和 config.json**：新增的环境变量都是可选的，都有默认值；1.6.0 没有新增配置项。
+- 不配置也能搜其他分支：没建索引的分支、标签和提交，深度搜索和 MCP 会用 git 实时检索。常用的发布分支和版本标签建议在 config.json 的连接里用 `revisions` 建索引，搜索更快，也不受实时检索的限制（见下文 1.6.0 的“配置要建索引的分支和标签”）。
+- 实时检索在 NexusCode 容器里运行 `git grep`，每次搜索最多同时检索 4 个仓库，每个仓库最多 20 秒。
+- HTTPS 部署包（Caddy）与 1.2.2 相同，不用改；深度搜索的实时进度（SSE）可以直接通过它转发。
+- 从 1.2.2 或 1.4.0 升级时还要注意：
+  - **数据库有结构迁移**（从 1.2.2 升级共 7 个，从 1.4.0 升级 1 个），执行后不能直接退回旧版本，要回退只能恢复升级前的备份（见下文“回退”）。
+  - **深度模式默认只有所有者能用**。要让成员也能用，在 设置 → 深度搜索 → 常规 里打开“成员 深度模式”，或在“成员”标签里给个别成员打开。
+  - 深度模式的子任务会同时调用模型，每个实例默认最多 8 个并发（`DEEPSEARCH_FANOUT_CONCURRENCY`）。模型服务商限流比较严时，可以调小。
+- 从 1.2.2 升级时还要注意：
+  - **原来的问答（Ask）被深度搜索取代**。历史对话会在首次启动后自动迁移，不需要手动操作，但有这些变化：
+    - 问答的附件和图片不再支持，迁移时只保留问题文字；点赞点踩已移除。
+    - 原来公开的对话会转为分享链接，但**链接分享默认关闭**，要在 设置 → 深度搜索 里打开后才能用。
+    - `/chat/...` 旧链接会自动跳转到迁移后的会话。
+  - **MCP 的 `ask_codebase` 和 `list_language_models` 工具已移除**。用这两个工具的 MCP 客户端要改用 `deepsearch` 等新工具（见 1.3.0）。
+  - MCP 的 `glob` 和 `list_tree` 默认返回条数调小为 50 条、200 条，需要更多结果时请显式传入条数。
+
+### 升级步骤
+在放 `docker-compose.prod.yml` 的目录里执行：
+
+```bash
+# 1. 备份数据库和 config.json（从 1.2.2 或 1.4.0 升级时必做，从 1.5.0 升级也建议做）
+docker compose -f docker-compose.prod.yml exec postgres pg_dumpall -U postgres > nexuscode-backup-$(date +%Y%m%d).sql
+ls -lh nexuscode-backup-*.sql   # 确认备份文件不是空的
+cp config.json config.json.bak-$(date +%Y%m%d)   # 回退时要换回这份配置
+
+# 2. 校验并载入新镜像
+sha256sum -c nexuscode-1.6.0.tar.gz.sha256
+docker load < nexuscode-1.6.0.tar.gz
+
+# 3. 把 docker-compose.prod.yml 里的 image 改为 nexuscode:1.6.0
+#    （1.6.0 附带的文件与 1.4.0、1.5.0 相同，只有 image 行不同，比 1.2.2 只多了几行注释掉的 Slack 设置；自己改过的 compose 文件只改 image 这一行即可）
+sed -i -E 's/image: nexuscode:1\.(2\.2|4\.0|5\.0)/image: nexuscode:1.6.0/' docker-compose.prod.yml
+grep "image: nexuscode" docker-compose.prod.yml   # 确认已改为 1.6.0
+
+# 4. 启动
+docker compose -f docker-compose.prod.yml up -d
+```
+
+如果你在旧镜像基础上加过公司根证书（例如 `FROM nexuscode:1.5.0`），先把 `FROM` 改为 `nexuscode:1.6.0` 重新构建，再在第 3 步使用你构建出的镜像名。
+
+### 升级后检查
+```bash
+# 迁移是否执行成功，深度搜索的两个后台任务是否启动，问答对话是否迁移完
+docker compose -f docker-compose.prod.yml logs sourcebot 2>&1 | grep -E "Applying migration|All migrations|No pending migrations|Deep Search worker started|Fan-out worker started|Ask chat"
+```
+应能看到：
+- 迁移：从 1.5.0 升级没有要执行的迁移（`No pending migrations to apply.`）；从 1.4.0 升级是 `20261216120000_deep_search_deep_mode` 这 1 个；从 1.2.2 升级是 `20261209120000_add_deep_search` 到 `20261216120000_deep_search_deep_mode` 共 7 个；
+- `Deep Search worker started` 和 `Fan-out worker started`；
+- 从 1.2.2 升级时还有 `Migrated N Ask chat(s) to Deep Search`（没有历史对话时可能没有这一行）。
+
+然后在页面上确认：
+1. 导航栏有“深度搜索”，打开后能看到历史会话（从 1.2.2 升级时是迁移过来的问答对话）；
+2. 问一个简单问题，能看到实时进度并得到回答；
+3. 问一个指定分支的问题，例如“<仓库> 的 <分支> 分支上 X 是怎么实现的”：步骤里显示分支名（没建索引的分支还标着“未建索引，实时检索”），回答里的引用打开的是这个分支上的文件；
+4. 用所有者账号登录时，输入框里有“深度模式”按钮；设置 → 技能 里有“内置”一组；
+5. 从 1.2.2 升级时：打开一个旧的 `/chat/...` 链接，会跳转到对应会话。
+
+### 升级后建议设置
+- **分支和标签**：把常用的发布分支和版本标签加到 config.json 连接的 `revisions` 里（见下文 1.6.0），改完等下一次同步和索引即可，不用重启。
+- **设置 → 深度搜索**：
+  - 常规：确认各角色的权限（默认所有者和成员都能提问，深度模式只有所有者能用，访客都不能用）；以前有公开的问答对话，就打开“链接分享”。
+  - 配额：按需限制每人每小时/天/周/月能问几次（默认不限）。深度模式的子任务每条按 0.05 次计入。
+  - 指引：可以填一个仓库，从里面的 `AGENTS.md` 和 `skills/` 加载团队约定和技能（例如指标的标准口径）。
+- **模型**：
+  - 在 config.json 里给一个便宜的模型加 `"deepSearchRole": "fast"`，代码定位、子任务和标题生成会用它。
+  - 给模型填上价格（设置 → 模型 → 编辑 → 价格，或 config.json 的 `pricing`），用量页和子任务的确认卡片就能显示估算费用。
+- **限额**：每个问题默认最多 150 步、60 万 token、15 分钟（`DEEPSEARCH_MAX_STEP_COUNT`、`DEEPSEARCH_MAX_TOKENS`、`DEEPSEARCH_MAX_DURATION_MS`）；深度模式默认 400 步、300 万 token、1 小时（`DEEPSEARCH_DEEP_*`）；子任务的限制见 `DEEPSEARCH_FANOUT_*`。
+- **Slack（可选）**：设置 `DEEPSEARCH_SLACK_BOT_TOKEN` 和 `DEEPSEARCH_SLACK_SIGNING_SECRET` 并取消 compose 文件里那两行的注释，详见文档 `features/deep-search/slack`。
+
+### 回退
+**从 1.5.0 升级的**：1.6.0 没有改数据库，也没有新增配置项，换回 1.5.0 的镜像即可，数据都保留，`.env` 和 config.json 不用换：
+
+```bash
+sed -i 's/image: nexuscode:1.6.0/image: nexuscode:1.5.0/' docker-compose.prod.yml
+grep "image: nexuscode" docker-compose.prod.yml   # 确认已改为 1.5.0
+docker compose -f docker-compose.prod.yml up -d
+```
+在 1.6.0 里产生的会话，回退后在 1.5.0 里也能打开，只是 `list_branches` 这一步不显示，带分支的引用不能跳转。
+
+**从 1.2.2 或 1.4.0 升级的**：迁移后的数据库旧版本不能直接使用，只能恢复升级前的备份。备份之后产生的数据（新的深度搜索会话等）会丢失。config.json 也要换回升级前的那份：旧版本不认识新增的配置项（例如 `deepSearch`、`deepSearchRole`、`pricing`），会报 `Config file ... is invalid` 并不断重启。
+
+```bash
+docker compose -f docker-compose.prod.yml down
+docker volume ls | grep postgres_data            # 找到数据库卷名，通常是 <目录名>_postgres_data
+docker volume rm <上一步找到的卷名>
+sed -i 's/image: nexuscode:1.6.0/image: nexuscode:1.2.2/' docker-compose.prod.yml   # 换成升级前的版本，1.2.2 或 1.4.0
+cp config.json.bak-YYYYMMDD config.json            # 换回升级前备份的配置
+docker compose -f docker-compose.prod.yml up -d postgres
+# 新数据库要初始化几秒，等出现 accepting connections 再恢复，否则会因为连不上数据库而恢复失败
+until docker compose -f docker-compose.prod.yml exec -T postgres pg_isready -h 127.0.0.1 -U postgres; do sleep 2; done
+docker compose -f docker-compose.prod.yml exec -T postgres psql -U postgres < nexuscode-backup-YYYYMMDD.sql
+# 确认已恢复：应输出大于 0 的数字。如果报 relation "User" does not exist，说明没有恢复成功，不要启动，从第一条命令重新做
+docker compose -f docker-compose.prod.yml exec -T postgres psql -U postgres -Atc 'select count(*) from "User"'
+docker compose -f docker-compose.prod.yml up -d
+```
+恢复时出现 `role "postgres" already exists` 属正常，可以忽略。
+
+## 1.6.0 - 2026-12-18
+
+本版本主要是**深度搜索能搜任意分支、标签和提交**，并修复了比较差别很大的两个版本时服务内存耗尽的问题。**没有数据库结构变更**，从 1.5.0 升级只需换镜像。
 
 ### 深度搜索：搜索任意分支、标签和提交
 在问题里写明分支、版本或提交即可，例如“release/2.3 分支上重试是怎么实现的”“v2.12.0 到 v2.13.0 之间 X 改了什么”“这个修复合进了哪些版本”。不写时和以前一样，搜默认分支。
@@ -50,6 +156,7 @@ NexusCode 自己的版本记录（1.x）。同目录下的 `CHANGELOG.md` 是上
 - `get_diff` 遇到不存在的版本时，错误信息改为“无法解析”，不再误报“引用不能以 - 开头”。
 - **深度搜索里工具调用失败时，页面不再整页报错**。比如仓库名写错，现在这一步显示为一行红色的失败说明，智能体会接着纠正。
 - **回答引用的文件更准确**：引用根目录的 `go.mod` 时，不会再指到读过的另一个 `pkg/x/go.mod`；只有找不到同路径的文件时，才按路径结尾匹配。
+- 文档：提交搜索其实能搜任何分支、标签和提交（包括没建索引的分支），以前的文档写成了只能搜建了索引的分支。MCP 文档补上了 `search_commits` 和 `list_branches`，并改正了 `glob`、`list_tree` 的默认条数。
 
 ### 配置要建索引的分支和标签
 在 config.json 的连接里加 `revisions`，支持通配。默认分支总会建索引；每个仓库最多 64 个分支和标签，超出的部分不建索引。
@@ -87,95 +194,22 @@ NexusCode 自己的版本记录（1.x）。同目录下的 `CHANGELOG.md` 是上
 | `UNINDEXED_SEARCH_REPO_TIMEOUT_MS` | 20000 | 每个仓库实时检索的超时（毫秒） |
 | `UNINDEXED_SEARCH_CONCURRENCY` | 4 | 同时实时检索的仓库数 |
 
-没有数据库迁移。
+### 测试结果
+在开发环境用 kubevpn 仓库（约 1.2 万个文件，3 个分支、146 个标签）实测，默认分支 master，另有一个分支建了索引，其余分支、标签和单个提交都没建索引：
 
-## 从 1.2.2 或 1.4.0 升级到 1.5.0
+- `grep`、`glob`、符号查找、`list_branches`、`search_commits` 在这几种版本上的结果都与直接运行 git 一致；分支名只写了一部分或写错时，会明确报“不是这个仓库的分支、标签或提交”。
+- 没建索引的分支，实时检索一次约 0.5 秒，查符号定义（ctags）约 1.5 秒。
+- 深度搜索端到端（deepseek-flash 模型）：
+  - “superpowers/syncthing-build-cleanup 分支上 gen-syncthing-assets 是怎么实现的，和 master 有什么区别”：28 次工具调用、约 70 秒，搜索和读文件都带了分支；回答里 10 处引用（6 处在这个分支、4 处在 master）都打开了正确的分支和文件。
+  - “提交 8384eca1 在哪些分支和版本里”：用 `list_branches` 的 `containsCommit` 查了全部 149 个分支和标签，回答正确（只在一个功能分支上，master 和各个版本都不包含）。
 
-可以从 1.2.2 直接升级到 1.5.0，不需要先装 1.3.0 和 1.4.0，各版本的数据库迁移会在首次启动时依次自动执行。下面标着“从 1.2.2 升级时”的内容，从 1.4.0 升级可以跳过。
+### 需要注意
+- 没建索引的版本走实时检索，比索引慢，每次搜索最多实时检索 20 个仓库；在全部仓库范围内搜时，只搜建了这个分支索引的仓库。常用的发布分支和版本标签建议配置 `revisions` 建索引。
+- 实时检索在 NexusCode 容器里运行 git，会占用 CPU 和磁盘读取（每次搜索最多同时 4 个仓库，单个仓库 20 秒超时）。
+- 普通搜索页不会实时检索没建索引的分支，只列出不包含在结果里的仓库并给出提示；要搜这些分支，请用深度搜索或 MCP。
 
-### 升级前要知道的
-- **数据库有结构迁移**（从 1.2.2 升级共 7 个，从 1.4.0 升级 1 个），执行后不能直接退回旧版本，要回退只能恢复升级前的备份（见下文“回退”）。
-- **不需要改 `.env` 和 config.json**：新增的配置项和环境变量都是可选的，都有默认值。
-- **深度模式默认只有所有者能用**。要让成员也能用，在 设置 → 深度搜索 → 常规 里打开“成员 深度模式”，或在“成员”标签里给个别成员打开。
-- 深度模式的子任务会同时调用模型，每个实例默认最多 8 个并发（`DEEPSEARCH_FANOUT_CONCURRENCY`）。模型服务商限流比较严时，可以调小。
-- 从 1.2.2 升级时还要注意：
-  - **原来的问答（Ask）被深度搜索取代**。历史对话会在首次启动后自动迁移，不需要手动操作，但有这些变化：
-    - 问答的附件和图片不再支持，迁移时只保留问题文字；点赞点踩已移除。
-    - 原来公开的对话会转为分享链接，但**链接分享默认关闭**，要在 设置 → 深度搜索 里打开后才能用。
-    - `/chat/...` 旧链接会自动跳转到迁移后的会话。
-  - **MCP 的 `ask_codebase` 和 `list_language_models` 工具已移除**。用这两个工具的 MCP 客户端要改用 `deepsearch` 等新工具（见 1.3.0）。
-  - MCP 的 `glob` 和 `list_tree` 默认返回条数调小为 50 条、200 条，需要更多结果时请显式传入条数。
-- HTTPS 部署包（Caddy）与 1.2.2 相同，不用改；深度搜索的实时进度（SSE）可以直接通过它转发。
-
-### 升级步骤
-在放 `docker-compose.prod.yml` 的目录里执行：
-
-```bash
-# 1. 备份数据库和 config.json（必做）
-docker compose -f docker-compose.prod.yml exec postgres pg_dumpall -U postgres > nexuscode-backup-$(date +%Y%m%d).sql
-ls -lh nexuscode-backup-*.sql   # 确认备份文件不是空的
-cp config.json config.json.bak-$(date +%Y%m%d)   # 回退时要换回这份配置
-
-# 2. 校验并载入新镜像
-sha256sum -c nexuscode-1.5.0.tar.gz.sha256
-docker load < nexuscode-1.5.0.tar.gz
-
-# 3. 把 docker-compose.prod.yml 里的 image 改为 nexuscode:1.5.0
-#    （1.5.0 附带的文件与 1.4.0 相同，比 1.2.2 只多了几行注释掉的 Slack 设置；自己改过的 compose 文件只改 image 这一行即可）
-sed -i -E 's/image: nexuscode:1\.(2\.2|4\.0)/image: nexuscode:1.5.0/' docker-compose.prod.yml
-grep "image: nexuscode" docker-compose.prod.yml   # 确认已改为 1.5.0
-
-# 4. 启动
-docker compose -f docker-compose.prod.yml up -d
-```
-
-如果你在旧镜像基础上加过公司根证书（例如 `FROM nexuscode:1.2.2`），先把 `FROM` 改为 `nexuscode:1.5.0` 重新构建，再在第 3 步使用你构建出的镜像名。
-
-### 升级后检查
-```bash
-# 迁移是否执行成功，深度搜索的两个后台任务是否启动，问答对话是否迁移完
-docker compose -f docker-compose.prod.yml logs sourcebot 2>&1 | grep -E "Applying migration|All migrations|Deep Search worker started|Fan-out worker started|Ask chat"
-```
-应能看到：
-- 迁移：从 1.4.0 升级是 `20261216120000_deep_search_deep_mode` 这 1 个；从 1.2.2 升级是 `20261209120000_add_deep_search` 到 `20261216120000_deep_search_deep_mode` 共 7 个；
-- `Deep Search worker started` 和 `Fan-out worker started`；
-- 从 1.2.2 升级时还有 `Migrated N Ask chat(s) to Deep Search`（没有历史对话时可能没有这一行）。
-
-然后在页面上确认：
-1. 导航栏有“深度搜索”，打开后能看到历史会话（从 1.2.2 升级时是迁移过来的问答对话）；
-2. 问一个简单问题，能看到实时进度并得到回答；
-3. 用所有者账号登录时，输入框里有“深度模式”按钮；设置 → 技能 里有“内置”一组；
-4. 从 1.2.2 升级时：打开一个旧的 `/chat/...` 链接，会跳转到对应会话。
-
-### 升级后建议设置
-- **设置 → 深度搜索**：
-  - 常规：确认各角色的权限（默认所有者和成员都能提问，深度模式只有所有者能用，访客都不能用）；以前有公开的问答对话，就打开“链接分享”。
-  - 配额：按需限制每人每小时/天/周/月能问几次（默认不限）。深度模式的子任务每条按 0.05 次计入。
-  - 指引：可以填一个仓库，从里面的 `AGENTS.md` 和 `skills/` 加载团队约定和技能（例如指标的标准口径）。
-- **模型**：
-  - 在 config.json 里给一个便宜的模型加 `"deepSearchRole": "fast"`，代码定位、子任务和标题生成会用它。
-  - 给模型填上价格（设置 → 模型 → 编辑 → 价格，或 config.json 的 `pricing`），用量页和子任务的确认卡片就能显示估算费用。
-- **限额**：每个问题默认最多 150 步、60 万 token、15 分钟（`DEEPSEARCH_MAX_STEP_COUNT`、`DEEPSEARCH_MAX_TOKENS`、`DEEPSEARCH_MAX_DURATION_MS`）；深度模式默认 400 步、300 万 token、1 小时（`DEEPSEARCH_DEEP_*`）；子任务的限制见 `DEEPSEARCH_FANOUT_*`。
-- **Slack（可选）**：设置 `DEEPSEARCH_SLACK_BOT_TOKEN` 和 `DEEPSEARCH_SLACK_SIGNING_SECRET` 并取消 compose 文件里那两行的注释，详见文档 `features/deep-search/slack`。
-
-### 回退
-迁移后的数据库旧版本不能直接使用，只能恢复升级前的备份。备份之后产生的数据（新的深度搜索会话等）会丢失。config.json 也要换回升级前的那份：旧版本不认识新增的配置项（例如 `deepSearch`、`deepSearchRole`、`pricing`），会报 `Config file ... is invalid` 并不断重启。
-
-```bash
-docker compose -f docker-compose.prod.yml down
-docker volume ls | grep postgres_data            # 找到数据库卷名，通常是 <目录名>_postgres_data
-docker volume rm <上一步找到的卷名>
-sed -i 's/image: nexuscode:1.5.0/image: nexuscode:1.2.2/' docker-compose.prod.yml   # 换成升级前的版本，例如 1.2.2 或 1.4.0
-cp config.json.bak-YYYYMMDD config.json            # 换回升级前备份的配置
-docker compose -f docker-compose.prod.yml up -d postgres
-# 新数据库要初始化几秒，等出现 accepting connections 再恢复，否则会因为连不上数据库而恢复失败
-until docker compose -f docker-compose.prod.yml exec -T postgres pg_isready -h 127.0.0.1 -U postgres; do sleep 2; done
-docker compose -f docker-compose.prod.yml exec -T postgres psql -U postgres < nexuscode-backup-YYYYMMDD.sql
-# 确认已恢复：应输出大于 0 的数字。如果报 relation "User" does not exist，说明没有恢复成功，不要启动，从第一条命令重新做
-docker compose -f docker-compose.prod.yml exec -T postgres psql -U postgres -Atc 'select count(*) from "User"'
-docker compose -f docker-compose.prod.yml up -d
-```
-恢复时出现 `role "postgres" already exists` 属正常，可以忽略。
+### 数据库迁移
+没有。
 
 ## 1.5.0 - 2026-12-16
 

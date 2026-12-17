@@ -17,12 +17,15 @@ Programs run in [QuickJS](https://bellard.org/quickjs/) inside WebAssembly. They
 | `sb.searchAll(query, options)` | Collects every match in the repositories in scope, searching them in batches when needed (up to 50,000 matches). Reports the repositories whose results were truncated or that could not be searched. Used for inventories that must be complete. |
 | `sb.readFile(repo, path, ref)` | Reads a file (up to 1 MB). |
 | `sb.listRepos(filter)` | Lists repositories. |
+| `sb.listBranches(repo, options)` | Lists the branches and tags of a repository, optionally only those containing a commit. |
 | `sb.findDefinitions(symbol, options)` / `sb.findReferences(symbol, options)` | Code navigation. |
 | `sb.listCommits(repo, options)` | Commit history (up to 1,000 commits). |
 | `sb.writeFile(name, content)` | Exports a file. |
 | `sb.readArtifact(idOrName)` | Reads a file exported earlier in the conversation. |
 
 Searches and files read by a program are listed in the answer's sources like any other search.
+
+Searches cover the default branch unless the `ref` option (or `rev:` in the query) names another branch, tag or commit. Repositories where it is not [indexed](/docs/features/search/multi-branch-indexing) are searched live with git, when the search is limited to some repositories (by `repo:` or the conversation's scope; at most 20 per search). Live searches support content terms (all must appear in the same file), `-content:`, `file:`, `-file:`, `lang:` and `repo:`, but not `sym:` or `or`.
 
 ## Limits
 

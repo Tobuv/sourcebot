@@ -9,6 +9,10 @@ By default, only the default branch of a repository is indexed and can be search
 - Searching through feature branches during development
 - Tracking changes across multiple maintenance branches simultaneously
 
+<Note>
+The search page only finds branches and tags that are indexed. When a search with `rev:` is limited to some repositories (`repo:`, `reposet:` or `context:`), the page lists the repositories where that branch or tag is not indexed. [Deep Search](/docs/features/deep-search/overview#branches-tags-and-commits) and the [MCP server](/docs/features/mcp-server#branches-tags-and-commits) can still search them: they search branches, tags and commits that are not indexed live with git, which is slower.
+</Note>
+
 ## Configuration
 
 <Warning>

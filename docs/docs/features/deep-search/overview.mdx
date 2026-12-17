@@ -36,6 +36,15 @@ Besides the code search and navigation tools also offered by the [MCP server](/d
 - **Load skills.** Reusable instructions for recurring tasks, loaded automatically when a question matches them or when you type `/name`. See [Skills](/docs/features/deep-search/skills).
 - **Use your MCP servers.** Tools of [MCP servers you connect](/docs/features/deep-search/mcp-servers) are available to the agent.
 
+## Branches, tags and commits
+
+By default the agent searches the default branch of each repository. Name a branch, tag or commit in the question, for example "how does the retry logic work on release/2.3?", "what changed in the HTTP client between v2.12.0 and v2.13.0?" or "which releases include this fix?", and the agent searches and reads that revision:
+
+- It checks the exact name with the `list_branches` tool, which can also list the branches and tags that contain a commit.
+- Branches and tags that are [indexed](/docs/features/search/multi-branch-indexing) are searched in the index. Other branches, tags and commits are searched live with git: this is slower, and one search covers at most 20 repositories live (see the `UNINDEXED_SEARCH_*` [environment variables](/docs/configuration/environment-variables#deep-search-environment-variables)). Such steps are marked **Not indexed, searched live**.
+- Citations link to the file on the revision the agent read, and the sources show the branch.
+- In [deep mode](/docs/features/deep-search/deep-mode), a batch of sub-tasks can work on a branch, and each item can name its own, e.g. to compare branches.
+
 ## Guidance
 
 Give the agent standing instructions, such as conventions, terminology or where to look first, at three levels: global, workspace and personal. Each level can also be loaded from an `AGENTS.md` file and skills in a repository. See [Guidance](/docs/features/deep-search/guidance).

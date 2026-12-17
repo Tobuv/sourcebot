@@ -313,7 +313,7 @@ Parameters:
 | `path` | no | Directory path to scope the search to. Defaults to the repository root. |
 | `include` | no | File glob pattern to include in the search (e.g. `*.ts`, `*.{ts,tsx}`). |
 | `repo` | no | Repository name to search in. If not provided, searches all repositories. Use the full name including host (e.g. `github.com/org/repo`). |
-| `ref` | no | Commit SHA, branch or tag name to search on. If not provided, defaults to the default branch. |
+| `ref` | no | Commit SHA, branch or tag name to search on. If not provided, defaults to the default branch. See [Branches, tags and commits](#branches-tags-and-commits). |
 | `limit` | no | Maximum number of matching files to return (default: 100). |
 
 ### `list_repos`
@@ -355,7 +355,7 @@ Parameters:
 | `depth` | no | Number of directory levels to traverse below `path` (min 1, max 10, default: 1). |
 | `includeFiles` | no | Whether to include file entries in the output (default: true). |
 | `includeDirectories` | no | Whether to include directory entries in the output (default: true). |
-| `maxEntries` | no | Maximum number of entries to return before truncating (min 1, max 10000, default: 1000). |
+| `maxEntries` | no | Maximum number of entries to return before truncating (min 1, max 10000, default: 200). |
 
 ### `list_commits`
 
@@ -383,8 +383,8 @@ Parameters:
 | `pattern` | yes | Glob pattern to match file paths against (e.g. `**/*.ts`, `src/**/*.test.{ts,tsx}`). |
 | `path` | no | Restrict results to files under this subdirectory. |
 | `repo` | no | Repository name to search in. If not provided, searches all repositories. Use the full name including host (e.g. `github.com/org/repo`). |
-| `ref` | no | Commit SHA, branch or tag name to search on. If not provided, defaults to the default branch. |
-| `limit` | no | Maximum number of files to return (default: 100). |
+| `ref` | no | Commit SHA, branch or tag name to list files of. If not provided, defaults to the default branch. See [Branches, tags and commits](#branches-tags-and-commits). |
+| `limit` | no | Maximum number of files to return (default: 50). |
 
 ### `get_diff`
 
@@ -406,6 +406,7 @@ Parameters:
 |:---------|:---------|:------------|
 | `symbol` | yes | The symbol name to find definitions of. |
 | `repo` | yes | Repository name to scope the search to. Use the full name including host (e.g. `github.com/org/repo`). |
+| `ref` | no | Commit SHA, branch or tag name to search on. If not provided, defaults to the default branch. See [Branches, tags and commits](#branches-tags-and-commits). |
 
 ### `find_symbol_references`
 
@@ -416,6 +417,44 @@ Parameters:
 |:---------|:---------|:------------|
 | `symbol` | yes | The symbol name to find references to. |
 | `repo` | yes | Repository name to scope the search to. Use the full name including host (e.g. `github.com/org/repo`). |
+| `ref` | no | Commit SHA, branch or tag name to search on. If not provided, defaults to the default branch. See [Branches, tags and commits](#branches-tags-and-commits). |
+
+### `search_commits`
+
+Searches commit messages (`type:commit`) or added and removed lines (`type:diff`) across repositories, using the [commit search](/docs/features/search/commit-search) query syntax. `rev:*` searches the history of every branch and tag.
+
+Parameters:
+| Name | Required | Description |
+|:---------|:---------|:------------|
+| `query` | yes | A search query containing `type:commit` or `type:diff`, e.g. `type:diff repo:api retryPolicy`. |
+| `isRegexEnabled` | no | Interpret search terms as regular expressions (default: literal). |
+| `isCaseSensitivityEnabled` | no | Case-sensitive matching (default: case-insensitive). |
+| `limit` | no | Maximum number of commits to return (default: 30, max: 200). |
+
+### `list_branches`
+
+Lists the branches and tags of a repository, with the commit each one points to, its date, and whether it is the default branch and whether it is indexed. The default branch comes first, then the newest commits.
+
+Parameters:
+| Name | Required | Description |
+|:---------|:---------|:------------|
+| `repo` | yes | The repository to list the branches and tags of. |
+| `query` | no | Only branches and tags whose name contains this text (case-insensitive), or matches this glob when it contains `*` (e.g. `release/*`). |
+| `tagsOnly` | no | Only list tags. |
+| `headsOnly` | no | Only list branches. |
+| `containsCommit` | no | Only list the branches and tags that contain this commit (a SHA, or a branch or tag name), e.g. to find which branches and releases include a fix. |
+| `limit` | no | Maximum number of branches and tags to return (default: 100, max: 500). |
+
+### Branches, tags and commits
+
+The tools with a `ref` parameter work on any branch, tag or commit, not only on the default branch:
+
+- Branches and tags that are [indexed](/docs/features/search/multi-branch-indexing) are searched in the index. The name must match exactly: `release/2.3` does not match `release/2.3-hotfix`.
+- Other branches, tags and commits are searched live with git on the repository's clone, and the result says so. Live searches are slower: one call searches at most 20 repositories live, for at most 20 seconds each (see the `UNINDEXED_SEARCH_*` [environment variables](/docs/configuration/environment-variables#deep-search-environment-variables)), so pass `repo` when you can. Without `repo`, `grep` and `glob` only search the repositories where the revision is indexed, and say so.
+- On a revision that is not indexed, `find_symbol_references` matches the symbol as a whole word, so it also finds comments and strings, and `find_symbol_definitions` extracts definitions with universal-ctags from up to 200 files containing the symbol.
+- If a repository has no such branch, tag or commit, the tool says so.
+
+Use `list_branches` to find the exact name of a branch or tag and to see which ones are indexed.
 
 ### Deep Search tools
 

@@ -81,6 +81,9 @@ The following environment variables allow you to configure your Sourcebot deploy
 | `DEEPSEARCH_FANOUT_APPROVAL_THRESHOLD` | `10` | <p>Number of items, across the batches of a question not reviewed yet, above which a batch first runs a pilot of 5 items (or none, for a batch of 5 items or fewer) and waits for the user's approval.</p> |
 | `DEEPSEARCH_FANOUT_ITEM_MAX_TOKENS` | `300000` | <p>Maximum number of tokens used by the sub-agent of one item. Cached input counts as a tenth of a token.</p> |
 | `DEEPSEARCH_FANOUT_MAX_DURATION_MS` | `7200000` (2 hours) | <p>Items of a batch still pending this long after the batch started are skipped.</p> |
+| `UNINDEXED_SEARCH_MAX_REPOS` | `20` | <p>Maximum number of repositories searched live with git by one search (a `grep`, `glob` or symbol search of Deep Search or the [MCP server](/docs/features/mcp-server), or an `sb.search` of a batch analysis) on a branch, tag or commit that is not [indexed](/docs/features/search/multi-branch-indexing). The result lists the repositories that were not searched.</p> |
+| `UNINDEXED_SEARCH_REPO_TIMEOUT_MS` | `20000` | <p>Time limit of a live search in one repository. The results of a repository that timed out are marked as incomplete.</p> |
+| `UNINDEXED_SEARCH_CONCURRENCY` | `4` | <p>Number of repositories searched live at the same time by one search.</p> |
 | `DEEPSEARCH_SLACK_BOT_TOKEN` | `-` | <p>Bot token of the [Slack app](/docs/features/deep-search/slack). The Slack integration is enabled when this and `DEEPSEARCH_SLACK_SIGNING_SECRET` are set.</p> |
 | `DEEPSEARCH_SLACK_SIGNING_SECRET` | `-` | <p>Signing secret of the [Slack app](/docs/features/deep-search/slack), used to verify requests from Slack.</p> |
 | `DEEPSEARCH_SLACK_API_URL` | `https://slack.com/api` | <p>Base URL of the Slack Web API, e.g. to go through a proxy.</p> |
