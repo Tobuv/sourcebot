@@ -6,6 +6,7 @@ import { getBrowsePath } from "@/app/(app)/browse/hooks/utils";
 import { Separator } from "@/components/ui/separator";
 import Link from "next/link";
 import { RepoBadge } from "./repoBadge";
+import { RevisionBadge } from "./revisionBadge";
 import { useTranslations } from "next-intl";
 
 export const ReadFileToolComponent = ({ metadata }: ToolResult<ReadFileMetadata>) => {
@@ -40,6 +41,7 @@ export const ReadFileToolComponent = ({ metadata }: ToolResult<ReadFileMetadata>
             </Link>
             <span className="flex-shrink-0">{t('in')}</span>
             <RepoBadge repo={metadata.repoInfo} />
+            <RevisionBadge revision={metadata.ref} />
             <span className="flex-1" />
             <span className="text-xs flex-shrink-0">{t('lines', { count: linesRead })}</span>
             <Separator orientation="vertical" className="h-3 flex-shrink-0" />

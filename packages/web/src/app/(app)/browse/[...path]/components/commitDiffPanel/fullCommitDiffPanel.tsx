@@ -70,7 +70,11 @@ export const FullCommitDiffPanel = async ({ repoName, commitSha }: FullCommitDif
     const baseSha = commitResponse.parents.length > 0 ? commitResponse.parents[0] : null;
     const subject = commitResponse.message.split('\n')[0];
     const formattedDate = format(new Date(commitResponse.date), 'PP', { locale: dateLocale });
-    const totalChangeCounts = computeTotalChangeCounts(diffResponse.files);
+    // A truncated diff holds only its first files: show the totals of the whole diff.
+    const totalChangeCounts = diffResponse.stats
+        ? { additions: diffResponse.stats.insertions, deletions: diffResponse.stats.deletions }
+        : computeTotalChangeCounts(diffResponse.files);
+    const changedFileCount = diffResponse.stats?.filesChanged ?? diffResponse.files.length;
     const authors = getCommitAuthors(commitResponse);
 
     return (
@@ -117,10 +121,15 @@ export const FullCommitDiffPanel = async ({ repoName, commitSha }: FullCommitDif
             </div>
             <div className="flex flex-row items-center justify-between gap-2 px-4 py-2 border-b shrink-0">
                 <h2 className="text-sm font-medium">
-                    {t('filesChanged', { count: diffResponse.files.length })}
+                    {t('filesChanged', { count: changedFileCount })}
                 </h2>
                 <DiffStat {...totalChangeCounts} />
             </div>
+            {diffResponse.isTruncated && (
+                <div className="px-4 py-2 text-xs text-muted-foreground border-b shrink-0">
+                    {t('diffTruncated', { count: diffResponse.files.length })}
+                </div>
+            )}
             {diffResponse.files.length === 0 ? (
                 <div className="p-4 text-sm text-muted-foreground">{t('noFilesChanged')}</div>
             ) : (

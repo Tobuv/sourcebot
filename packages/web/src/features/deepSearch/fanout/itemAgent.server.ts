@@ -8,7 +8,7 @@ import { ContextTracker } from "../runtime/contextTracker";
 import { SourceLedger } from "../runtime/ledger";
 import { COMPACTION_TARGET_RATIO, compactToolResults, estimateTokens } from "../runtime/prepareStep";
 import { createReadOnlyCodeTools } from "../runtime/tools";
-import { buildReportSchema, toItemReport, type FanoutBatchSpec, type ReportInput } from "./items";
+import { buildReportSchema, getItemRef, toItemReport, type FanoutBatchSpec, type ReportInput } from "./items";
 import type { FanoutItemReport } from "./types";
 
 const dedent = _dedent.withOptions({ alignValues: true });
@@ -32,7 +32,7 @@ export type FanoutItemRun = {
     durationMs: number;
 };
 
-const buildItemPrompt = (spec: FanoutBatchSpec, repo: string | undefined) => dedent`
+const buildItemPrompt = (spec: FanoutBatchSpec, repo: string | undefined, ref: string | undefined) => dedent`
     You are a sub-agent that handles ONE item of a batch for another agent, which runs the same task on many items and then compares the results. Work only on your item, and report a precise, evidence-based result.
 
     <task>
@@ -40,7 +40,7 @@ const buildItemPrompt = (spec: FanoutBatchSpec, repo: string | undefined) => ded
     </task>
 
     ${spec.tools === 'repository'
-        ? `Repository: ${repo}. You can only search and read this repository (read-only). Always set \`repo\` to it in \`grep\`.`
+        ? `Repository: ${repo}${ref ? `, at ${ref}` : ''}. You can only search and read this repository (read-only). Always set \`repo\` to it in \`grep\`.${ref ? ` The tools search and read ${ref} (a branch, tag or commit) when you don't pass \`ref\`.` : ''}`
         : 'You have no code tools: work only from the details of the item.'}
 
     How to work:
@@ -79,6 +79,7 @@ export const runFanoutItem = async ({
         answerThreshold: env.DEEPSEARCH_ANSWER_PHASE_THRESHOLD,
     });
     const timeout = AbortSignal.timeout(FANOUT_ITEM_TIMEOUT_MS);
+    const ref = spec.tools === 'repository' ? getItemRef(item.input, spec.ref) : undefined;
     const ctx: RunContext = {
         ...identity,
         scopeRepos: item.repo ? [item.repo] : [],
@@ -89,6 +90,7 @@ export const runFanoutItem = async ({
         toolCache: new Map(),
         subagentCalls: { count: 0 },
         contextTracker: new ContextTracker(),
+        ...(ref ? { defaultRef: ref } : {}),
     };
 
     let submitted: ReportInput | undefined;
@@ -118,7 +120,7 @@ export const runFanoutItem = async ({
             model: model.model,
             providerOptions: model.providerOptions,
             temperature: model.temperature,
-            system: buildItemPrompt(spec, item.repo),
+            system: buildItemPrompt(spec, item.repo, ref),
             prompt: `The item:\n${JSON.stringify(item.input, null, 2)}`,
             tools,
             stopWhen: [reported, stepCountIs(spec.maxStepsPerItem), budgetExhausted],

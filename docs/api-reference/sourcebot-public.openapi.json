@@ -793,6 +793,33 @@
               ]
             },
             "description": "The list of changed files."
+          },
+          "isTruncated": {
+            "type": "boolean",
+            "description": "Set when the diff is too large to return in full: `files` holds only its first files. Pass `path` to get the changes of one directory or file."
+          },
+          "stats": {
+            "type": "object",
+            "properties": {
+              "filesChanged": {
+                "type": "integer",
+                "description": "The number of changed files."
+              },
+              "insertions": {
+                "type": "integer",
+                "description": "The number of added lines."
+              },
+              "deletions": {
+                "type": "integer",
+                "description": "The number of removed lines."
+              }
+            },
+            "required": [
+              "filesChanged",
+              "insertions",
+              "deletions"
+            ],
+            "description": "Totals of the whole diff; set when it is truncated."
           }
         },
         "required": [

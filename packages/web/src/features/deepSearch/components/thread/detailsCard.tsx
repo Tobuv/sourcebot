@@ -23,6 +23,7 @@ import { ListCommitsToolComponent } from './tools/listCommitsToolComponent';
 import { ListReposToolComponent } from './tools/listReposToolComponent';
 import { ListTreeToolComponent } from './tools/listTreeToolComponent';
 import { SearchCommitsToolComponent } from './tools/searchCommitsToolComponent';
+import { ListBranchesToolComponent } from './tools/listBranchesToolComponent';
 import { ReadFileToolComponent } from './tools/readFileToolComponent';
 import { LoadSkillToolComponent } from './tools/loadSkillToolComponent';
 import { McpToolComponent } from './tools/mcpToolComponent';
@@ -357,6 +358,15 @@ export const StepPartRenderer = ({ part }: { part: SBChatMessagePart }) => {
                     loadingText={tTools('loading.searchCommits')}
                 >
                     {(output) => <SearchCommitsToolComponent {...output} />}
+                </ToolOutputGuard>
+            )
+        case 'tool-list_branches':
+            return (
+                <ToolOutputGuard
+                    part={part}
+                    loadingText={tTools('loading.listBranches')}
+                >
+                    {(output) => <ListBranchesToolComponent {...output} />}
                 </ToolOutputGuard>
             )
         case 'tool-load_skill':

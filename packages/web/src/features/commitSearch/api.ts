@@ -6,10 +6,10 @@ import { sew } from "@/middleware/sew";
 import { withOptionalAuth } from "@/middleware/withAuth";
 import { Org, PrismaClient, Repo } from "@sourcebot/db";
 import { createLogger, getRepoPath } from "@sourcebot/shared";
-import { execFile } from "child_process";
 import { existsSync } from "fs";
 import { StatusCodes } from "http-status-codes";
 import { toGitDate, validateDateRange } from "../git/dateUtils";
+import { GitTimeoutError, runGit } from "../git/runGit";
 import { isGitRefValid } from "../git/utils";
 import { createMatcher, DiffLine, LOG_FORMAT, parseDiffLines, parseLogOutput, ParsedCommit, truncateLine } from "./parse";
 import { CommitQuery, CommitQueryError, parseCommitQuery } from "./query";
@@ -23,26 +23,9 @@ const CONCURRENCY = 4;
 /** Time budget per repository for `git log`. */
 const REPO_TIMEOUT_MS = 20_000;
 const SHOW_TIMEOUT_MS = 10_000;
-const MAX_OUTPUT_BYTES = 32 * 1024 * 1024;
 const MATCHES_PER_COMMIT = 5;
 /** Candidates fetched per repository when results are filtered after `git log`. */
 const MAX_CANDIDATES_PER_REPO = 1000;
-
-class GitTimeoutError extends Error {}
-
-const runGit = (cwd: string, args: string[], timeoutMs: number) => new Promise<string>((resolve, reject) => {
-    execFile('git', args, { cwd, timeout: timeoutMs, maxBuffer: MAX_OUTPUT_BYTES, killSignal: 'SIGKILL' }, (error, stdout, stderr) => {
-        if (error) {
-            if ((error as NodeJS.ErrnoException & { killed?: boolean }).killed) {
-                reject(new GitTimeoutError(`git ${args[0]} timed out`));
-                return;
-            }
-            reject(new Error(stderr?.toString().trim() || error.message));
-            return;
-        }
-        resolve(stdout.toString());
-    });
-});
 
 const badRequest = (message: string): ServiceError => ({
     statusCode: StatusCodes.BAD_REQUEST,
@@ -142,14 +125,17 @@ export const searchCommitsForOrg = async (
     type RepoOutcome = { repo: Repo; status: 'ok' | 'timeout' | 'skipped'; commits: ParsedCommit[]; isCapped: boolean };
     const searchRepo = async (repo: Repo): Promise<RepoOutcome> => {
         const repoPath = getRepoPath(repo).path;
-        const gitRef = query.ref ?? repo.defaultBranch ?? 'HEAD';
-        try {
-            await runGit(repoPath, ['rev-parse', '--verify', '--quiet', `${gitRef}^{commit}`], SHOW_TIMEOUT_MS);
-        } catch {
-            return { repo, status: 'skipped', commits: [], isCapped: false };
+        // `rev:*`: every branch and tag; otherwise one revision, which must exist.
+        const revisionArgs = query.allBranches ? ['--branches', '--tags'] : [query.ref ?? repo.defaultBranch ?? 'HEAD'];
+        if (!query.allBranches) {
+            try {
+                await runGit(repoPath, ['rev-parse', '--verify', '--quiet', `${revisionArgs[0]}^{commit}`], SHOW_TIMEOUT_MS);
+            } catch {
+                return { repo, status: 'skipped', commits: [], isCapped: false };
+            }
         }
         try {
-            const commits = parseLogOutput(await runGit(repoPath, [...logArgs, gitRef, '--'], REPO_TIMEOUT_MS));
+            const commits = parseLogOutput(await runGit(repoPath, [...logArgs, ...revisionArgs, '--'], REPO_TIMEOUT_MS));
             return { repo, status: 'ok', commits, isCapped: commits.length >= maxCount };
         } catch (error) {
             if (error instanceof GitTimeoutError) {

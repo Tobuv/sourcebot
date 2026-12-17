@@ -4,6 +4,7 @@ import type { LanguageModel } from "@sourcebot/schemas/v3/languageModel.type";
 import { createLogger } from "@sourcebot/shared";
 import { __unsafePrisma } from "@/prisma";
 import { FILE_REFERENCE_REGEX } from "@/features/deepSearch/message/constants";
+import { parseReferenceRepo } from "@/features/deepSearch/message/utils";
 import { getAnswerText, truncateTitle } from "./answer";
 import { generateTitleFromMessage } from "@/features/llm/models.server";
 import type { DeepSearchMessage } from "../types";
@@ -25,7 +26,8 @@ export type ReferenceCheck = {
 export { getAnswerText };
 
 export const checkReferences = (answer: string, ledger: SourceLedger): ReferenceCheck => {
-    const references = [...answer.matchAll(FILE_REFERENCE_REGEX)].map((match) => ({ repo: match[1], path: match[2] }));
+    // `repo@revision::path` cites a file on another branch, tag or commit.
+    const references = [...answer.matchAll(new RegExp(FILE_REFERENCE_REGEX))].map((match) => ({ repo: parseReferenceRepo(match[1]).repo, path: match[2] }));
     const unresolved = references.filter((reference) => !ledger.hasFile(reference.repo, reference.path));
     return { total: references.length, unresolved };
 };

@@ -4,6 +4,7 @@ import { FindSymbolDefinitionsMetadata, ToolResult } from "@/features/tools";
 import { Separator } from "@/components/ui/separator";
 import { VscSymbolMisc } from "react-icons/vsc";
 import { RepoBadge } from "./repoBadge";
+import { RevisionBadge } from "./revisionBadge";
 import { useTranslations } from "next-intl";
 
 export const FindSymbolDefinitionsToolComponent = ({ metadata }: ToolResult<FindSymbolDefinitionsMetadata>) => {
@@ -16,6 +17,7 @@ export const FindSymbolDefinitionsToolComponent = ({ metadata }: ToolResult<Find
             <code className="inline-flex items-center gap-1 text-xs bg-muted px-1 py-0.5 rounded truncate text-foreground max-w-[300px]"><VscSymbolMisc className="flex-shrink-0" />{metadata.symbol}</code>
             <span className="flex-shrink-0">{t('in')}</span>
             <RepoBadge repo={metadata.repoInfo} />
+            <RevisionBadge revision={metadata.ref} isUnindexed={metadata.isUnindexed} />
             <span className="flex-1" />
             <span className="text-xs flex-shrink-0">{label}</span>
             <Separator orientation="vertical" className="h-3 flex-shrink-0" />

@@ -2,6 +2,7 @@
 
 import { ListTreeMetadata, ToolResult } from "@/features/tools";
 import { RepoBadge } from "./repoBadge";
+import { RevisionBadge } from "./revisionBadge";
 import { Separator } from "@/components/ui/separator";
 import { getBrowsePath } from "@/app/(app)/browse/hooks/utils";
 import { FolderIcon } from "lucide-react";
@@ -28,6 +29,7 @@ export const ListTreeToolComponent = ({ metadata }: ToolResult<ListTreeMetadata>
             </Link>
             <span className="flex-shrink-0">{t('in')}</span>
             <RepoBadge repo={metadata.repoInfo} />
+            <RevisionBadge revision={metadata.ref} />
             <span className="flex-shrink-0 ml-auto text-xs">
                 {metadata.totalReturned} {metadata.totalReturned === 1 ? 'entry' : 'entries'}{metadata.truncated ? ' (truncated)' : ''}
             </span>

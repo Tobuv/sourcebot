@@ -2,19 +2,70 @@ import 'server-only';
 
 import { sew } from "@/middleware/sew";
 import { search } from "@/features/search";
-import { ServiceError } from "@/lib/serviceError";
+import { invalidGitRef, notFound, ServiceError } from "@/lib/serviceError";
 import { isServiceError } from "@/lib/utils";
 import { withOptionalAuth } from "@/middleware/withAuth";
+import { Org, PrismaClient, Repo } from "@sourcebot/db";
 import { SearchResponse } from "../search/types";
 import { FindRelatedSymbolsRequest, FindRelatedSymbolsResponse } from "./types";
 import { QueryIR } from '../search/ir';
 import escapeStringRegexp from "escape-string-regexp";
 import { findPreciseRelatedSymbolsByName, toFindRelatedSymbolsResponse } from "../preciseCodeNav/api";
+import { isRevisionNameValid, resolveRepoRef } from "../git/resolveRef";
+import { indexedRevisionCandidates } from "../search/revisionFilter";
+import { findSymbolsAtCommit, UnindexedSymbolsResponse } from "../search/unindexed/symbols";
 
 // The maximum number of matches to return from the search API.
 const MAX_REFERENCE_COUNT = 1000;
 
-export const findSearchBasedSymbolReferences = async (props: FindRelatedSymbolsRequest): Promise<FindRelatedSymbolsResponse | ServiceError> => sew(() =>
+const HEAD_FILTER: QueryIR = { branch: { pattern: 'HEAD', exact: true } };
+
+/**
+ * How a symbol search at `revisionName` runs: in the index (with this branch
+ * filter), or with git on a revision that is not indexed.
+ */
+type SymbolSearchRevision =
+    | { kind: 'index', filter: QueryIR }
+    | { kind: 'git', repo: Repo, commit: string, ref: string }
+    | { kind: 'error', error: ServiceError };
+
+const resolveSymbolSearchRevision = async ({ prisma, org, repoName, revisionName }: {
+    prisma: PrismaClient,
+    org: Org,
+    repoName?: string,
+    revisionName: string,
+}): Promise<SymbolSearchRevision> => {
+    if (revisionName === 'HEAD') {
+        return { kind: 'index', filter: HEAD_FILTER };
+    }
+    if (!isRevisionNameValid(revisionName)) {
+        return { kind: 'error', error: invalidGitRef(revisionName) };
+    }
+    if (!repoName) {
+        // Every repository: where the revision is indexed (as a branch or a tag).
+        return {
+            kind: 'index',
+            filter: { or: { children: indexedRevisionCandidates(revisionName).map((pattern) => ({ branch: { pattern, exact: true } })) } },
+        };
+    }
+    const repo = await prisma.repo.findFirst({ where: { orgId: org.id, name: repoName } });
+    if (!repo) {
+        return { kind: 'error', error: notFound(`Repository "${repoName}" not found.`) };
+    }
+    const resolved = await resolveRepoRef(repo, revisionName);
+    switch (resolved.kind) {
+        case 'default':
+            return { kind: 'index', filter: HEAD_FILTER };
+        case 'indexed':
+            return { kind: 'index', filter: { branch: { pattern: resolved.revision, exact: true } } };
+        case 'unindexed':
+            return { kind: 'git', repo, commit: resolved.commit, ref: revisionName };
+        case 'missing':
+            return { kind: 'error', error: notFound(`"${revisionName}" is not a branch, tag or commit of ${repoName}.`) };
+    }
+};
+
+export const findSearchBasedSymbolReferences = async (props: FindRelatedSymbolsRequest): Promise<UnindexedSymbolsResponse | ServiceError> => sew(() =>
     withOptionalAuth(async ({ org, prisma }) => {
         const {
             symbolName,
@@ -39,6 +90,14 @@ export const findSearchBasedSymbolReferences = async (props: FindRelatedSymbolsR
             }
         }
 
+        const revision = await resolveSymbolSearchRevision({ prisma, org, repoName, revisionName });
+        if (revision.kind === 'error') {
+            return revision.error;
+        }
+        if (revision.kind === 'git') {
+            return findSymbolsAtCommit({ ...revision, symbolName, kind: 'references', language, maxMatches: MAX_REFERENCE_COUNT });
+        }
+
         const query: QueryIR = {
             and: {
                 children: [
@@ -50,12 +109,7 @@ export const findSearchBasedSymbolReferences = async (props: FindRelatedSymbolsR
                             content: true,
                         }
                     },
-                    {
-                        branch: {
-                            pattern: revisionName,
-                            exact: true,
-                        }
-                    },
+                    revision.filter,
                     ...(language ? [getExpandedLanguageFilter(language)] : []),
                     ...(repoName ? [{
                         repo: {
@@ -84,7 +138,7 @@ export const findSearchBasedSymbolReferences = async (props: FindRelatedSymbolsR
     }));
 
 
-export const findSearchBasedSymbolDefinitions = async (props: FindRelatedSymbolsRequest): Promise<FindRelatedSymbolsResponse | ServiceError> => sew(() =>
+export const findSearchBasedSymbolDefinitions = async (props: FindRelatedSymbolsRequest): Promise<UnindexedSymbolsResponse | ServiceError> => sew(() =>
     withOptionalAuth(async ({ org, prisma }) => {
         const {
             symbolName,
@@ -109,6 +163,14 @@ export const findSearchBasedSymbolDefinitions = async (props: FindRelatedSymbols
             }
         }
 
+        const revision = await resolveSymbolSearchRevision({ prisma, org, repoName, revisionName });
+        if (revision.kind === 'error') {
+            return revision.error;
+        }
+        if (revision.kind === 'git') {
+            return findSymbolsAtCommit({ ...revision, symbolName, kind: 'definitions', language, maxMatches: MAX_REFERENCE_COUNT });
+        }
+
         const query: QueryIR = {
             and: {
                 children: [
@@ -124,12 +186,7 @@ export const findSearchBasedSymbolDefinitions = async (props: FindRelatedSymbols
                             },
                         }
                     },
-                    {
-                        branch: {
-                            pattern: revisionName,
-                            exact: true,
-                        }
-                    },
+                    revision.filter,
                     ...(language ? [getExpandedLanguageFilter(language)] : []),
                     ...(repoName ? [{
                         repo: {

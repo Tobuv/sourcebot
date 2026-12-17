@@ -2,11 +2,15 @@ import { z } from "zod";
 import globToRegexp from "glob-to-regexp";
 import { isServiceError } from "@/lib/utils";
 import { search } from "@/features/search";
+import type { SearchResponse } from "@/features/search";
+import { listFilesAtCommit } from "@/features/search/unindexed/listFiles";
+import { describeRefSearch, planRefSearchForUser, RefSearchPlan, runOnUnindexedRepos } from "@/features/search/unindexed/refSearch";
 import escapeStringRegexp from "escape-string-regexp";
 import { Source, ToolDefinition } from "./types";
 import { logger } from "./logger";
 import description from "./glob.txt";
 import { CodeHostType } from "@sourcebot/db";
+import { env } from "@sourcebot/shared";
 import { getRepoInfoByName } from "@/actions";
 
 const DEFAULT_LIMIT = 50;
@@ -31,7 +35,7 @@ const globShape = {
         .optional(),
     ref: z
         .string()
-        .describe(`The commit SHA, branch or tag name to search on. If not provided, defaults to the default branch (usually 'main' or 'master').`)
+        .describe(`The branch, tag or commit SHA to list files of. Defaults to the default branch. Revisions that are not indexed are listed live with git (in a limited number of repositories per call, so pass \`repo\` when you can). Use list_branches to find the exact name.`)
         .optional(),
     limit: z
         .number()
@@ -61,6 +65,12 @@ export type GlobMetadata = {
     repoInfoMap: Record<string, GlobRepoInfo>;
     inputRepo?: GlobRepoInfo;
     truncated: boolean;
+    /** The listed revision, when one was given. */
+    ref?: string;
+    /** Repositories listed live with git because `ref` is not indexed in them. */
+    unindexedRepos?: string[];
+    /** Repositories in which `ref` doesn't exist. */
+    missingRepos?: string[];
 };
 
 export const globDefinition: ToolDefinition<'glob', typeof globShape, GlobMetadata> = {
@@ -73,11 +83,12 @@ export const globDefinition: ToolDefinition<'glob', typeof globShape, GlobMetada
     execute: async ({
         pattern,
         repo,
-        ref,
+        ref: rawRef,
         path,
         limit: _limit,
     }, context) => {
         const limit = _limit ?? DEFAULT_LIMIT;
+        const ref = rawRef?.trim() || undefined;
 
         logger.debug('glob', { pattern, repo, ref, path, limit });
 
@@ -87,48 +98,105 @@ export const globDefinition: ToolDefinition<'glob', typeof globShape, GlobMetada
             query += ` file:${escapeStringRegexp(path)}`;
         }
 
-        if (repo) {
-            query += ` repo:${escapeStringRegexp(repo)}`;
-        } else if (context.selectedRepos && context.selectedRepos.length > 0) {
-            query += ` reposet:${context.selectedRepos.join(',')}`;
-        }
+        const repoFilter = repo
+            ? ` repo:${escapeStringRegexp(repo)}`
+            : context.selectedRepos && context.selectedRepos.length > 0
+                ? ` reposet:${context.selectedRepos.join(',')}`
+                : '';
 
-        if (ref) {
-            query += ` rev:${ref}`;
-        }
+        const searchIndex = async (fullQuery: string, revision?: RefSearchPlan['revisionFilter']) => {
+            const response = await search({
+                queryType: 'string',
+                query: fullQuery,
+                options: {
+                    matches: limit,
+                    contextLines: 0,
+                    isCaseSensitivityEnabled: true,
+                    isRegexEnabled: true,
+                },
+                source: context.source,
+                revision,
+            });
+            if (isServiceError(response)) {
+                throw new Error(response.message);
+            }
+            return response;
+        };
 
-        const response = await search({
-            queryType: 'string',
-            query,
-            options: {
-                matches: limit,
-                contextLines: 0,
-                isCaseSensitivityEnabled: true,
-                isRegexEnabled: true,
-            },
-            source: context.source,
-        });
-
-        if (isServiceError(response)) {
-            throw new Error(response.message);
-        }
-
-        const files = response.files.map((file) => ({
+        const filesFromIndex = (response: SearchResponse) => response.files.map((file) => ({
             path: file.fileName.text,
             name: file.fileName.text.split('/').pop() ?? file.fileName.text,
             repo: file.repository,
             revision: ref ?? 'HEAD',
         } satisfies GlobFile));
 
-        const repoInfoMap = Object.fromEntries(
-            response.repositoryInfo.map((info) => [info.name, {
-                name: info.name,
-                displayName: info.displayName ?? info.name,
-                codeHostType: info.codeHostType,
-            }])
-        );
+        const toRepoInfo = (response: SearchResponse): GlobRepoInfo[] => response.repositoryInfo.map((info) => ({
+            name: info.name,
+            displayName: info.displayName ?? info.name,
+            codeHostType: info.codeHostType,
+        }));
 
-        const truncated = !response.isSearchExhaustive;
+        let files: GlobFile[];
+        let truncated: boolean;
+        let executedQuery: string;
+        let repoInfo: GlobRepoInfo[];
+        let plan: RefSearchPlan | undefined;
+        let header: string[] = [];
+
+        if (!ref) {
+            executedQuery = query + repoFilter;
+            const response = await searchIndex(executedQuery);
+            files = filesFromIndex(response);
+            truncated = !response.isSearchExhaustive;
+            repoInfo = toRepoInfo(response);
+        } else {
+            // A revision: the index where it is indexed, git elsewhere.
+            plan = await planRefSearchForUser({ ref, repo, scopeRepos: context.selectedRepos });
+            const indexedQuery = query + (plan.allRepos ? repoFilter : ` reposet:${plan.indexedRepos.join(',')}`);
+            const indexed = plan.allRepos || plan.indexedRepos.length > 0
+                ? await searchIndex(indexedQuery, plan.revisionFilter)
+                : undefined;
+
+            const patternRegex = new RegExp(globToFileRegexp(pattern));
+            const live = await runOnUnindexedRepos(plan, ({ repoPath, commit }) => listFilesAtCommit({
+                repoPath,
+                commit,
+                includePath: (filePath) => patternRegex.test(filePath) && (!path || filePath.includes(path)),
+                maxFiles: limit,
+                timeoutMs: env.UNINDEXED_SEARCH_REPO_TIMEOUT_MS,
+            }));
+
+            const allFiles = [
+                ...(indexed ? filesFromIndex(indexed) : []),
+                ...live.flatMap(({ repo: liveRepo, result }) => (result?.paths ?? []).map((filePath) => ({
+                    path: filePath,
+                    name: filePath.split('/').pop() ?? filePath,
+                    repo: liveRepo.name,
+                    revision: ref,
+                } satisfies GlobFile))),
+            ];
+            files = allFiles.slice(0, limit);
+            truncated = allFiles.length > limit || !(indexed?.isSearchExhaustive ?? true) || live.some(({ result }) => result?.truncated);
+            executedQuery = plan.unindexed.length > 0
+                ? `${indexedQuery} rev:${ref} (and git ls-tree in ${plan.unindexed.length} ${plan.unindexed.length === 1 ? 'repository' : 'repositories'})`
+                : `${indexedQuery} rev:${ref}`;
+            repoInfo = [
+                ...(indexed ? toRepoInfo(indexed) : []),
+                ...live.map(({ repo: liveRepo }) => ({
+                    name: liveRepo.name,
+                    displayName: liveRepo.displayName ?? liveRepo.name,
+                    codeHostType: liveRepo.external_codeHostType,
+                })),
+            ];
+            if (plan.allRepos || plan.unindexed.length > 0 || plan.missingRepos.length > 0 || plan.notSearchedRepos.length > 0) {
+                header = describeRefSearch(plan, {
+                    timedOutRepos: live.filter(({ result }) => result?.timedOut).map(({ repo: liveRepo }) => liveRepo.name),
+                    failedRepos: live.filter(({ error }) => error).map(({ repo: liveRepo, error }) => ({ repo: liveRepo.name, error: error! })),
+                });
+            }
+        }
+
+        const repoInfoMap = Object.fromEntries(repoInfo.map((info) => [info.name, info]));
 
         const inputRepoResult = repo ? await getRepoInfoByName(repo) : undefined;
         if (isServiceError(inputRepoResult)) {
@@ -144,17 +212,24 @@ export const globDefinition: ToolDefinition<'glob', typeof globShape, GlobMetada
         const metadata: GlobMetadata = {
             files,
             pattern,
-            query,
+            query: executedQuery,
             fileCount: files.length,
             repoCount: new Set(files.map((f) => f.repo)).size,
             repoInfoMap,
             inputRepo: inputRepo,
             truncated,
+            ...(ref ? {
+                ref,
+                unindexedRepos: plan?.unindexed.map((target) => target.repo.name) ?? [],
+                missingRepos: plan?.missingRepos ?? [],
+            } : {}),
         };
+
+        const withHeader = (lines: string[]) => header.length > 0 ? [...header, '', ...lines] : lines;
 
         if (files.length === 0) {
             return {
-                output: 'No files found',
+                output: withHeader(['No files found']).join('\n'),
                 metadata,
             };
         }
@@ -193,7 +268,7 @@ export const globDefinition: ToolDefinition<'glob', typeof globShape, GlobMetada
         }));
 
         return {
-            output: outputLines.join('\n'),
+            output: withHeader(outputLines).join('\n'),
             metadata,
             sources,
         };

@@ -131,6 +131,12 @@ const options = {
         // Zoekt
         ZOEKT_WEBSERVER_URL: z.string().url().default("http://localhost:6070"),
 
+        // Unindexed search: branches, tags and commits that are not indexed are searched with
+        // `git grep` on the repository clone. These limit one search (one tool call).
+        UNINDEXED_SEARCH_MAX_REPOS: numberSchema.default(20),
+        UNINDEXED_SEARCH_REPO_TIMEOUT_MS: numberSchema.default(20_000),
+        UNINDEXED_SEARCH_CONCURRENCY: numberSchema.default(4),
+
         // Auth
         FORCE_ENABLE_ANONYMOUS_ACCESS: booleanSchema.default('false'),
         REQUIRE_APPROVAL_NEW_MEMBERS: booleanSchema.optional(),

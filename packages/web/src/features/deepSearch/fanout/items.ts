@@ -48,6 +48,8 @@ export type FanoutBatchSpec = {
     previousItems?: number;
     /** The language model of the sub-agents. */
     modelKey: string;
+    /** The branch, tag or commit the sub-agents work on (items may override it with their `ref` field). */
+    ref?: string;
     /** Set when the pilot finished: what running the rest takes. */
     estimate?: FanoutEstimate;
     /** Set when the batch stopped at its time limit. */
@@ -354,9 +356,17 @@ export const getResultStats = (rows: Pick<ResultRow, 'state' | 'report'>[]): Res
 
 const truncate = (text: string, max: number) => text.length > max ? `${text.slice(0, max)}…` : text;
 
+/** The revision an item's sub-agent works on: the item's `ref` field, else the batch's. */
+export const getItemRef = (input: Record<string, unknown>, batchRef?: string): string | undefined => {
+    const itemRef = typeof input.ref === 'string' ? input.ref.trim() : '';
+    return itemRef || batchRef?.trim() || undefined;
+};
+
 /** One line per item, for results given to the agent inline. */
 export const formatResultLine = (row: ResultRow, outputFields: FanOutOutputField[]) => {
-    const label = `${row.key}${row.repo && row.repo !== row.key ? ` (${row.repo})` : ''}`;
+    const itemRef = getItemRef(row.input);
+    const repo = row.repo && itemRef ? `${row.repo}@${itemRef}` : row.repo;
+    const label = `${row.key}${repo && repo !== row.key ? ` (${repo})` : ''}`;
     if (row.state === 'FAILED') {
         return `- ${label}: failed: ${truncate(row.error ?? 'unknown error', 200)}`;
     }
@@ -389,6 +399,7 @@ export const formatBatchResultForAgent = ({
     outputFields,
     artifacts,
     timedOut,
+    ref,
 }: {
     description: string;
     state: FanoutBatchState;
@@ -398,6 +409,8 @@ export const formatBatchResultForAgent = ({
     artifacts: { id: string, name: string }[];
     /** Whether the batch stopped at its time limit. */
     timedOut?: boolean;
+    /** The batch's branch, tag or commit. */
+    ref?: string;
 }) => {
     const stats = getResultStats(rows);
     const ran = rows.filter((row) => row.state === 'DONE' || row.state === 'FAILED');
@@ -436,6 +449,10 @@ export const formatBatchResultForAgent = ({
     }
 
     lines.push(`The batch "${description}" finished: ${rows.length} items, ${stats.done} done, ${stats.failed} failed${stats.skipped > 0 ? `, ${stats.skipped} not run` : ''}.`);
+    const itemRefs = rows.some((row) => getItemRef(row.input) !== undefined);
+    if (ref || itemRefs) {
+        lines.push(`The sub-agents worked on ${ref ? `"${ref}"` : 'the default branch'}${itemRefs ? ' (or the item\'s own ref, shown as repo@ref)' : ''}: read the evidence at that revision (read_file with \`ref\`).`);
+    }
     if (timedOut) {
         lines.push('It stopped at its time limit: the items that were not run are listed as "skipped" in the results.');
     }

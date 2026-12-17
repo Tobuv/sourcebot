@@ -8,7 +8,7 @@ Query syntax:
 - `message:<regex>` (alias `msg:`): extra condition on the commit message (useful with type:diff).
 - `repo:<regex>` / `-repo:<regex>`, `reposet:a,b`, `context:<name>`: which repositories to search (all by default).
 - `file:<regex>` / `-file:<regex>`: only commits changing (matching lines in) matching files.
-- `rev:<branch>`: search from this branch or tag instead of the default branch.
+- `rev:<branch>`: search from this branch, tag or commit instead of the default branch. `rev:*` searches the history of every branch and tag, e.g. to find whether a change was made on any branch. To see exactly which branches and tags contain a commit you found, use `list_branches` with `containsCommit`.
 - Terms are literal by default; set `isRegexEnabled` to use regular expressions. Matching is case-insensitive unless `isCaseSensitivityEnabled` is set. `or`, `lang:` and `sym:` are not supported.
 
 Examples:

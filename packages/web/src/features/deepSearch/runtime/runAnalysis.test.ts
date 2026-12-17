@@ -13,12 +13,28 @@ const mocks = vi.hoisted(() => ({
     saveArtifact: vi.fn(),
     findConversationArtifact: vi.fn(),
     readArtifactContent: vi.fn(),
+    listBranches: vi.fn(),
+    parseSearchQuery: vi.fn(),
+    getQueryRevision: vi.fn(),
+    getTargetRepos: vi.fn(),
+    runUnindexedPart: vi.fn(),
 }));
 
 vi.mock('server-only', () => ({ default: vi.fn() }));
 vi.mock('@sourcebot/shared', () => ({
     createLogger: () => ({ debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() }),
-    env: { DATA_CACHE_DIR: '/tmp' },
+    env: { DATA_CACHE_DIR: '/tmp', UNINDEXED_SEARCH_MAX_REPOS: 20 },
+}));
+vi.mock('@/features/git/listBranchesApi', () => ({
+    listBranches: mocks.listBranches,
+    DEFAULT_LIST_BRANCHES_LIMIT: 100,
+    MAX_LIST_BRANCHES_LIMIT: 500,
+}));
+vi.mock('./analysisRefSearch', () => ({
+    parseSearchQuery: mocks.parseSearchQuery,
+    getQueryRevision: mocks.getQueryRevision,
+    getTargetRepos: mocks.getTargetRepos,
+    runUnindexedPart: mocks.runUnindexedPart,
 }));
 vi.mock('@/features/search', () => ({ search: mocks.search }));
 vi.mock('@/features/git', () => ({ getFileSource: mocks.getFileSource, listCommits: mocks.listCommits }));
@@ -150,6 +166,85 @@ describe('createAnalysisHost', () => {
         expect(result.truncatedRepos).toEqual([{ repo: 'github.com/acme/lib', returned: 2, total: 15_000 }]);
         expect(onWarning).toHaveBeenCalledWith(expect.stringContaining('github.com/acme/lib: 2 of 15000'));
         expect(ctx.ledger.entries).toEqual([expect.objectContaining({ tool: 'run_analysis.searchAll', query: 'context.TODO' })]);
+    });
+
+    it('searches a revision in the index where it is indexed and with git elsewhere', async () => {
+        mocks.search.mockResolvedValue(searchResponse);
+        mocks.parseSearchQuery.mockResolvedValue({ const: true });
+        mocks.getQueryRevision.mockReturnValue(undefined);
+        mocks.getTargetRepos.mockResolvedValue(['github.com/acme/app', 'github.com/acme/lib']);
+        const revisionFilter = { revisions: ['refs/heads/dev', 'refs/tags/dev'], defaultBranchRepos: [] };
+        mocks.runUnindexedPart.mockResolvedValue({
+            plan: { ref: 'dev', allRepos: false, indexedRepos: ['github.com/acme/app'], revisionFilter, unindexed: [], missingRepos: ['github.com/acme/old'], notSearchedRepos: [] },
+            indexedRepos: ['github.com/acme/app'],
+            revisionFilter,
+            unindexed: {
+                files: [{ repo: 'github.com/acme/lib', path: 'lib.go', language: 'Go', matches: [{ line: 3, text: 'context.TODO()' }] }],
+                matchCount: 1, totalMatchCount: 1, complete: true, searchedRepos: 1, truncatedRepos: [], timedOutRepos: [], failedRepos: [],
+            },
+            notes: ['"dev" does not exist in: github.com/acme/old.'],
+        });
+        const onWarning = vi.fn();
+        const ctx = createContext(['github.com/acme/app', 'github.com/acme/lib', 'github.com/acme/old']);
+        const host = createAnalysisHost(ctx, { onArtifact: vi.fn(), onWarning });
+
+        const files = await host.search(['context.TODO', { ref: 'dev' }]) as { repo: string }[];
+
+        expect(mocks.runUnindexedPart).toHaveBeenCalledWith(expect.objectContaining({ ref: 'dev', targetRepos: ['github.com/acme/app', 'github.com/acme/lib'] }));
+        expect(mocks.search).toHaveBeenCalledWith(expect.objectContaining({
+            query: '(context.TODO) reposet:github.com/acme/app',
+            revision: revisionFilter,
+        }));
+        expect(files.map((file) => file.repo)).toEqual(['github.com/acme/app', 'github.com/acme/lib']);
+        expect(onWarning).toHaveBeenCalledWith(expect.stringContaining('does not exist in: github.com/acme/old'));
+        expect(ctx.ledger.entries).toEqual([expect.objectContaining({ query: 'context.TODO (at dev)', resultCount: 3 })]);
+    });
+
+    it('searches as before without a revision', async () => {
+        mocks.search.mockResolvedValue(searchResponse);
+        const host = createAnalysisHost(createContext(), { onArtifact: vi.fn() });
+
+        await host.search(['context.TODO']);
+
+        expect(mocks.parseSearchQuery).not.toHaveBeenCalled();
+        expect(mocks.search).toHaveBeenCalledWith(expect.not.objectContaining({ revision: expect.anything() }));
+    });
+
+    it('rejects a ref option that contradicts the rev: of the query', async () => {
+        mocks.parseSearchQuery.mockResolvedValue({ const: true });
+        mocks.getQueryRevision.mockReturnValue('main');
+        const host = createAnalysisHost(createContext(), { onArtifact: vi.fn() });
+
+        await expect(host.search(['foo rev:main', { ref: 'dev' }])).rejects.toThrow('rev:main');
+    });
+
+    it('reads files at the default revision of a sub-agent', async () => {
+        mocks.getFileSource.mockResolvedValue({ repo: 'github.com/acme/app', path: 'main.go', language: 'Go', source: 'package main' });
+        const ctx = { ...createContext(['github.com/acme/app']), defaultRef: 'release/2.3' };
+        const host = createAnalysisHost(ctx, { onArtifact: vi.fn() });
+
+        await host.readFile(['github.com/acme/app', 'main.go']);
+        await host.readFile(['github.com/acme/app', 'main.go', 'v1.0.0']);
+
+        expect(mocks.getFileSource).toHaveBeenNthCalledWith(1, expect.objectContaining({ ref: 'release/2.3' }), expect.anything());
+        expect(mocks.getFileSource).toHaveBeenNthCalledWith(2, expect.objectContaining({ ref: 'v1.0.0' }), expect.anything());
+    });
+
+    it('lists the branches and tags of a repository in scope', async () => {
+        mocks.listBranches.mockResolvedValue({
+            refs: [{ name: 'main', refName: 'refs/heads/main', type: 'branch', commit: 'abc', date: '2026-01-01T00:00:00Z', subject: 'x', isDefault: true, isIndexed: true }],
+            totalCount: 3,
+        });
+        const onWarning = vi.fn();
+        const ctx = createContext(['github.com/acme/app']);
+        const host = createAnalysisHost(ctx, { onArtifact: vi.fn(), onWarning });
+
+        await expect(host.listBranches(['github.com/acme/secret'])).rejects.toThrow('outside of the search scope');
+        const refs = await host.listBranches(['github.com/acme/app', { containsCommit: 'abc', limit: 1 }]);
+
+        expect(mocks.listBranches).toHaveBeenCalledWith(expect.objectContaining({ repo: 'github.com/acme/app', containsCommit: 'abc', limit: 1 }));
+        expect(refs).toEqual([{ name: 'main', type: 'branch', commit: 'abc', date: '2026-01-01T00:00:00Z', subject: 'x', isDefault: true, isIndexed: true }]);
+        expect(onWarning).toHaveBeenCalledWith(expect.stringContaining('returned 1 of 3'));
     });
 
     it('refuses repositories outside the scope and records files read', async () => {

@@ -6,3 +6,4 @@ Usage:
 - Symbol matching is exact — use the precise identifier name, not a description (e.g., "UserService" not "user service class").
 - Prefer this over `grep` for symbol lookups: it understands symbol boundaries and won't match partial strings or comments.
 - If the repository name is not known, use `list_repos` first to discover the correct name.
+- To look at another branch, tag or commit, pass it as `ref` (use `list_branches` if unsure of the exact name). On a revision that is not indexed the lookup runs live with git: definitions come from universal-ctags over the files containing the word (at most 200 files), and the output says so.

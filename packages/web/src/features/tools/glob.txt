@@ -4,3 +4,4 @@
 - Use grep instead if you need to find files containing specific content
 - Supports standard glob syntax: * matches within a path segment, ** matches across segments, {a,b} matches alternatives
 - When using the repo param, if the repository name is not known, use list_repos first to discover the correct name
+- Use `ref` to list the files of a branch, tag or commit other than the default branch (use `list_branches` to find the exact name). Revisions that are not indexed are listed live with git, for a limited number of repositories per call; the output says which repositories were listed live and which don't have the revision.

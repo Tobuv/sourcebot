@@ -7,6 +7,7 @@ import { env, hasEntitlement } from "@sourcebot/shared";
 import { headers } from "next/headers";
 import { QueryIR } from './ir';
 import { parseQuerySyntaxIntoIR } from './parser';
+import { applyRevisionFilter, RevisionFilter } from './revisionFilter';
 import { SearchOptions } from "./types";
 import { createZoektSearchRequest, zoektSearch, zoektStreamSearch } from './zoektSearcher';
 
@@ -16,6 +17,8 @@ type QueryStringSearchRequest = {
     query: string;
     options: SearchOptions;
     source?: string;
+    /** Searches this revision (exact names in the index) instead of the `rev:` filters of the query. */
+    revision?: RevisionFilter;
 }
 
 type QueryIRSearchRequest = {
@@ -24,6 +27,7 @@ type QueryIRSearchRequest = {
     // Omit options that are specific to query syntax parsing.
     options: Omit<SearchOptions, 'isRegexEnabled' | 'isCaseSensitivityEnabled'>;
     source?: string;
+    revision?: RevisionFilter;
 }
 
 type SearchRequest = QueryStringSearchRequest | QueryIRSearchRequest;
@@ -44,11 +48,12 @@ export const search = (request: SearchRequest) => sew(() =>
         const repoSearchScope = await getAccessibleRepoNamesForUser({ user, prisma });
 
         // If needed, parse the query syntax into the query intermediate representation.
-        const query = request.queryType === 'string' ? await parseQuerySyntaxIntoIR({
+        const parsed = request.queryType === 'string' ? await parseQuerySyntaxIntoIR({
             query: request.query,
             options: request.options,
             prisma,
         }) : request.query;
+        const query = request.revision ? applyRevisionFilter(parsed, request.revision) : parsed;
 
         const zoektSearchRequest = await createZoektSearchRequest({
             query,
@@ -75,11 +80,12 @@ export const streamSearch = (request: SearchRequest) => sew(() =>
         const repoSearchScope = await getAccessibleRepoNamesForUser({ user, prisma });
 
         // If needed, parse the query syntax into the query intermediate representation.
-        const query = request.queryType === 'string' ? await parseQuerySyntaxIntoIR({
+        const parsed = request.queryType === 'string' ? await parseQuerySyntaxIntoIR({
             query: request.query,
             options: request.options,
             prisma,
         }) : request.query;
+        const query = request.revision ? applyRevisionFilter(parsed, request.revision) : parsed;
 
         const zoektSearchRequest = await createZoektSearchRequest({
             query,

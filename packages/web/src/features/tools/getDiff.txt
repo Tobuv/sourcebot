@@ -2,3 +2,4 @@ Returns a structured git diff between two refs in a repository.
 
 Use this tool when you need patch details (added, removed, and context lines) between a base and head revision.
 The output includes changed files and hunks with line ranges and diff body content.
+Large diffs are cut: the output then starts with the totals of the whole diff and shows only its first files (in path order). Pass `path` (a file or a directory) to see the changes there.

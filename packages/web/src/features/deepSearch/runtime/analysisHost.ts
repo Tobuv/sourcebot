@@ -1,7 +1,9 @@
 import { getRepos } from "@/actions";
 import { findSearchBasedSymbolDefinitions, findSearchBasedSymbolReferences } from "@/features/codeNav/api";
 import { getFileSource, listCommits } from "@/features/git";
+import { DEFAULT_LIST_BRANCHES_LIMIT, listBranches, MAX_LIST_BRANCHES_LIMIT } from "@/features/git/listBranchesApi";
 import { search } from "@/features/search";
+import type { RevisionFilter } from "@/features/search/revisionFilter";
 import { isServiceError } from "@/lib/utils";
 import { findConversationArtifact, readArtifactContent, saveArtifact } from "../artifacts/artifacts.server";
 import type { ArtifactInfo } from "../artifacts/types";
@@ -9,7 +11,8 @@ import { DEEPSEARCH_AGENT_SOURCE } from "../constants";
 import type { HostFunction } from "../sandbox/sandbox";
 import type { RunContext } from "./context";
 import { checkRepoScope } from "./toolMiddleware";
-import { describeIncompleteSearch, searchAllRepos, type SearchMatchFile } from "./searchAll";
+import { describeIncompleteSearch, searchAllRepos, type SearchAllResult, type SearchBatchResult, type SearchMatchFile } from "./searchAll";
+import { getQueryRevision, getTargetRepos, parseSearchQuery, runUnindexedPart, type RefSearchOutcome } from "./analysisRefSearch";
 
 export type { SearchMatchFile } from "./searchAll";
 
@@ -87,8 +90,8 @@ export const createAnalysisHost = (ctx: RunContext, {
     /** Reports something the analysis code should know about, e.g. an incomplete search. */
     onWarning?: (warning: string) => void,
 }): Record<string, HostFunction> => {
-    /** Runs a search restricted to `repos` (the whole scope when empty). */
-    const runSearch = async (queryString: string, repos: string[], limit: number, options: Record<string, unknown>) => {
+    /** Runs a search restricted to `repos` (the whole scope when empty), at `revision` when given. */
+    const runSearch = async (queryString: string, repos: string[], limit: number, options: Record<string, unknown>, revision?: RevisionFilter): Promise<SearchBatchResult> => {
         const scoped = repos.length > 0 ? repos : ctx.scopeRepos;
         const response = await search({
             queryType: 'string',
@@ -100,6 +103,7 @@ export const createAnalysisHost = (ctx: RunContext, {
                 isCaseSensitivityEnabled: options.caseSensitive === true,
             },
             source: DEEPSEARCH_AGENT_SOURCE,
+            ...(revision ? { revision } : {}),
         });
         if (isServiceError(response)) {
             throw new HostError(response.message);
@@ -119,6 +123,59 @@ export const createAnalysisHost = (ctx: RunContext, {
         };
     };
 
+    /**
+     * The revision a search targets: the `ref` option, else the query's `rev:`,
+     * else the run's default revision. Undefined: the default branch, searched
+     * as before (also for `rev:*`, every indexed branch).
+     */
+    const getSearchRevision = async (queryString: string, options: Record<string, unknown>) => {
+        const explicit = asOptionalString(options.ref, 'ref');
+        if (!explicit && !ctx.defaultRef && !/(^|[\s(])rev:/.test(queryString)) {
+            return undefined;
+        }
+        const ir = await parseSearchQuery(queryString, {
+            isRegexEnabled: options.regex !== false,
+            isCaseSensitivityEnabled: options.caseSensitive === true,
+        });
+        const inQuery = getQueryRevision(ir);
+        if (explicit && inQuery && explicit !== inQuery) {
+            fail(`The query has rev:${inQuery} but options.ref is "${explicit}"; give the revision once.`);
+        }
+        const ref = explicit ?? inQuery ?? ctx.defaultRef;
+        return ref ? { ref, ir } : undefined;
+    };
+
+    /** Splits a search at a revision between the index and git (see analysisRefSearch). */
+    const planSearchAtRevision = async ({ ref, ir }: { ref: string, ir: Awaited<ReturnType<typeof parseSearchQuery>> }, options: Record<string, unknown>, maxMatches: number) =>
+        runUnindexedPart({
+            ir,
+            ref,
+            targetRepos: await getTargetRepos(ir, ctx.scopeRepos),
+            caseSensitive: options.caseSensitive === true,
+            maxMatches,
+            signal: ctx.abortSignal,
+        });
+
+    const hasIndexedPart = (outcome: RefSearchOutcome) => outcome.plan.allRepos || outcome.indexedRepos.length > 0;
+
+    /** Keeps the first files up to `limit` matches (a file without match lines counts as one). */
+    const capFiles = (files: SearchMatchFile[], limit: number) => {
+        const kept: SearchMatchFile[] = [];
+        let count = 0;
+        for (const file of files) {
+            if (count >= limit) {
+                break;
+            }
+            const matches = file.matches.slice(0, Math.max(limit - count, 0));
+            kept.push({ ...file, matches });
+            count += Math.max(matches.length, 1);
+        }
+        return { files: kept, matchCount: count, capped: kept.length < files.length || kept.some((file, index) => file.matches.length < files[index].matches.length) };
+    };
+
+    const describeQueryAtRevision = (name: string, queryString: string, ref: string | undefined) =>
+        `sb.${name}(${JSON.stringify(queryString)}${ref ? `, { ref: ${JSON.stringify(ref)} }` : ''})`;
+
     const findSymbols = async (kind: 'findReferences' | 'findDefinitions', [symbol, rawOptions]: unknown[]) => {
         const symbolName = asString(symbol, 'symbol');
         const options = asOptions(rawOptions);
@@ -131,7 +188,7 @@ export const createAnalysisHost = (ctx: RunContext, {
             symbolName,
             repoName: repo,
             language: asOptionalString(options.language, 'language'),
-            revisionName: asOptionalString(options.ref, 'ref'),
+            revisionName: asOptionalString(options.ref, 'ref') ?? ctx.defaultRef,
         });
         if (isServiceError(response)) {
             throw new HostError(response.message);
@@ -161,15 +218,37 @@ export const createAnalysisHost = (ctx: RunContext, {
             const options = asOptions(rawOptions);
             const limit = clampLimit(options.limit, ANALYSIS_LIMITS.defaultSearchMatches, ANALYSIS_LIMITS.maxSearchMatches);
             const queryString = asString(query, 'query');
-            const result = await runSearch(queryString, [], limit, options);
+            const revision = await getSearchRevision(queryString, options);
+
+            let result: SearchBatchResult;
+            if (!revision) {
+                result = await runSearch(queryString, [], limit, options);
+            } else {
+                // At a revision: the index where it is indexed, git elsewhere.
+                const outcome = await planSearchAtRevision(revision, options, limit);
+                const indexed = hasIndexedPart(outcome)
+                    ? await runSearch(queryString, outcome.indexedRepos, limit, options, outcome.revisionFilter)
+                    : undefined;
+                const merged = capFiles([...(indexed?.files ?? []), ...outcome.unindexed.files], limit);
+                result = {
+                    files: merged.files,
+                    matchCount: merged.matchCount,
+                    totalMatchCount: (indexed?.totalMatchCount ?? 0) + outcome.unindexed.totalMatchCount,
+                    complete: (indexed?.complete ?? true) && outcome.unindexed.complete && !merged.capped,
+                };
+                if (outcome.notes.length > 0) {
+                    onWarning(`${describeQueryAtRevision('search', queryString, revision.ref)}: ${outcome.notes.join(' ')}`);
+                }
+            }
+
             ctx.ledger.addSearch({
                 tool: `${TOOL_PREFIX}.search`,
-                query: queryString,
+                query: revision ? `${queryString} (at ${revision.ref})` : queryString,
                 resultCount: result.matchCount,
                 resultRepos: [...new Set(result.files.map((file) => file.repo))],
             });
             if (!result.complete) {
-                onWarning(`sb.search(${JSON.stringify(queryString)}) is incomplete: it returned ${result.matchCount} of ${result.totalMatchCount > result.matchCount ? result.totalMatchCount : 'more'} matches. Use sb.searchAll to collect every match, or narrow the query.`);
+                onWarning(`${describeQueryAtRevision('search', queryString, revision?.ref)} is incomplete: it returned ${result.matchCount} of ${result.totalMatchCount > result.matchCount ? result.totalMatchCount : 'more'} matches. Use sb.searchAll to collect every match, or narrow the query.`);
             }
             return result.files;
         },
@@ -178,30 +257,68 @@ export const createAnalysisHost = (ctx: RunContext, {
             const options = asOptions(rawOptions);
             const maxMatches = clampLimit(options.maxMatches, ANALYSIS_LIMITS.defaultSearchAllMatches, ANALYSIS_LIMITS.maxSearchAllMatches);
             const queryString = asString(query, 'query');
-            const result = await searchAllRepos({
-                listRepos: async () => {
-                    if (ctx.scopeRepos.length > 0) {
-                        return ctx.scopeRepos;
-                    }
-                    const repos = await getRepos();
-                    if (isServiceError(repos)) {
-                        throw new HostError(repos.message);
-                    }
-                    return repos.filter((repo) => repo.indexedAt !== undefined).map((repo) => repo.repoName);
-                },
-                searchBatch: (repos, limit) => runSearch(queryString, repos, limit, options),
-                perCallLimit: ANALYSIS_LIMITS.maxSearchMatches,
-                maxMatches,
-                signal: ctx.abortSignal,
-            });
+            const revision = await getSearchRevision(queryString, options);
+            const listScopeRepos = async () => {
+                if (ctx.scopeRepos.length > 0) {
+                    return ctx.scopeRepos;
+                }
+                const repos = await getRepos();
+                if (isServiceError(repos)) {
+                    throw new HostError(repos.message);
+                }
+                return repos.filter((repo) => repo.indexedAt !== undefined).map((repo) => repo.repoName);
+            };
+
+            let result: SearchAllResult;
+            if (!revision) {
+                result = await searchAllRepos({
+                    listRepos: listScopeRepos,
+                    searchBatch: (repos, limit) => runSearch(queryString, repos, limit, options),
+                    perCallLimit: ANALYSIS_LIMITS.maxSearchMatches,
+                    maxMatches,
+                    signal: ctx.abortSignal,
+                });
+            } else {
+                // At a revision: the index where it is indexed, git elsewhere.
+                const outcome = await planSearchAtRevision(revision, options, maxMatches);
+                const indexed: SearchAllResult = hasIndexedPart(outcome)
+                    ? await searchAllRepos({
+                        listRepos: outcome.plan.allRepos ? listScopeRepos : async () => outcome.indexedRepos,
+                        searchBatch: (repos, limit) => runSearch(queryString, repos, limit, options, outcome.revisionFilter),
+                        perCallLimit: ANALYSIS_LIMITS.maxSearchMatches,
+                        maxMatches,
+                        signal: ctx.abortSignal,
+                    })
+                    : { files: [], complete: true, matchCount: 0, searchedRepos: 0, truncatedRepos: [], failedRepos: [], notSearchedRepos: 0 };
+                const merged = capFiles([...indexed.files, ...outcome.unindexed.files], maxMatches);
+                const live = outcome.unindexed;
+                result = {
+                    ...indexed,
+                    files: merged.files,
+                    matchCount: merged.matchCount,
+                    searchedRepos: indexed.searchedRepos + live.searchedRepos,
+                    failedRepos: [...indexed.failedRepos, ...live.failedRepos],
+                    notSearchedRepos: indexed.notSearchedRepos + outcome.plan.notSearchedRepos.length,
+                    complete: indexed.complete && live.complete && !merged.capped,
+                    ...(merged.capped && !indexed.stoppedEarly ? { stoppedEarly: `The match limit (${maxMatches}) was reached.` } : {}),
+                };
+                const notes = [...outcome.notes];
+                if (live.truncatedRepos.length > 0) {
+                    notes.push(`The live search stopped at the match limit in: ${live.truncatedRepos.join(', ')}.`);
+                }
+                if (notes.length > 0) {
+                    onWarning(`${describeQueryAtRevision('searchAll', queryString, revision.ref)}: ${notes.join(' ')}`);
+                }
+            }
+
             ctx.ledger.addSearch({
                 tool: `${TOOL_PREFIX}.searchAll`,
-                query: queryString,
+                query: revision ? `${queryString} (at ${revision.ref})` : queryString,
                 resultCount: result.matchCount,
                 resultRepos: [...new Set(result.files.map((file) => file.repo))],
             });
             if (!result.complete) {
-                onWarning(`sb.searchAll(${JSON.stringify(queryString)}) is incomplete: ${describeIncompleteSearch(result)}.`);
+                onWarning(`${describeQueryAtRevision('searchAll', queryString, revision?.ref)} is incomplete: ${describeIncompleteSearch(result) || 'some repositories could not be searched completely'}.`);
             }
             return result;
         },
@@ -209,7 +326,7 @@ export const createAnalysisHost = (ctx: RunContext, {
         readFile: async ([repo, path, ref]) => {
             const repoName = asString(repo, 'repo');
             const filePath = asString(path, 'path');
-            const revision = asOptionalString(ref, 'ref');
+            const revision = asOptionalString(ref, 'ref') ?? ctx.defaultRef;
             ensureInScope(ctx, repoName);
             const file = await getFileSource({ repo: repoName, path: filePath, ref: revision }, { source: DEEPSEARCH_AGENT_SOURCE });
             if (isServiceError(file)) {
@@ -269,7 +386,7 @@ export const createAnalysisHost = (ctx: RunContext, {
                 until: asOptionalString(options.until, 'until'),
                 author: asOptionalString(options.author, 'author'),
                 path: asOptionalString(options.path, 'path'),
-                ref: asOptionalString(options.ref, 'ref'),
+                ref: asOptionalString(options.ref, 'ref') ?? ctx.defaultRef,
                 maxCount: clampLimit(options.limit, 100, ANALYSIS_LIMITS.maxCommits),
             });
             if (isServiceError(response)) {
@@ -288,6 +405,46 @@ export const createAnalysisHost = (ctx: RunContext, {
                 authorName: commit.authorName,
                 authorEmail: commit.authorEmail,
                 message: commit.message,
+            }));
+        },
+
+        listBranches: async ([repo, rawOptions]) => {
+            const repoName = asString(repo, 'repo');
+            ensureInScope(ctx, repoName);
+            const options = asOptions(rawOptions);
+            const tagsOnly = options.tagsOnly === true;
+            const headsOnly = options.headsOnly === true;
+            if (tagsOnly && headsOnly) {
+                fail('Set at most one of tagsOnly and headsOnly');
+            }
+            const response = await listBranches({
+                repo: repoName,
+                query: asOptionalString(options.query, 'query'),
+                tagsOnly,
+                headsOnly,
+                containsCommit: asOptionalString(options.containsCommit, 'containsCommit'),
+                limit: clampLimit(options.limit, DEFAULT_LIST_BRANCHES_LIMIT, MAX_LIST_BRANCHES_LIMIT),
+            });
+            if (isServiceError(response)) {
+                throw new HostError(response.message);
+            }
+            ctx.ledger.addSearch({
+                tool: `${TOOL_PREFIX}.listBranches`,
+                query: String(options.query ?? options.containsCommit ?? ''),
+                repo: repoName,
+                resultCount: response.totalCount,
+            });
+            if (response.refs.length < response.totalCount) {
+                onWarning(`sb.listBranches(${JSON.stringify(repoName)}) returned ${response.refs.length} of ${response.totalCount} branches and tags; raise limit (at most ${MAX_LIST_BRANCHES_LIMIT}) or filter with query.`);
+            }
+            return response.refs.map((ref) => ({
+                name: ref.name,
+                type: ref.type,
+                commit: ref.commit,
+                date: ref.date,
+                subject: ref.subject,
+                isDefault: ref.isDefault,
+                isIndexed: ref.isIndexed,
             }));
         },
 

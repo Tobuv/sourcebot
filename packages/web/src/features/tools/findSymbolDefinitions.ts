@@ -14,6 +14,7 @@ const MAX_LINE_SUFFIX = `... (line truncated to ${MAX_LINE_LENGTH} chars)`;
 const findSymbolDefinitionsShape = {
     symbol: z.string().describe("The symbol to find definitions of"),
     repo: z.string().describe("The repository to scope the search to"),
+    ref: z.string().describe("The branch, tag or commit SHA to search. Defaults to the default branch. On a revision that is not indexed the search runs live with git. Use list_branches to find the exact name.").optional(),
 };
 
 
@@ -23,6 +24,10 @@ export type FindSymbolDefinitionsMetadata = {
     fileCount: number;
     repoInfo: FindSymbolRepoInfo;
     files: FindSymbolFile[];
+    /** The searched revision, when one was given. */
+    ref?: string;
+    /** The revision is not indexed: the search ran live with git. */
+    isUnindexed?: boolean;
 };
 
 export const findSymbolDefinitionsDefinition: ToolDefinition<
@@ -36,9 +41,10 @@ export const findSymbolDefinitionsDefinition: ToolDefinition<
     isIdempotent: true,
     description,
     inputSchema: z.object(findSymbolDefinitionsShape),
-    execute: async ({ symbol, repo }, _context) => {
-        logger.debug('find_symbol_definitions', { symbol, repo });
-        const revision = "HEAD";
+    execute: async ({ symbol, repo, ref: rawRef }, _context) => {
+        const ref = rawRef?.trim() || undefined;
+        logger.debug('find_symbol_definitions', { symbol, repo, ref });
+        const revision = ref ?? "HEAD";
 
         const response = await findSearchBasedSymbolDefinitions({
             symbolName: symbol,
@@ -73,16 +79,25 @@ export const findSymbolDefinitionsDefinition: ToolDefinition<
                 repo: file.repository,
                 revision,
             })),
+            ...(ref ? { ref, isUnindexed: response.isUnindexed ?? false } : {}),
         };
+
+        const header: string[] = [];
+        if (response.isUnindexed) {
+            header.push(`Revision "${ref}" is not indexed in ${repo}: searched live with git${response.isApproximate
+                ? ' (universal-ctags is not installed: these are lines that look like definitions)'
+                : ''}.`, '');
+        }
 
         if (fileCount === 0) {
             return {
-                output: 'No definitions found',
+                output: [...header, 'No definitions found'].join('\n'),
                 metadata,
             };
         }
 
         const outputLines: string[] = [
+            ...header,
             `Found ${matchCount} ${matchCount === 1 ? 'definition' : 'definitions'} in ${fileCount} ${fileCount === 1 ? 'file' : 'files'}`,
         ];
 

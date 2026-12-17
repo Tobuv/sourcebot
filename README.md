@@ -26,6 +26,13 @@ replaces its Ask feature with Deep Search.
     skills invoked with `/name` or automatically
   - permissions, quotas, usage analytics and estimated cost in
     **Settings → Deep Search**
+  - any branch, tag or commit: name it in the question. Branches and tags
+    listed in `revisions` in `config.json` are searched through the index; the
+    others are searched live with git (slower, limited by
+    `UNINDEXED_SEARCH_MAX_REPOS`, `UNINDEXED_SEARCH_REPO_TIMEOUT_MS` and
+    `UNINDEXED_SEARCH_CONCURRENCY`). Answers cite files as
+    `@file:{repo@branch::path}`, and `list_branches` finds the branches and
+    tags containing a commit
   - a REST API (`/api/v1/deepsearch`), MCP tools (`/api/mcp/deepsearch`) and
     an optional Slack bot
   - language models configured from **Settings → Models**, without editing

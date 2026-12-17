@@ -49,7 +49,7 @@ export const formatConversation = (conversation: ConversationResponse) => {
     const turns = conversation.questions.map((question, index) => {
         const sources = (question.sources ?? []) as LedgerEntry[];
         const files = sources.filter((entry) => entry.type === 'file');
-        const fileLines = files.slice(0, MAX_FILES_PER_QUESTION).map((file) => `- ${file.repo}::${file.path}`);
+        const fileLines = files.slice(0, MAX_FILES_PER_QUESTION).map((file) => `- ${file.repo}${file.revision && file.revision !== 'HEAD' ? `@${file.revision}` : ''}::${file.path}`);
         if (files.length > MAX_FILES_PER_QUESTION) {
             fileLines.push(`- … and ${files.length - MAX_FILES_PER_QUESTION} more`);
         }

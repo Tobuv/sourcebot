@@ -164,6 +164,15 @@ describe('extractReport', () => {
 });
 
 describe('formatCodeFinderOutput', () => {
+    it('gives the revision of the locations', () => {
+        const output = formatCodeFinderOutput({
+            repo: REPO, revision: 'release/2.3', summary: 'Found it.', incomplete: false,
+            locations: [{ path: 'src/a.ts', startLine: 3, endLine: 9, reason: 'the retry loop', verified: true }],
+        });
+        expect(output).toContain(`- ${REPO}@release/2.3::src/a.ts:3-9 — the retry loop`);
+        expect(output).toContain('with `ref` set to "release/2.3"');
+    });
+
     it('says when nothing was found and when the result is incomplete', () => {
         const output = formatCodeFinderOutput({ repo: REPO, summary: '', locations: [], incomplete: true });
         expect(output).toContain('No locations were found.');

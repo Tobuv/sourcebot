@@ -58,6 +58,8 @@ export type CommitQuery = {
     since?: string;
     until?: string;
     ref?: string;
+    /** `rev:*`: search the history of every branch and tag. */
+    allBranches?: boolean;
     caseSensitive: boolean;
 };
 
@@ -228,9 +230,12 @@ export const parseCommitQuery = (
             case RevisionExpr:
                 onlyPositive();
                 if (value === '*') {
-                    throw new CommitQueryError('"rev:*" is not supported with type:commit or type:diff. Specify a branch or tag.');
+                    result.allBranches = true;
+                    delete result.ref;
+                } else {
+                    result.ref = value;
+                    delete result.allBranches;
                 }
-                result.ref = value;
                 return;
             case RepoSetExpr:
                 onlyPositive();

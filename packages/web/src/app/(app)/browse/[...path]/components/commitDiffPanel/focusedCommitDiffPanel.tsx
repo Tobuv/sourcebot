@@ -182,6 +182,11 @@ export const FocusedCommitDiffPanel = async ({
                             </Tooltip>
                         </div>
                     </div>
+                    {diffResponse.isTruncated && (
+                        <div className="px-4 py-2 text-xs text-muted-foreground border-b shrink-0">
+                            {t('fileDiffTruncated')}
+                        </div>
+                    )}
                     <div className="flex-1 min-h-0 overflow-y-auto">
                         <LightweightDiffViewer
                             hunks={file.hunks}

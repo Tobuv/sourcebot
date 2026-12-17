@@ -18,6 +18,8 @@ const fileReferenceSchema = z.object({
     type: z.literal('file'),
     id: z.string(),
     repo: z.string(),
+    /** The branch, tag or commit cited (`@file:{repo@revision::path}`); unset for the default branch. */
+    revision: z.string().optional(),
     path: z.string(),
     range: z.object({
         startLine: z.number(),

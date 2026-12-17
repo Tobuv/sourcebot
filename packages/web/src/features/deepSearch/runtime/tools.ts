@@ -9,6 +9,7 @@ import {
     listTreeDefinition,
     readFileDefinition,
     searchCommitsDefinition,
+    listBranchesDefinition,
 } from "@/features/tools";
 import type { ToolContext } from "@/features/tools/types";
 import { DEEPSEARCH_AGENT_SOURCE } from "../constants";
@@ -37,6 +38,7 @@ export const createCodeTools = (ctx: RunContext) => {
         [findSymbolDefinitionsDefinition.name]: toDeepSearchTool(findSymbolDefinitionsDefinition, toolContext, ctx),
         [listTreeDefinition.name]: toDeepSearchTool(listTreeDefinition, toolContext, ctx),
         [searchCommitsDefinition.name]: toDeepSearchTool(searchCommitsDefinition, toolContext, ctx),
+        [listBranchesDefinition.name]: toDeepSearchTool(listBranchesDefinition, toolContext, ctx),
     };
 };
 
@@ -50,5 +52,6 @@ export const createReadOnlyCodeTools = (ctx: RunContext) => {
         read_file: all.read_file,
         find_symbol_definitions: all.find_symbol_definitions,
         find_symbol_references: all.find_symbol_references,
+        list_branches: all.list_branches,
     };
 };

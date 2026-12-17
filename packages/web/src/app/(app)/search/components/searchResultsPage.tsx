@@ -15,7 +15,9 @@ import { RepositoryInfo, SearchResultFile, SearchStats } from "@/features/search
 import { useNonEmptyQueryParam } from "@/hooks/useNonEmptyQueryParam";
 import { useSearchHistory } from "@/hooks/useSearchHistory";
 import { SearchQueryParams } from "@/lib/types";
-import { createPathWithQueryParams } from "@/lib/utils";
+import { createPathWithQueryParams, isServiceError } from "@/lib/utils";
+import { getUnindexedRevisionNotice, type UnindexedRevisionNotice } from "@/features/search/revisionNotice";
+import { useQuery } from "@tanstack/react-query";
 import { InfoCircledIcon } from "@radix-ui/react-icons";
 import { AlertTriangleIcon, BugIcon, FilterIcon, RefreshCwIcon } from "lucide-react";
 import { useRouter } from "next/navigation";
@@ -137,6 +139,17 @@ const CodeSearchResultsPage = ({
         return searchQuery.includes('rev:');
     }, [searchQuery]);
 
+    // Repositories the query targets where its rev: branch is not indexed (not covered by the search).
+    const { data: revisionNotice } = useQuery({
+        queryKey: ['unindexedRevisionNotice', searchQuery, isRegexEnabled, isCaseSensitivityEnabled],
+        queryFn: async () => {
+            const notice = await getUnindexedRevisionNotice({ query: searchQuery, isRegexEnabled, isCaseSensitivityEnabled });
+            return isServiceError(notice) ? null : notice;
+        },
+        enabled: isBranchFilteringEnabled,
+        staleTime: 60_000,
+    });
+
     useEffect(() => {
         if (isStreaming || !stats) {
             return;
@@ -201,6 +214,7 @@ const CodeSearchResultsPage = ({
                     searchStats={stats}
                     isMoreResultsButtonVisible={!isExhaustive}
                     isBranchFilteringEnabled={isBranchFilteringEnabled}
+                    revisionNotice={isBranchFilteringEnabled ? revisionNotice : undefined}
                 />
             )}
         </div>
@@ -213,6 +227,7 @@ interface PanelGroupProps {
     isStreaming: boolean;
     isMoreResultsButtonVisible?: boolean;
     isBranchFilteringEnabled: boolean;
+    revisionNotice?: UnindexedRevisionNotice | null;
     repoInfo: Record<number, RepositoryInfo>;
     searchDurationMs: number;
     numMatches: number;
@@ -244,6 +259,7 @@ const PanelGroup = ({
     isStreaming,
     onLoadMoreResults,
     isBranchFilteringEnabled,
+    revisionNotice,
     repoInfo,
     searchDurationMs: _searchDurationMs,
     numMatches,
@@ -410,6 +426,11 @@ const PanelGroup = ({
                             </>
                         )}
                     </div>
+                    {revisionNotice && (
+                        <div className="px-3 py-1.5 text-xs text-muted-foreground border-b bg-muted/40">
+                            {t('unindexedRevisionNotice', { ref: revisionNotice.ref, repos: revisionNotice.repos.join(', ') })}
+                        </div>
+                    )}
                     <div className="flex-1 min-h-0">
                         {filteredFileMatches.length > 0 ? (
                             <SearchResultsPanel

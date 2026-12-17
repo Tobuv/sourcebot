@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { ModelMessage } from "ai";
 import { Budget } from "./budget";
 import { SourceLedger } from "./ledger";
-import { checkRepoScope, getRepeatedCallNote, truncateToolOutput } from "./toolMiddleware";
+import { applyDefaultRef, checkRepoScope, getRepeatedCallNote, truncateToolOutput } from "./toolMiddleware";
 import { getAnswerText } from "./answer";
 import { isTruncatedStep } from "./errors";
 import type { DeepSearchMessage } from "../types";
@@ -263,5 +263,19 @@ describe('isTruncatedStep', () => {
         expect(isTruncatedStep({ finishReason: 'tool-calls', content: [{ type: 'tool-call', invalid: true }] })).toBe(false);
         expect(isTruncatedStep({ finishReason: 'other', content: [{ type: 'text' }] })).toBe(false);
         expect(isTruncatedStep({ finishReason: 'stop', content: [] })).toBe(false);
+    });
+});
+
+describe('applyDefaultRef', () => {
+    it('sets the default revision on calls that do not name one', () => {
+        expect(applyDefaultRef({ pattern: 'x' }, 'dev', true)).toEqual({ pattern: 'x', ref: 'dev' });
+        // `HEAD` is the schema default of read_file and list_tree.
+        expect(applyDefaultRef({ path: 'a', ref: 'HEAD' }, 'dev', true)).toEqual({ path: 'a', ref: 'dev' });
+        expect(applyDefaultRef({ path: 'a', ref: 'v1.0.0' }, 'dev', true)).toEqual({ path: 'a', ref: 'v1.0.0' });
+    });
+
+    it('leaves other tools and runs without a default revision alone', () => {
+        expect(applyDefaultRef({ repo: 'r' }, 'dev', false)).toEqual({ repo: 'r' });
+        expect(applyDefaultRef({ pattern: 'x' }, undefined, true)).toEqual({ pattern: 'x' });
     });
 });

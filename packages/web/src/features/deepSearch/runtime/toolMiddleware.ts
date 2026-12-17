@@ -22,12 +22,13 @@ const SEARCH_TOOLS = new Set([
     'list_tree',
     'get_diff',
     'read_conversation',
+    'list_branches',
 ]);
 
 const DEFAULT_TOOL_TIMEOUT_MS = 2 * 60 * 1000;
 
 const describeQuery = (input: Record<string, unknown>) => {
-    const value = input.pattern ?? input.query ?? input.symbol ?? input.path ?? input.base ?? input.conversation ?? '';
+    const value = input.pattern ?? input.query ?? input.symbol ?? input.path ?? input.base ?? input.conversation ?? input.containsCommit ?? '';
     return typeof value === 'string' ? value : JSON.stringify(value);
 };
 
@@ -165,7 +166,7 @@ export const withToolMiddleware = <TInput extends Record<string, unknown>>(
     return async (input, { toolCallId } = {}) => {
         const scopeError = checkRepoScope(input, ctx.scopeRepos);
         if (scopeError) {
-            return { output: scopeError, metadata: { error: true } };
+            return { output: scopeError, metadata: { error: true, errorMessage: scopeError } };
         }
 
         const cacheKey = `${name}:${JSON.stringify(input)}`;
@@ -238,12 +239,25 @@ export const withToolMiddleware = <TInput extends Record<string, unknown>>(
             }
             const message = error instanceof Error ? error.message : String(error);
             logger.warn(`Tool ${name} failed: ${message}`);
+            // Returned as an output (not thrown) so that the agent can correct its input.
             return {
-                output: `Tool "${name}" failed: ${message}. Adjust the input or try a different approach.`,
-                metadata: { error: true },
+                output: `Tool "${name}" failed: ${message.replace(/\.+$/, '')}. Adjust the input or try a different approach.`,
+                metadata: { error: true, errorMessage: message },
             };
         }
     };
+};
+
+/**
+ * Sets the run's default revision on a tool input that doesn't name one
+ * (`HEAD` is the schema default of some tools, so it counts as unset).
+ */
+export const applyDefaultRef = <TInput extends Record<string, unknown>>(input: TInput, defaultRef: string | undefined, acceptsRef: boolean): TInput => {
+    if (!defaultRef || !acceptsRef) {
+        return input;
+    }
+    const ref = typeof input.ref === 'string' ? input.ref.trim() : '';
+    return ref === '' || ref === 'HEAD' ? { ...input, ref: defaultRef } : input;
 };
 
 /**
@@ -261,12 +275,14 @@ export const toDeepSearchTool = <TName extends string, TShape extends z.ZodRawSh
         ctx,
         { cacheable: def.isIdempotent },
     );
+    // Applied before the middleware, so that the cache key includes the revision.
+    const acceptsRef = 'ref' in def.inputSchema.shape;
 
     return tool({
         description: def.description,
         inputSchema: def.inputSchema,
         title: def.title,
-        execute: async (input, { toolCallId }) => (await execute(input, { toolCallId })) as ToolResult<TMetadata>,
+        execute: async (input, { toolCallId }) => (await execute(applyDefaultRef(input, ctx.defaultRef, acceptsRef), { toolCallId })) as ToolResult<TMetadata>,
         toModelOutput: ({ output }) => ({
             type: "content",
             value: [{ type: "text", text: output.output }],

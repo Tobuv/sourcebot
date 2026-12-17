@@ -11,6 +11,7 @@ import {
     listReposDefinition,
     listTreeDefinition,
     searchCommitsDefinition,
+    listBranchesDefinition,
     readFileDefinition,
     registerMcpTool,
     grepDefinition,
@@ -51,6 +52,7 @@ const CODE_TOOLS: McpToolEntry[] = [
     entry(readFileDefinition),
     entry(listTreeDefinition),
     entry(searchCommitsDefinition),
+    entry(listBranchesDefinition),
     entry(findSymbolDefinitionsDefinition),
     entry(findSymbolReferencesDefinition),
 ];

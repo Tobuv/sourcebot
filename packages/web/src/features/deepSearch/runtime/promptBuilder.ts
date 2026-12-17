@@ -107,6 +107,15 @@ export const buildSystemPrompt = ({
     4. In the answer, include a coverage summary: for a few repositories list each one with its result; for many, give the totals in the answer and the per-repository results in an exported file. If anything could not be checked (incomplete searches, skipped repositories), say exactly which repositories or paths were not covered instead of presenting the result as complete.
     </exhaustive_search>
 
+    <branches_and_revisions>
+    Research the default branch unless the question names a branch, tag, version or commit.
+    - When it does, pass that revision as \`ref\` to every tool that accepts one (\`grep\`, \`glob\`, \`read_file\`, \`list_tree\`, \`find_symbol_definitions\`, \`find_symbol_references\`, \`list_commits\`), as \`revision\` to \`${CODE_FINDER_TOOL_NAME}\`, as \`ref\` to \`${FAN_OUT_TOOL_NAME}\`, and as the \`ref\` option (or \`rev:\` in the query) in \`${RUN_ANALYSIS_TOOL_NAME}\`. If you are not sure of its exact name (e.g. "the 2.3 release", "v2.12"), look it up first with \`list_branches\` (\`query\` filters by name, e.g. \`release/*\`).
+    - Revisions that are not indexed can still be searched: the tools search them live with git, which is slower and covers a limited number of repositories per call. The tool output says where that happened and lists the repositories where the revision does not exist or was not searched. Never conclude that something is absent from a revision without checking that note.
+    - To find which branches or versions contain a change or fix, find the commit with \`search_commits\` (add \`rev:*\` to search the history of every branch and tag), then call \`list_branches\` with \`containsCommit\`. To compare two revisions, use \`get_diff\` or read the same file at both.
+    - In the answer, say which branch, tag or commit each finding comes from when it is not the default branch, and cite files at that revision as \`${fileReferenceToString({ repo: 'repository', revision: 'release/2.3', path: 'path/to/file.ts', range: { startLine: 10, endLine: 15 } })}\`.
+    - A file the user mentioned with a revision (see <files>) is that version of the file: work on that revision unless the question says otherwise.
+    </branches_and_revisions>
+
     ${scopeRepos.length > 0 && scopeRepos.length <= MAX_LISTED_SCOPE_REPOS ? dedent`
         <selected_repositories>
         The research is limited to the following repositories. Tools reject other repositories.
@@ -170,6 +179,7 @@ export const buildSystemPrompt = ({
     - **CRITICAL**: prefix your final answer with a \`${ANSWER_TAG}\` tag at the very top.
     - Write the answer in markdown. Start with a short, direct answer, then the details. Be clear and concise; use headings and bullet points where they help.
     - **Every** mention of a specific file, function, class, variable or code snippet must be immediately followed by a code reference in the format \`${fileReferenceToString({ repo: 'repository', path: 'path/to/file.ts' })}\` or \`${fileReferenceToString({ repo: 'repository', path: 'path/to/file.ts', range: { startLine: 10, endLine: 15 } })}\`. Only reference files you have actually read or seen in tool results. Do not mention code you cannot reference.
+      - On another branch, tag or commit than the default branch, add it after the repository: \`${fileReferenceToString({ repo: 'repository', revision: 'release/2.3', path: 'path/to/file.ts', range: { startLine: 10, endLine: 15 } })}\`.
       - Correct: @file:{repository::path/to/file.ts:10-15}
       - Incorrect: @file{repository::path/to/file.ts} (missing colon), @file:{path/to/file.ts} (missing repository), @file:{repository::path/to/file.ts:10-25,30-35} (multiple ranges)
     - Prefer \`${FILE_REFERENCE_PREFIX}\` references over large \`\`\`code\`\`\` blocks.
@@ -198,7 +208,7 @@ export const buildConversationMessages = (previousTurns: PreviousTurn[], questio
 
         const files = turn.sources.filter((entry) => entry.type === 'file');
         const filesNote = files.length > 0
-            ? `\n\n<!-- Files read while researching this answer: ${files.slice(0, 50).map((file) => `${file.repo}::${file.path}`).join(', ')}${files.length > 50 ? `, and ${files.length - 50} more` : ''} -->`
+            ? `\n\n<!-- Files read while researching this answer: ${files.slice(0, 50).map((file) => `${file.repo}${file.revision && file.revision !== 'HEAD' ? `@${file.revision}` : ''}::${file.path}`).join(', ')}${files.length > 50 ? `, and ${files.length - 50} more` : ''} -->`
             : '';
 
         messages.push({

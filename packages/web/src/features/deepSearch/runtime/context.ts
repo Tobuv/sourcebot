@@ -47,6 +47,11 @@ export type RunContext = {
     callLimits?: { codeFinder: number, analyses: number };
     /** Which tool results are still in the agent's context (one per agent). */
     contextTracker: ContextTracker;
+    /**
+     * The branch, tag or commit the tools search and read when a call doesn't
+     * name one: set for sub-agents working on a revision (code_finder, fan_out items).
+     */
+    defaultRef?: string;
 };
 
 export const createChildContext = (parent: RunContext, budgetShare: number, overrides: Parameters<Budget['child']>[1] = {}): RunContext => ({

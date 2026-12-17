@@ -9,6 +9,7 @@ import { Separator } from "@/components/ui/separator";
 import type { ToolResult } from "@/features/tools/types";
 import type { CodeFinderMetadata } from "@/features/deepSearch/codeFinder/types";
 import { MarkdownRenderer } from "../markdownRenderer";
+import { RevisionBadge } from "./revisionBadge";
 
 /** Whether a code_finder result carries the sub-agent's report (failed calls only carry an error message). */
 const hasReport = (metadata: unknown): metadata is CodeFinderMetadata =>
@@ -30,6 +31,7 @@ export const CodeFinderToolComponent = ({ metadata, output }: ToolResult<CodeFin
                 <span className="text-foreground truncate" title={metadata.query}>{metadata.query}</span>
                 <span className="flex-shrink-0">{t('in')}</span>
                 <span className="text-xs bg-muted px-1.5 py-0.5 rounded font-medium text-foreground flex-shrink-0" title={metadata.repo}>{repoName}</span>
+                <RevisionBadge revision={metadata.revision} />
                 <span className="flex-shrink-0 ml-auto text-xs">
                     {t('codeFinderStats', { locations: metadata.locations.length, steps: metadata.steps })}
                 </span>

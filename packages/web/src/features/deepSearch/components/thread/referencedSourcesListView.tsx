@@ -5,7 +5,7 @@ import { ReactCodeMirrorRef } from "@uiw/react-codemirror";
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import scrollIntoView from 'scroll-into-view-if-needed';
 import { FileReference, FileSource, Reference } from "@/features/deepSearch/message/types";
-import { tryResolveFileReference } from '@/features/deepSearch/message/utils';
+import { isSameFileSource, tryResolveFileReference } from '@/features/deepSearch/message/utils';
 import { ReferencedFileSourceListItemContainer } from "./referencedFileSourceListItemContainer";
 import isEqual from 'fast-deep-equal/react';
 import { useTranslations } from "next-intl";
@@ -40,7 +40,8 @@ const ReferencedSourcesListViewComponent = ({
         // @note: we include the index to ensure that the file id is unique
         // across other ReferencedSourcesListView components in the
         // same thread.
-        return `file-source-${fileSource.repo}-${fileSource.path}-${index}`;
+        // The revision too: the same file can be cited at several revisions.
+        return `file-source-${fileSource.repo}-${fileSource.path}${fileSource.revision && fileSource.revision !== 'HEAD' ? `@${fileSource.revision}` : ''}-${index}`;
     }, [index]);
 
     const setEditorRef = useCallback((fileKey: string, ref: ReactCodeMirrorRef | null) => {
@@ -55,13 +56,14 @@ const ReferencedSourcesListViewComponent = ({
     const referencesGroupedByFile = useMemo(() => {
         const groupedReferences = new Map<string, FileReference[]>();
 
+        // A reference belongs to the file (at the revision) it resolves to among all sources.
+        const resolved = references.map((reference) =>
+            reference.type === 'file' ? tryResolveFileReference(reference, sources) : undefined);
         for (const fileSource of sources) {
             const fileKey = getFileId(fileSource);
-            const referencesInFile = references.filter((reference) => {
-                if (reference.type !== 'file') {
-                    return false;
-                }
-                return tryResolveFileReference(reference, [fileSource]) !== undefined;
+            const referencesInFile = references.filter((_, referenceIndex) => {
+                const target = resolved[referenceIndex];
+                return target !== undefined && isSameFileSource(target, fileSource);
             });
             groupedReferences.set(fileKey, referencesInFile);
         }

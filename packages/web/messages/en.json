@@ -187,7 +187,8 @@
         "showFewerMatches": "Show fewer matches",
         "showMoreMatches": "Show {count} more matches",
         "failedToLoadFile": "Failed to load file source",
-        "noResultsFoundShort": "No results found"
+        "noResultsFoundShort": "No results found",
+        "unindexedRevisionNotice": "Branch {ref} is not indexed in these repositories, so the results do not include them: {repos}. An administrator can index it with revisions.branches in config.json, or you can search it with Deep Search."
     },
     "commitSearch": {
         "searching": "Searching commit history…",
@@ -356,6 +357,8 @@
         "committedOn": "committed on {date}",
         "filesChanged": "{count, plural, one {# file changed} other {# files changed}}",
         "noFilesChanged": "No files changed.",
+        "diffTruncated": "This diff is too large to show in full: only its first {count, plural, one {# file} other {# files}} (in path order) are shown.",
+        "fileDiffTruncated": "This file's diff is too large to show in full: only its beginning is shown.",
         "diffTooLarge": "Diff too large to display in preview.",
         "errorLoadingCommit": "Error loading commit: {message}",
         "errorLoadingRepoInfo": "Error loading repo info: {message}",
@@ -484,7 +487,8 @@
             "readConversation": "Reading conversation…",
             "runAnalysis": "Running analysis…",
             "readArtifact": "Reading exported file…",
-            "fanOut": "Running batch…"
+            "fanOut": "Running batch…",
+            "listBranches": "Listing branches and tags…"
         },
         "failedWithError": "{tool} failed with error: {error}",
         "request": "Request ({type})",
@@ -545,7 +549,15 @@
         "fanOutUnverified": "{count} evidence locations are in files the sub-agents did not read; verify them",
         "fanOutTokens": "{tokens} tokens",
         "fanOutDuration": "about {minutes} min",
-        "fanOutFiles": "Results"
+        "fanOutFiles": "Results",
+        "listedBranchesBefore": "Listed branches and tags in",
+        "listedBranchesAfter": " ",
+        "refs": "{count, plural, one {# branch or tag} other {# branches and tags}}",
+        "containingCommit": "containing {commit}",
+        "searchedLive": "Not indexed, searched live",
+        "searchedLiveTooltip": "This branch, tag or commit is not in the search index: it was searched live with git, which is slower.",
+        "searchedLiveRepos": "Searched live: {repos}",
+        "revisionMissingRepos": "Not in these repositories: {repos}"
     },
     "preciseNav": {
         "local": "Local",

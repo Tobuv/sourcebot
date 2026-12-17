@@ -8,6 +8,9 @@ import { Source, ToolDefinition } from './types';
 import { CodeHostType } from '@sourcebot/db';
 import { getRepoInfoByName } from '@/actions';
 
+/** Most diff text read for the agent: it sees only the start of the output anyway. */
+const MAX_TOOL_DIFF_CHARS = 256 * 1024;
+
 export type GetDiffRepoInfo = {
     name: string;
     displayName: string;
@@ -31,7 +34,7 @@ export const getDiffDefinition: ToolDefinition<'get_diff', typeof getDiffRequest
     execute: async ({ repo, base, head, path }, _context) => {
         logger.debug('get_diff', { repo, base, head, path });
 
-        const response = await getDiff({ repo, base, head, path });
+        const response = await getDiff({ repo, base, head, path, maxChars: MAX_TOOL_DIFF_CHARS });
 
         if (isServiceError(response)) {
             throw new Error(response.message);
@@ -47,7 +50,7 @@ export const getDiffDefinition: ToolDefinition<'get_diff', typeof getDiffRequest
             codeHostType: repoInfoResult.codeHostType,
         };
 
-        const gitDiffOutput = formatDiffAsGitDiff(response);
+        const gitDiffOutput = `${describeTruncatedDiff(response)}${formatDiffAsGitDiff(response)}`;
 
         const sources: Source[] = response.files.flatMap((file) => {
             // Deleted: only the base side exists.
@@ -103,4 +106,15 @@ export const getDiffDefinition: ToolDefinition<'get_diff', typeof getDiffRequest
             sources,
         };
     },
+};
+
+/** Header of a diff that was too large to read in full. */
+const describeTruncatedDiff = ({ files, isTruncated, stats }: GetDiffResult) => {
+    if (!isTruncated) {
+        return '';
+    }
+    const totals = stats
+        ? ` (${stats.filesChanged} files changed, ${stats.insertions} insertions(+), ${stats.deletions} deletions(-))`
+        : '';
+    return `The diff is too large to show in full${totals}: showing only its first ${files.length} ${files.length === 1 ? 'file' : 'files'}, in path order. Pass \`path\` to see the changes of one directory or file.\n\n`;
 };

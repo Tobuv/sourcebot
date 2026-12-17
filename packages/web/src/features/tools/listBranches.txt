@@ -1,0 +1,10 @@
+Lists the branches and tags of a repository, with the commit each one points to, its date and whether it is in the search index.
+
+Usage:
+- Use this before searching another branch, tag or version, to find its exact name (e.g. `release/2.3`, `v2.12.0`), then pass it as `ref` to grep, glob, read_file, find_symbol_definitions and the other tools.
+- `query` filters by name: text contained in the name (case-insensitive), or a glob such as `release/*` or `v2.*`.
+- `tagsOnly` / `headsOnly` list only tags or only branches.
+- `containsCommit` lists only the branches and tags containing a commit: use it for "which branches or versions include this fix/change?" (find the commit first with search_commits, e.g. with `rev:*` to search every branch).
+- Results come default branch first, then newest commit first, up to `limit` (default 100, max 500).
+- Branches and tags marked "indexed" are searched through the search index (fast). The others can still be searched: the tools search them live with git, which is slower and limited to a number of repositories per call.
+- If the repository name is not known, use `list_repos` first.

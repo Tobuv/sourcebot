@@ -226,15 +226,36 @@ export const createUIMessage = (
     }
 }
 
-export const getFileReferenceId = ({ repo, path, range }: Omit<FileReference, 'type' | 'id'>) => {
-    return `file-reference-${repo}::${path}${range ? `-${range.startLine}-${range.endLine}` : ''}`;
+/** The default branch: no revision in references. */
+const isDefaultRevision = (revision: string | undefined) => !revision || revision === 'HEAD';
+
+/**
+ * Splits the repository part of a reference: `repo`, or `repo@revision` on
+ * another branch, tag or commit (split at the first `@`).
+ */
+export const parseReferenceRepo = (value: string): { repo: string, revision?: string } => {
+    const index = value.indexOf('@');
+    if (index <= 0 || index === value.length - 1) {
+        return { repo: value };
+    }
+    const revision = value.slice(index + 1);
+    return isDefaultRevision(revision) ? { repo: value.slice(0, index) } : { repo: value.slice(0, index), revision };
+};
+
+const repoWithRevision = (repo: string, revision: string | undefined) =>
+    isDefaultRevision(revision) ? repo : `${repo}@${revision}`;
+
+export const getFileReferenceId = ({ repo, revision, path, range }: Omit<FileReference, 'type' | 'id'>) => {
+    return `file-reference-${repoWithRevision(repo, revision)}::${path}${range ? `-${range.startLine}-${range.endLine}` : ''}`;
 }
 
-export const fileReferenceToString = ({ repo, path, range }: Omit<FileReference, 'type' | 'id'>) => {
-    return `${FILE_REFERENCE_PREFIX}{${repo}::${path}${range ? `:${range.startLine}-${range.endLine}` : ''}}`;
+export const fileReferenceToString = ({ repo, revision, path, range }: Omit<FileReference, 'type' | 'id'>) => {
+    return `${FILE_REFERENCE_PREFIX}{${repoWithRevision(repo, revision)}::${path}${range ? `:${range.startLine}-${range.endLine}` : ''}}`;
 }
 
-export const createFileReference = ({ repo, path, startLine, endLine }: { repo: string, path: string, startLine?: string, endLine?: string }): FileReference => {
+/** Creates a reference from the parts of FILE_REFERENCE_REGEX; `repo` may be `repo@revision`. */
+export const createFileReference = ({ repo: repoPart, path, startLine, endLine }: { repo: string, path: string, startLine?: string, endLine?: string }): FileReference => {
+    const { repo, revision } = parseReferenceRepo(repoPart);
     const range = startLine && endLine ? {
         startLine: parseInt(startLine),
         endLine: parseInt(endLine),
@@ -245,8 +266,9 @@ export const createFileReference = ({ repo, path, startLine, endLine }: { repo: 
 
     return {
         type: 'file',
-        id: getFileReferenceId({ repo, path, range }),
+        id: getFileReferenceId({ repo, revision, path, range }),
         repo,
+        ...(revision ? { revision } : {}),
         path,
         range,
     }
@@ -260,14 +282,13 @@ export const createFileReference = ({ repo, path, startLine, endLine }: { repo: 
 export const convertLLMOutputToPortableMarkdown = (text: string, baseUrl: string, sources: FileSource[]): string => {
     return text
         .replace(ANSWER_TAG, '')
-        .replace(FILE_REFERENCE_REGEX, (_, repo, fileName, startLine, endLine) => {
+        .replace(FILE_REFERENCE_REGEX, (_, repoPart, fileName, startLine, endLine) => {
             const reference = createFileReference({
-                repo,
+                repo: repoPart,
                 path: fileName,
                 startLine,
                 endLine
             });
-
             const source = tryResolveFileReference(reference, sources);
             if (!source) {
                 return fileName;
@@ -290,7 +311,7 @@ export const convertLLMOutputToPortableMarkdown = (text: string, baseUrl: string
 
             // Construct full browse URL
             const browsePath = getBrowsePath({
-                repoName: repo,
+                repoName: source.repo,
                 revisionName: source.revision,
                 path: fileName,
                 pathType: 'blob',
@@ -386,8 +407,41 @@ export { getLanguageModelKey } from "@/features/llm/types";
  * Given a file reference and a list of file sources, attempts to resolve the file source that the reference points to.
  */
 export const tryResolveFileReference = (reference: FileReference, sources: FileSource[]): FileSource | undefined => {
-    return sources.find(
-        (source) => source.repo.endsWith(reference.repo) &&
-            source.path.endsWith(reference.path)
-    );
+    const matching = (repo: string) => {
+        const inRepo = sources.filter((source) => source.repo.endsWith(repo));
+        // The cited path itself, else a file whose path ends with it (a shortened path):
+        // citing `go.mod` must not resolve to `pkg/x/go.mod` when `go.mod` was read.
+        const exact = inRepo.filter((source) => source.path === reference.path);
+        return exact.length > 0
+            ? exact
+            : inRepo.filter((source) => source.path.endsWith(`/${reference.path}`));
+    };
+
+    if (reference.revision) {
+        const revision = normalizeRevisionName(reference.revision);
+        const candidates = matching(reference.repo);
+        const exact = candidates.find((source) => normalizeRevisionName(source.revision) === revision);
+        if (exact) {
+            return exact;
+        }
+        // An `@` that is part of the repository name rather than a revision.
+        const [whole] = matching(`${reference.repo}@${reference.revision}`);
+        if (whole) {
+            return whole;
+        }
+        // The file was read at another revision: link to the cited one.
+        return candidates.length > 0 ? { ...candidates[0], revision: reference.revision } : undefined;
+    }
+
+    // No revision: the default branch first, else wherever the file was read.
+    const candidates = matching(reference.repo);
+    return candidates.find((source) => isDefaultRevision(source.revision)) ?? candidates[0];
 };
+
+/** `refs/heads/x` and `refs/tags/x` name the same revision as `x`. */
+const normalizeRevisionName = (revision: string | undefined) =>
+    isDefaultRevision(revision) ? 'HEAD' : revision!.replace(/^refs\/(heads|tags)\//, '');
+
+/** Whether two file sources are the same file at the same revision. */
+export const isSameFileSource = (a: FileSource, b: FileSource) =>
+    a.repo === b.repo && a.path === b.path && normalizeRevisionName(a.revision) === normalizeRevisionName(b.revision);

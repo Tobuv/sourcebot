@@ -72,9 +72,22 @@ describe('parseCommitQuery', () => {
         ['type:diff foo lang:Go', /"lang:" is not supported/],
         ['type:diff foo -(file:a or file:b)', /Negated groups/],
         ['type:diff foo -msg:wip', /"-msg:" is not supported/],
-        ['type:diff foo rev:*', /rev:\*/],
     ])('rejects %s', (query, message) => {
         expect(() => parseCommitQuery(query)).toThrow(CommitQueryError);
         expect(() => parseCommitQuery(query)).toThrow(message);
+    });
+});
+
+describe('parseCommitQuery rev:*', () => {
+    test('rev:* searches every branch and tag', () => {
+        const query = parseCommitQuery('type:diff foo rev:*');
+        expect(query.allBranches).toBe(true);
+        expect(query.ref).toBeUndefined();
+    });
+
+    test('a later rev: replaces rev:*', () => {
+        const query = parseCommitQuery('type:diff foo rev:* rev:dev');
+        expect(query.allBranches).toBeUndefined();
+        expect(query.ref).toBe('dev');
     });
 });

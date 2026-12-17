@@ -2,6 +2,7 @@ import { z } from "zod";
 import { isServiceError } from "@/lib/utils";
 import { searchCommits } from "@/features/commitSearch/api";
 import { MAX_COMMIT_SEARCH_RESULTS } from "@/features/commitSearch/types";
+import { parseCommitQuery } from "@/features/commitSearch/query";
 import { ToolDefinition } from "./types";
 import { logger } from "./logger";
 import description from "./searchCommits.txt";
@@ -51,6 +52,9 @@ export const searchCommitsDefinition: ToolDefinition<"search_commits", typeof se
         }
         if (response.skippedRepos.length > 0) {
             lines.push(`Skipped (branch not found): ${response.skippedRepos.join(', ')}`);
+        }
+        if (parseCommitQuery(query, { isRegexEnabled, isCaseSensitivityEnabled }).allBranches) {
+            lines.push('Searched the history of every branch and tag (rev:*). Use list_branches with containsCommit to see which branches and tags contain a commit.');
         }
         for (const result of response.results) {
             lines.push('');

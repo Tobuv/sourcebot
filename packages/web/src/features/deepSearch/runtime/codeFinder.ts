@@ -41,7 +41,7 @@ const buildCodeFinderPrompt = ({ repo, revision }: CodeFinderInput) => dedent`
     You are Code Finder, a sub-agent that locates code in a single repository for another agent. You do not answer questions or explain code at length: your job is to find the exact files and line ranges that matter, quickly and precisely.
 
     Repository: ${repo}
-    ${revision ? `Revision: ${revision} (pass it as the \`ref\` parameter of the tools that accept one).` : 'Revision: the default branch.'}
+    ${revision ? `Revision: ${revision}. The tools search and read this branch, tag or commit when you don't pass \`ref\`; if it does not exist, report that instead of searching another revision.` : 'Revision: the default branch.'}
 
     How to work:
     1. Start with precise searches: symbol definitions, exact identifiers, strings or paths. Use \`grep\` (always with \`repo\` set to the repository above), \`glob\` for file names, and \`find_symbol_definitions\` / \`find_symbol_references\` to follow code.
@@ -51,13 +51,15 @@ const buildCodeFinderPrompt = ({ repo, revision }: CodeFinderInput) => dedent`
 `;
 
 /** Formats a code_finder result for the calling agent. */
-export const formatCodeFinderOutput = (metadata: Pick<CodeFinderMetadata, 'repo' | 'summary' | 'locations' | 'incomplete'>) => {
+export const formatCodeFinderOutput = (metadata: Pick<CodeFinderMetadata, 'repo' | 'revision' | 'summary' | 'locations' | 'incomplete'>) => {
     const lines = [metadata.summary.trim() || 'No summary was provided.'];
+    const revision = metadata.revision?.trim() || undefined;
+    const repoAtRevision = revision ? `${metadata.repo}@${revision}` : metadata.repo;
     if (metadata.locations.length > 0) {
-        lines.push('', 'Locations:');
+        lines.push('', `Locations${revision ? ` (at ${revision})` : ''}:`);
         for (const location of metadata.locations) {
             const range = location.startLine ? `:${location.startLine}${location.endLine && location.endLine !== location.startLine ? `-${location.endLine}` : ''}` : '';
-            lines.push(`- ${metadata.repo}::${location.path}${range} — ${location.reason}${location.verified ? '' : ' (not verified: the file was not seen in tool results)'}`);
+            lines.push(`- ${repoAtRevision}::${location.path}${range} — ${location.reason}${location.verified ? '' : ' (not verified: the file was not seen in tool results)'}`);
         }
     } else {
         lines.push('', 'No locations were found.');
@@ -65,7 +67,9 @@ export const formatCodeFinderOutput = (metadata: Pick<CodeFinderMetadata, 'repo'
     if (metadata.incomplete) {
         lines.push('', 'Note: the search ran out of budget, so the result may be incomplete.');
     }
-    lines.push('', 'Read the files before citing them in the answer.');
+    lines.push('', revision
+        ? `Read the files (with \`ref\` set to "${revision}") before citing them in the answer.`
+        : 'Read the files before citing them in the answer.');
     return lines.join('\n');
 };
 
@@ -97,10 +101,12 @@ export const runCodeFinder = async (input: CodeFinderInput, ctx: RunContext): Pr
 
     // Stops the sub-agent (and its tools) on cancellation or after its time limit.
     const abortSignal = AbortSignal.any([ctx.abortSignal, AbortSignal.timeout(CODE_FINDER_TIMEOUT_MS)]);
+    const revision = input.revision?.trim() || undefined;
     const child: RunContext = {
         ...createChildContext(ctx, CODE_FINDER_BUDGET_SHARE, { maxSteps: CODE_FINDER_MAX_STEPS }),
-        // The sub-agent only searches the requested repository.
+        // The sub-agent only searches the requested repository, at the requested revision.
         scopeRepos: [input.repo],
+        defaultRef: revision ?? ctx.defaultRef,
         abortSignal,
     };
     const fast = ctx.models.fast;

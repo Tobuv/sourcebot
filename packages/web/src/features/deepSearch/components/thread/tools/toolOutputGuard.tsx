@@ -8,6 +8,25 @@ import { cn } from "@/lib/utils";
 import { useCallback, useState } from "react";
 import { useTranslations } from "next-intl";
 
+/**
+ * Deep Search returns a failed tool call as an output whose metadata has
+ * `error: true` (so that the agent can correct its input): its metadata has
+ * none of the tool's fields. Returns the error, or undefined for other outputs.
+ */
+const getFailedOutputError = (output: unknown): string | undefined => {
+    if (typeof output !== 'object' || output === null) {
+        return undefined;
+    }
+    const { output: text, metadata } = output as { output?: unknown; metadata?: { error?: unknown; errorMessage?: unknown } };
+    if (metadata?.error !== true) {
+        return undefined;
+    }
+    if (typeof metadata.errorMessage === 'string') {
+        return metadata.errorMessage;
+    }
+    return typeof text === 'string' ? text : '';
+};
+
 export const ToolOutputGuard = <T extends ToolUIPart<{ [K in keyof SBChatMessageToolTypes]: SBChatMessageToolTypes[K] }>>({
     part,
     loadingText,
@@ -23,6 +42,8 @@ export const ToolOutputGuard = <T extends ToolUIPart<{ [K in keyof SBChatMessage
     const onToggle = useCallback(() => setIsExpanded(v => !v), []);
 
     const hasInput = part.state !== 'input-streaming';
+    const failedOutputError = part.state === 'output-available' ? getFailedOutputError(part.output) : undefined;
+    const isFailed = part.state === 'output-error' || failedOutputError !== undefined;
 
     const requestText = hasInput ? JSON.stringify(part.input, null, 2) : '';
     const responseText = part.state === 'output-available'
@@ -55,9 +76,12 @@ export const ToolOutputGuard = <T extends ToolUIPart<{ [K in keyof SBChatMessage
         <div className="flex flex-col gap-1.5">
             <div className="flex items-center gap-2">
                 <div className="flex-1 min-w-0">
-                    {part.state === 'output-error' ? (
+                    {isFailed ? (
                         <span className="text-sm flex-1 text-destructive">
-                            {t('failedWithError', { tool: part.title!, error: part.errorText ?? '' })}
+                            {t('failedWithError', {
+                                tool: part.title ?? part.type.replace(/^tool-/, ''),
+                                error: failedOutputError ?? part.errorText ?? '',
+                            })}
                         </span>
                     ) : part.state !== 'output-available' ? (
                         <span className="text-sm flex-1 text-muted-foreground animate-pulse">
@@ -80,7 +104,7 @@ export const ToolOutputGuard = <T extends ToolUIPart<{ [K in keyof SBChatMessage
                         <>
                             <div className="border-t border-border" />
                             <ResultSection label={t('response')} onCopy={onCopyResponse}>
-                                <pre className={cn("whitespace-pre-wrap break-all font-mono", part.state === 'output-error' && "text-destructive")}>
+                                <pre className={cn("whitespace-pre-wrap break-all font-mono", isFailed && "text-destructive")}>
                                     {responseText}
                                 </pre>
                             </ResultSection>

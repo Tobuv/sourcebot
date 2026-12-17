@@ -3,6 +3,7 @@
 import { GrepFile, GrepMetadata, ToolResult } from "@/features/tools";
 import { useMemo } from "react";
 import { RepoBadge } from "./repoBadge";
+import { RevisionBadge } from "./revisionBadge";
 import { HoverCard, HoverCardContent, HoverCardTrigger } from "@/components/ui/hover-card";
 import { Separator } from "@/components/ui/separator";
 import { RepoHeader } from "./repoHeader";
@@ -41,6 +42,7 @@ export const GrepToolComponent = (output: ToolResult<GrepMetadata>) => {
                             <span className="flex-shrink-0">{t('searched')}</span>
                             <code className="text-xs bg-muted px-1 py-0.5 rounded truncate text-foreground max-w-[300px]">{output.metadata.pattern}</code>
                             {output.metadata.inputRepo && <><span className="flex-shrink-0">{t('in')}</span><RepoBadge repo={output.metadata.inputRepo} /></>}
+                            <RevisionBadge revision={output.metadata.ref} unindexedRepos={output.metadata.unindexedRepos} missingRepos={output.metadata.missingRepos} />
                         </span>
                     </HoverCardTrigger>
                 </div>

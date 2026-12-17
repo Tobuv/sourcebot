@@ -1,5 +1,5 @@
 import { expect, test, vi } from 'vitest'
-import { fileReferenceToString, getAnswerPartFromAssistantMessage, groupMessageIntoSteps, repairReferences } from './utils'
+import { convertLLMOutputToPortableMarkdown, createFileReference, fileReferenceToString, getAnswerPartFromAssistantMessage, groupMessageIntoSteps, isSameFileSource, parseReferenceRepo, repairReferences, tryResolveFileReference } from './utils'
 import { FILE_REFERENCE_REGEX, ANSWER_TAG } from './constants';
 import { SBChatMessage, SBChatMessagePart } from './types';
 
@@ -350,4 +350,79 @@ test('repairReferences handles malformed inline code blocks', () => {
     const input = 'See `@file:{github.com/sourcebot-dev/sourcebot::packages/web/src/auth.ts`} for details.';
     const expected = 'See @file:{github.com/sourcebot-dev/sourcebot::packages/web/src/auth.ts} for details.';
     expect(repairReferences(input)).toBe(expected);
+});
+
+// References to a file on another branch, tag or commit: @file:{repo@revision::path}
+
+const fileSource = (revision: string) => ({ type: 'file' as const, repo: 'github.com/acme/app', path: 'src/retry.ts', name: 'retry.ts', revision });
+
+test('fileReferenceToString adds the revision unless it is the default branch', () => {
+    expect(fileReferenceToString({ repo: 'github.com/acme/app', revision: 'release/2.3', path: 'src/retry.ts', range: { startLine: 10, endLine: 20 } }))
+        .toBe('@file:{github.com/acme/app@release/2.3::src/retry.ts:10-20}');
+    expect(fileReferenceToString({ repo: 'github.com/acme/app', revision: 'HEAD', path: 'src/retry.ts' }))
+        .toBe('@file:{github.com/acme/app::src/retry.ts}');
+});
+
+test('references with a revision match FILE_REFERENCE_REGEX and are parsed back', () => {
+    const text = 'See @file:{github.com/acme/app@release/2.3::src/retry.ts:10-20}.';
+    // The regex is global: earlier .test() calls move its lastIndex, which matchAll copies.
+    FILE_REFERENCE_REGEX.lastIndex = 0;
+    const [match] = [...text.matchAll(FILE_REFERENCE_REGEX)];
+    expect(match).toBeDefined();
+    const reference = createFileReference({ repo: match[1], path: match[2], startLine: match[3], endLine: match[4] });
+    expect(reference).toMatchObject({ repo: 'github.com/acme/app', revision: 'release/2.3', path: 'src/retry.ts', range: { startLine: 10, endLine: 20 } });
+    expect(reference.id).not.toBe(createFileReference({ repo: 'github.com/acme/app', path: 'src/retry.ts', startLine: '10', endLine: '20' }).id);
+});
+
+test('parseReferenceRepo splits at the first @', () => {
+    expect(parseReferenceRepo('github.com/acme/app')).toEqual({ repo: 'github.com/acme/app' });
+    expect(parseReferenceRepo('github.com/acme/app@feature@2')).toEqual({ repo: 'github.com/acme/app', revision: 'feature@2' });
+    expect(parseReferenceRepo('github.com/acme/app@HEAD')).toEqual({ repo: 'github.com/acme/app' });
+    expect(parseReferenceRepo('github.com/acme/app@')).toEqual({ repo: 'github.com/acme/app@' });
+});
+
+test('tryResolveFileReference picks the cited revision, else the default branch', () => {
+    const sources = [fileSource('release/2.3'), fileSource('HEAD')];
+    const onBranch = createFileReference({ repo: 'github.com/acme/app@release/2.3', path: 'src/retry.ts' });
+    const onDefault = createFileReference({ repo: 'github.com/acme/app', path: 'src/retry.ts' });
+    expect(tryResolveFileReference(onBranch, sources)?.revision).toBe('release/2.3');
+    expect(tryResolveFileReference(onDefault, sources)?.revision).toBe('HEAD');
+    // Full ref names name the same revision.
+    expect(tryResolveFileReference(createFileReference({ repo: 'github.com/acme/app@refs/heads/release/2.3', path: 'src/retry.ts' }), sources)?.revision).toBe('release/2.3');
+});
+
+test('tryResolveFileReference prefers the cited path over a longer path ending with it', () => {
+    const at = (path: string, revision = 'HEAD') => ({ type: 'file' as const, repo: 'github.com/acme/app', path, name: path.split('/').pop()!, revision });
+    const nested = at('pkg/sub/go.mod');
+    const root = at('go.mod');
+    expect(tryResolveFileReference(createFileReference({ repo: 'github.com/acme/app', path: 'go.mod' }), [nested, root])?.path).toBe('go.mod');
+    // A shortened path still resolves to the file it ends.
+    expect(tryResolveFileReference(createFileReference({ repo: 'github.com/acme/app', path: 'sub/go.mod' }), [nested, root])?.path).toBe('pkg/sub/go.mod');
+    // Only whole path segments match.
+    expect(tryResolveFileReference(createFileReference({ repo: 'github.com/acme/app', path: 'go.mod' }), [at('pkg/xgo.mod')])).toBeUndefined();
+});
+
+test('tryResolveFileReference falls back to wherever the file was read', () => {
+    // Read only on the branch, cited without a revision: the branch.
+    expect(tryResolveFileReference(createFileReference({ repo: 'github.com/acme/app', path: 'src/retry.ts' }), [fileSource('dev')])?.revision).toBe('dev');
+    // Cited at a revision it was not read at: link to the cited revision.
+    expect(tryResolveFileReference(createFileReference({ repo: 'github.com/acme/app@v2.0.0', path: 'src/retry.ts' }), [fileSource('HEAD')])?.revision).toBe('v2.0.0');
+    // Not read at all.
+    expect(tryResolveFileReference(createFileReference({ repo: 'github.com/acme/app@v2.0.0', path: 'src/other.ts' }), [fileSource('HEAD')])).toBeUndefined();
+});
+
+test('isSameFileSource compares the revision too', () => {
+    expect(isSameFileSource(fileSource('dev'), fileSource('refs/heads/dev'))).toBe(true);
+    expect(isSameFileSource(fileSource('dev'), fileSource('HEAD'))).toBe(false);
+});
+
+test('convertLLMOutputToPortableMarkdown links references at their revision', () => {
+    const markdown = convertLLMOutputToPortableMarkdown(
+        'See @file:{github.com/acme/app@release/2.3::src/retry.ts:10-20}.',
+        'https://code.example.com',
+        [fileSource('release/2.3'), fileSource('HEAD')],
+    );
+    expect(markdown).toContain('[retry.ts:10-20](https://code.example.com/');
+    expect(markdown).toContain('release/2.3');
+    expect(markdown).not.toContain('@file:');
 });

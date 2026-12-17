@@ -29,6 +29,7 @@ export type FanOutOutputField = z.infer<typeof fanOutOutputFieldSchema>;
 export const fanOutItemSchema = z.object({
     key: z.string().min(1).max(200).optional().describe('A unique id of the item, used in the results. Defaults to its position (1, 2, ...).'),
     repo: z.string().min(1).optional().describe('The repository of the item, exactly as returned by list_repos. Required when `tools` is "repository".'),
+    ref: z.string().min(1).max(256).optional().describe('The branch, tag or commit of the item\'s repository the sub-agent works on, overriding the batch\'s `ref` (e.g. to compare branches: one item per branch).'),
 }).passthrough().describe('One item. Its other fields (e.g. "metric", "path") are given to the sub-agent as the details of the item.');
 
 export const FANOUT_TOOL_MODES = ['repository', 'none'] as const;
@@ -43,6 +44,8 @@ export const fanOutInputSchema = z.object({
         .describe('The id or name of a CSV, TSV or JSON file exported earlier in this conversation (e.g. by run_analysis with sb.writeFile) that lists the items: one per row (with a header row) or per element of a JSON array. Columns/fields as for `items`.'),
     outputFields: z.array(fanOutOutputFieldSchema).min(1).max(20)
         .describe('The fields each sub-agent reports for its item; they become the columns of the results.'),
+    ref: z.string().min(1).max(256).optional()
+        .describe('The branch, tag or commit the sub-agents search and read (default: each repository\'s default branch). Check the name with list_branches first. An item can override it with its own `ref`.'),
     tools: z.enum(FANOUT_TOOL_MODES).optional()
         .describe('"repository" (default): each sub-agent can search and read the code of its item\'s repository (read-only). "none": the sub-agent only sees the item\'s details, e.g. to classify code snippets you collected.'),
     maxStepsPerItem: z.number().int().min(1).max(MAX_STEPS_PER_ITEM).optional()

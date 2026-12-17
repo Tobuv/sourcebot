@@ -1,6 +1,7 @@
 export const FILE_REFERENCE_PREFIX = '@file:';
 export const FILE_REFERENCE_REGEX = new RegExp(
-    // @file:{repoName::fileName:startLine-endLine}
+    // @file:{repoName::fileName:startLine-endLine}, or @file:{repoName@revision::fileName:startLine-endLine}
+    // on another branch, tag or commit (the first group is then `repoName@revision`, see parseReferenceRepo).
     `${FILE_REFERENCE_PREFIX}\\{([^:}]+)::([^:}]+)(?::(\\d+)(?:-(\\d+))?)?\\}`, 
     'g'
 );

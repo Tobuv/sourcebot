@@ -8,11 +8,14 @@ import { getAuthContext } from "@/middleware/withAuth";
 import { isServiceError } from "@/lib/utils";
 import { __unsafePrisma } from "@/prisma";
 import type { ToolResult } from "@/features/tools/types";
+import { isRevisionNameValid, resolveRepoRef } from "@/features/git/resolveRef";
+import { mapWithConcurrency } from "@/features/search/unindexed/refSearch";
 import { findConversationArtifact, readArtifactContent } from "../artifacts/artifacts.server";
 import type { ArtifactInfo } from "../artifacts/types";
 import { countBatches, createFanoutBatch, findBatch, getReviewStats, hasActiveBatch } from "../fanout/batch.server";
 import {
     formatBatchResultForAgent,
+    getItemRef,
     getResultStats,
     listSome,
     MAX_INLINE_RESULTS,
@@ -81,6 +84,43 @@ const checkItemRepos = async (items: NormalizedItem[], ctx: RunContext): Promise
     return undefined;
 };
 
+/** Checks that the revisions the items' sub-agents work on are valid and exist in their repositories. */
+const checkItemRefs = async (items: NormalizedItem[], batchRef: string | undefined, ctx: RunContext): Promise<string | undefined> => {
+    const pairs = new Map<string, { repo: string, ref: string }>();
+    for (const item of items) {
+        const ref = getItemRef(item.input, batchRef);
+        if (!ref || !item.repo) {
+            continue;
+        }
+        if (!isRevisionNameValid(ref)) {
+            return `Invalid ref "${ref}" (item ${item.key}): give a branch, tag or commit name.`;
+        }
+        pairs.set(`${item.repo}\0${ref}`, { repo: item.repo, ref });
+    }
+    if (pairs.size === 0) {
+        return undefined;
+    }
+    const authContext = await getAuthContext();
+    if (isServiceError(authContext)) {
+        return 'The revisions could not be checked.';
+    }
+    const repos = await authContext.prisma.repo.findMany({
+        where: { orgId: ctx.orgId, name: { in: [...new Set([...pairs.values()].map((pair) => pair.repo))] } },
+    });
+    const byName = new Map(repos.map((repo) => [repo.name, repo]));
+    const missing: string[] = [];
+    await mapWithConcurrency([...pairs.values()], 8, async ({ repo, ref }) => {
+        const row = byName.get(repo);
+        if (row && (await resolveRepoRef(row, ref)).kind === 'missing') {
+            missing.push(`${repo}@${ref}`);
+        }
+    });
+    if (missing.length > 0) {
+        return `These revisions do not exist: ${listSome(missing.sort())}. Use list_branches to find the exact branch and tag names.`;
+    }
+    return undefined;
+};
+
 const loadItems = async (input: FanOutInput, ctx: RunContext): Promise<{ items: Record<string, unknown>[] } | { error: string }> => {
     if (!input.itemsFile) {
         return { items: (input.items ?? []) as Record<string, unknown>[] };
@@ -115,8 +155,9 @@ const startBatch = async (call: PendingToolCall, ctx: RunContext): Promise<Pausi
     if ('error' in normalized) {
         return toolError(normalized.error);
     }
+    const batchRef = input.ref?.trim() || undefined;
     if (tools === 'repository') {
-        const repoError = await checkItemRepos(normalized.items, ctx);
+        const repoError = await checkItemRepos(normalized.items, ctx) ?? await checkItemRefs(normalized.items, batchRef, ctx);
         if (repoError) {
             return toolError(repoError);
         }
@@ -138,6 +179,7 @@ const startBatch = async (call: PendingToolCall, ctx: RunContext): Promise<Pausi
         pilotIndices: needsReview && !approveFirst ? selectPilotIndices(count, PILOT_ITEMS) : [],
         ...(approveFirst ? { approveFirst: true, previousItems: review.finishedItems } : {}),
         modelKey: ctx.models.fast.key,
+        ...(batchRef && tools === 'repository' ? { ref: batchRef } : {}),
     };
     try {
         await createFanoutBatch({
@@ -213,6 +255,7 @@ const getBatchResult = async (batch: DeepSearchFanoutBatch, ctx: RunContext): Pr
             outputFields: spec.outputFields,
             artifacts: artifactInfos,
             timedOut: spec.timedOut,
+            ref: spec.ref,
         }),
         metadata: {
             batchId: batch.id,

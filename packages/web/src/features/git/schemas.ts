@@ -62,8 +62,16 @@ const fileDiffSchema = z.object({
     hunks: z.array(diffHunkSchema).describe('The list of changed regions within the file.'),
 });
 
+const diffStatsSchema = z.object({
+    filesChanged: z.number().int().describe('The number of changed files.'),
+    insertions: z.number().int().describe('The number of added lines.'),
+    deletions: z.number().int().describe('The number of removed lines.'),
+});
+
 export const getDiffResponseSchema = z.object({
     files: z.array(fileDiffSchema).describe('The list of changed files.'),
+    isTruncated: z.boolean().optional().describe('Set when the diff is too large to return in full: `files` holds only its first files. Pass `path` to get the changes of one directory or file.'),
+    stats: diffStatsSchema.optional().describe('Totals of the whole diff; set when it is truncated.'),
 });
 
 export const listCommitsQueryParamsSchema = z.object({

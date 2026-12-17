@@ -187,7 +187,8 @@
         "showFewerMatches": "收起匹配",
         "showMoreMatches": "再显示 {count} 处匹配",
         "failedToLoadFile": "加载文件内容失败",
-        "noResultsFoundShort": "没有找到结果"
+        "noResultsFoundShort": "没有找到结果",
+        "unindexedRevisionNotice": "分支 {ref} 在以下仓库没有建索引，结果不包含它们：{repos}。管理员可以在 config.json 的 revisions.branches 里配置要建索引的分支；也可以用 Deep Search 搜索没有建索引的分支。"
     },
     "commitSearch": {
         "searching": "正在搜索提交历史…",
@@ -356,6 +357,8 @@
         "committedOn": "提交于 {date}",
         "filesChanged": "修改了 {count} 个文件",
         "noFilesChanged": "没有文件改动。",
+        "diffTruncated": "差异太大，只显示了按路径排序的前 {count} 个文件。",
+        "fileDiffTruncated": "这个文件的差异太大，只显示了前面一部分。",
         "diffTooLarge": "差异太大，无法在预览中显示。",
         "errorLoadingCommit": "加载提交出错：{message}",
         "errorLoadingRepoInfo": "加载仓库信息出错：{message}",
@@ -484,7 +487,8 @@
             "readConversation": "正在读取会话…",
             "runAnalysis": "正在运行分析…",
             "readArtifact": "正在读取导出文件…",
-            "fanOut": "正在批量处理…"
+            "fanOut": "正在批量处理…",
+            "listBranches": "正在列出分支和标签…"
         },
         "failedWithError": "{tool} 执行失败：{error}",
         "request": "请求（{type}）",
@@ -545,7 +549,15 @@
         "fanOutUnverified": "{count} 处证据所在的文件子任务没有读过，需要核实",
         "fanOutTokens": "共 {tokens} token",
         "fanOutDuration": "用时约 {minutes} 分钟",
-        "fanOutFiles": "结果文件"
+        "fanOutFiles": "结果文件",
+        "listedBranchesBefore": "列出",
+        "listedBranchesAfter": "的分支和标签",
+        "refs": "{count} 个分支/标签",
+        "containingCommit": "包含 {commit}",
+        "searchedLive": "未建索引，实时检索",
+        "searchedLiveTooltip": "这个分支、标签或提交没有建索引，已用 git 实时检索，速度较慢。",
+        "searchedLiveRepos": "实时检索的仓库：{repos}",
+        "revisionMissingRepos": "以下仓库没有这个分支、标签或提交：{repos}"
     },
     "preciseNav": {
         "local": "局部",

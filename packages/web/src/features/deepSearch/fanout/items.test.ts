@@ -4,6 +4,7 @@ import {
     escapeCsvCell,
     estimateRemaining,
     formatBatchResultForAgent,
+    getItemRef,
     getResultStats,
     MAX_INLINE_RESULTS,
     normalizeItems,
@@ -361,5 +362,38 @@ describe('fanOutInputSchema', () => {
             items: [{ repo: 'r' }],
             outputFields: [{ name: '1st field', description: 'z' }],
         }).success).toBe(false);
+    });
+});
+
+describe('item revisions', () => {
+    test('an item ref overrides the batch ref', () => {
+        expect(getItemRef({ ref: ' release/2.3 ' }, 'main')).toBe('release/2.3');
+        expect(getItemRef({}, 'main')).toBe('main');
+        expect(getItemRef({ ref: '' })).toBeUndefined();
+        expect(getItemRef({ ref: 42 })).toBeUndefined();
+    });
+
+    test('results say which revision the sub-agents worked on', () => {
+        const output = formatBatchResultForAgent({
+            description: 'Compare branches',
+            state: 'COMPLETED',
+            rows: [doneRow(0, { key: 'old', input: { repo: 'github.com/acme/report-0', ref: 'v1.0.0' } }), doneRow(1, { key: 'new' })],
+            outputFields: fields,
+            artifacts: [],
+            ref: 'main',
+        });
+        expect(output).toContain('- old (github.com/acme/report-0@v1.0.0): answered');
+        expect(output).toContain('- new (github.com/acme/report-1): answered');
+        expect(output).toContain('worked on "main"');
+        expect(output).toContain('read_file with `ref`');
+    });
+
+    test('the input schema accepts batch and item refs', () => {
+        const parsed = fanOutInputSchema.safeParse({
+            description: 'Compare', task: 'Check', ref: 'main',
+            items: [{ repo: 'github.com/acme/a', ref: 'v1.0.0' }],
+            outputFields: fields,
+        });
+        expect(parsed.success).toBe(true);
     });
 });
