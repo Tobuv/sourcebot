@@ -254,8 +254,10 @@ export const fileReferenceToString = ({ repo, revision, path, range }: Omit<File
 }
 
 /** Creates a reference from the parts of FILE_REFERENCE_REGEX; `repo` may be `repo@revision`. */
-export const createFileReference = ({ repo: repoPart, path, startLine, endLine }: { repo: string, path: string, startLine?: string, endLine?: string }): FileReference => {
-    const { repo, revision } = parseReferenceRepo(repoPart);
+export const createFileReference = ({ repo: repoPart, path: pathPart, startLine, endLine }: { repo: string, path: string, startLine?: string, endLine?: string }): FileReference => {
+    const { repo, revision } = parseReferenceRepo(repoPart.trim());
+    // Paths are relative to the repository root, but models sometimes write `/src/x.ts` or `./src/x.ts`.
+    const path = pathPart.trim().replace(/^(?:\.?\/)+/, '');
     const range = startLine && endLine ? {
         startLine: parseInt(startLine),
         endLine: parseInt(endLine),
@@ -436,6 +438,35 @@ export const tryResolveFileReference = (reference: FileReference, sources: FileS
     // No revision: the default branch first, else wherever the file was read.
     const candidates = matching(reference.repo);
     return candidates.find((source) => isDefaultRevision(source.revision)) ?? candidates[0];
+};
+
+/**
+ * Like tryResolveFileReference, but a reference to a file that is not among the
+ * sources (e.g. only seen in search results or read by a sub-agent) resolves to
+ * the cited file itself, so that it can still be opened. Whether it exists is
+ * only known once it is loaded.
+ *
+ * @param knownRepos full repository names to complete a shortened name with, most relevant first.
+ */
+export const resolveFileReference = (reference: FileReference, sources: FileSource[], knownRepos: string[] = []): FileSource => {
+    const resolved = tryResolveFileReference(reference, sources);
+    if (resolved) {
+        return resolved;
+    }
+
+    const repos = [...sources.map((source) => source.repo), ...knownRepos];
+    const cited = reference.repo.toLowerCase();
+    const repo = repos.find((name) => name === reference.repo)
+        ?? repos.find((name) => name.toLowerCase() === cited || name.toLowerCase().endsWith(`/${cited}`))
+        ?? reference.repo;
+
+    return {
+        type: 'file',
+        repo,
+        path: reference.path,
+        name: reference.path.split('/').pop() ?? reference.path,
+        revision: reference.revision ?? 'HEAD',
+    };
 };
 
 /** `refs/heads/x` and `refs/tags/x` name the same revision as `x`. */

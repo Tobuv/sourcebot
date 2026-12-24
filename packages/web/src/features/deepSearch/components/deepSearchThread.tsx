@@ -18,6 +18,7 @@ import { RepositoryQuery, SearchContextQuery } from "@/lib/types";
 import { isServiceError } from "@/lib/utils";
 import type { ConversationResponse, QuestionResponse } from "../schemas";
 import type { LedgerEntry, QuestionSnapshot } from "../types";
+import { getLedgerRepos } from "../runtime/ledger";
 import { addDeepSearchQuestion, cancelDeepSearchConversation } from "../client";
 import { ComposerSubmission, DeepSearchComposer } from "./deepSearchComposer";
 import { SourcesPanel } from "./sourcesPanel";
@@ -122,6 +123,12 @@ export const DeepSearchThread = ({
             .filter((part) => part.type === 'data-source')
             .map((part) => part.data)), [views]);
 
+    // The repositories of the conversation first: a shortened name most likely means one of them.
+    const knownRepos = useMemo(() => [...new Set([
+        ...getLedgerRepos(views.flatMap((view) => view.sources ?? [])),
+        ...repos.map((repo) => repo.repoName),
+    ])], [views, repos]);
+
     const onFollowUp = useCallback(async ({ question, mentions, mode }: ComposerSubmission) => {
         setIsSubmitting(true);
         const result = await addDeepSearchQuestion(conversation.id, { question, mentions, mode });
@@ -162,6 +169,7 @@ export const DeepSearchThread = ({
                                             assistantMessage={view.assistantMessage}
                                             isStreaming={isLive}
                                             sources={sources}
+                                            knownRepos={knownRepos}
                                             showNoAnswerMessage={false}
                                             outcome={view.state === 'ERROR' ? 'failed' : view.state === 'CANCELED' ? 'canceled' : 'completed'}
                                             afterDetails={

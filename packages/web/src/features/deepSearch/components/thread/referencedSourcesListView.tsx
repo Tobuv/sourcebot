@@ -5,7 +5,7 @@ import { ReactCodeMirrorRef } from "@uiw/react-codemirror";
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import scrollIntoView from 'scroll-into-view-if-needed';
 import { FileReference, FileSource, Reference } from "@/features/deepSearch/message/types";
-import { isSameFileSource, tryResolveFileReference } from '@/features/deepSearch/message/utils';
+import { isSameFileSource, resolveFileReference } from '@/features/deepSearch/message/utils';
 import { ReferencedFileSourceListItemContainer } from "./referencedFileSourceListItemContainer";
 import isEqual from 'fast-deep-equal/react';
 import { useTranslations } from "next-intl";
@@ -13,6 +13,8 @@ import { useTranslations } from "next-intl";
 interface ReferencedSourcesListViewProps {
     references: FileReference[];
     sources: FileSource[];
+    /** Full repository names, to complete shortened names in references (most relevant first). */
+    knownRepos?: string[];
     index: number;
     hoveredReference?: Reference;
     onHoveredReferenceChanged: (reference?: Reference) => void;
@@ -24,6 +26,7 @@ interface ReferencedSourcesListViewProps {
 const ReferencedSourcesListViewComponent = ({
     references,
     sources,
+    knownRepos,
     index,
     hoveredReference,
     selectedReference,
@@ -58,7 +61,7 @@ const ReferencedSourcesListViewComponent = ({
 
         // A reference belongs to the file (at the revision) it resolves to among all sources.
         const resolved = references.map((reference) =>
-            reference.type === 'file' ? tryResolveFileReference(reference, sources) : undefined);
+            reference.type === 'file' ? resolveFileReference(reference, sources, knownRepos) : undefined);
         for (const fileSource of sources) {
             const fileKey = getFileId(fileSource);
             const referencesInFile = references.filter((_, referenceIndex) => {
@@ -69,18 +72,14 @@ const ReferencedSourcesListViewComponent = ({
         }
 
         return groupedReferences;
-    }, [references, sources, getFileId]);
+    }, [references, sources, knownRepos, getFileId]);
 
     useEffect(() => {
         if (!selectedReference || selectedReference.type !== 'file') {
             return;
         }
 
-        const fileSource = tryResolveFileReference(selectedReference, sources);
-        if (!fileSource) {
-            return;
-        }
-
+        const fileSource = resolveFileReference(selectedReference, sources, knownRepos);
         const fileId = getFileId(fileSource);
 
         const fileSourceElement = document.getElementById(fileId);
@@ -157,7 +156,7 @@ const ReferencedSourcesListViewComponent = ({
                 behavior: 'instant',
             });
         }
-    }, [getFileId, sources, selectedReference]);
+    }, [getFileId, sources, knownRepos, selectedReference]);
 
     const onExpandedChanged = useCallback((fileId: string, isExpanded: boolean) => {
         if (isExpanded) {

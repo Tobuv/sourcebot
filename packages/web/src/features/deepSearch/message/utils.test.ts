@@ -1,5 +1,5 @@
 import { expect, test, vi } from 'vitest'
-import { convertLLMOutputToPortableMarkdown, createFileReference, fileReferenceToString, getAnswerPartFromAssistantMessage, groupMessageIntoSteps, isSameFileSource, parseReferenceRepo, repairReferences, tryResolveFileReference } from './utils'
+import { convertLLMOutputToPortableMarkdown, createFileReference, fileReferenceToString, getAnswerPartFromAssistantMessage, groupMessageIntoSteps, isSameFileSource, parseReferenceRepo, repairReferences, resolveFileReference, tryResolveFileReference } from './utils'
 import { FILE_REFERENCE_REGEX, ANSWER_TAG } from './constants';
 import { SBChatMessage, SBChatMessagePart } from './types';
 
@@ -425,4 +425,38 @@ test('convertLLMOutputToPortableMarkdown links references at their revision', ()
     expect(markdown).toContain('[retry.ts:10-20](https://code.example.com/');
     expect(markdown).toContain('release/2.3');
     expect(markdown).not.toContain('@file:');
+});
+
+test('resolveFileReference opens a cited file that is not among the sources', () => {
+    const reference = (repo: string, path: string) => createFileReference({ repo, path, startLine: '3' });
+    // A file that was read still wins.
+    expect(resolveFileReference(reference('github.com/acme/app', 'src/retry.ts'), [fileSource('dev')]).revision).toBe('dev');
+    // Not read: the cited file itself, at the cited revision.
+    expect(resolveFileReference(reference('github.com/acme/app@v2.0.0', 'src/other.ts'), [])).toEqual({
+        type: 'file', repo: 'github.com/acme/app', path: 'src/other.ts', name: 'other.ts', revision: 'v2.0.0',
+    });
+    expect(resolveFileReference(reference('github.com/acme/app', 'src/other.ts'), []).revision).toBe('HEAD');
+    // Shortened repository names are completed, whole segments only.
+    const known = ['github.com/acme/my-api', 'github.com/Acme/API', 'github.com/other/api'];
+    expect(resolveFileReference(reference('api', 'main.go'), [], known).repo).toBe('github.com/Acme/API');
+    expect(resolveFileReference(reference('acme/api', 'main.go'), [], known).repo).toBe('github.com/Acme/API');
+    expect(resolveFileReference(reference('unknown', 'main.go'), [], known).repo).toBe('unknown');
+});
+
+test('createFileReference accepts paths written from the root', () => {
+    const [plain, absolute, dotted, hidden] = ['src/a.ts', '/src/a.ts', './src/a.ts', '.github/ci.yml']
+        .map((path) => createFileReference({ repo: 'github.com/acme/app', path }));
+    expect(absolute).toEqual(plain);
+    expect(dotted).toEqual(plain);
+    expect(hidden.path).toBe('.github/ci.yml');
+});
+
+test('references to a repository on a code host with a port', () => {
+    const text = 'See @file:{gitlab.corp:8443/team/app@release/2.3::src/a.ts:10-20} and @file:{gitlab.corp:8443/team/app::b.ts}.';
+    const references = [...repairReferences(text).matchAll(new RegExp(FILE_REFERENCE_REGEX))]
+        .map(([, repo, path, startLine, endLine]) => createFileReference({ repo, path, startLine, endLine }));
+    expect(references).toMatchObject([
+        { repo: 'gitlab.corp:8443/team/app', revision: 'release/2.3', path: 'src/a.ts', range: { startLine: 10, endLine: 20 } },
+        { repo: 'gitlab.corp:8443/team/app', path: 'b.ts' },
+    ]);
 });

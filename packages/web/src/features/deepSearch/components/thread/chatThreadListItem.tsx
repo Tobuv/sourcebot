@@ -8,7 +8,7 @@ import { CSSProperties, forwardRef, memo, useCallback, useEffect, useMemo, useRe
 import scrollIntoView from 'scroll-into-view-if-needed';
 import { Reference, referenceSchema, SBChatMessage, Source } from "@/features/deepSearch/message/types";
 import { useExtractReferences } from './useExtractReferences';
-import { getAnswerPartFromAssistantMessage, groupMessageIntoSteps, repairReferences, tryResolveFileReference } from '@/features/deepSearch/message/utils';
+import { getAnswerPartFromAssistantMessage, groupMessageIntoSteps, repairReferences, resolveFileReference } from '@/features/deepSearch/message/utils';
 import { AnswerCard } from './answerCard';
 import { DetailsCard } from './detailsCard';
 import { MarkdownRenderer, REFERENCE_PAYLOAD_ATTRIBUTE } from './markdownRenderer';
@@ -22,6 +22,8 @@ interface ChatThreadListItemProps {
     assistantMessage?: SBChatMessage;
     isStreaming: boolean;
     sources: Source[];
+    /** Full repository names, to complete shortened names in references (most relevant first). */
+    knownRepos?: string[];
     index: number;
     /** Whether to show a "no answer" message when the assistant did not answer (default true). */
     showNoAnswerMessage?: boolean;
@@ -41,6 +43,7 @@ const ChatThreadListItemComponent = forwardRef<HTMLDivElement, ChatThreadListIte
     assistantMessage: _assistantMessage,
     isStreaming,
     sources,
+    knownRepos,
     index,
     showNoAnswerMessage = true,
     outcome = 'completed',
@@ -309,17 +312,16 @@ const ChatThreadListItemComponent = forwardRef<HTMLDivElement, ChatThreadListIte
 
         return references
             .filter((reference) => reference.type === 'file')
-            .map((reference) => tryResolveFileReference(reference, fileSources))
-            .filter((file) => file !== undefined)
+            .map((reference) => resolveFileReference(reference, fileSources, knownRepos))
             // de-duplicate files
             .filter((file, index, self) =>
                 index === self.findIndex((t) =>
-                    t?.path === file?.path
-                    && t?.repo === file?.repo
-                    && t?.revision === file?.revision
+                    t.path === file.path
+                    && t.repo === file.repo
+                    && t.revision === file.revision
                 )
             );
-    }, [references, sources]);
+    }, [references, sources, knownRepos]);
 
 
     return (
@@ -421,6 +423,7 @@ const ChatThreadListItemComponent = forwardRef<HTMLDivElement, ChatThreadListIte
                                 index={index}
                                 references={references}
                                 sources={referencedFileSources}
+                                knownRepos={knownRepos}
                                 hoveredReference={hoveredReference}
                                 selectedReference={selectedReference}
                                 onSelectedReferenceChanged={setSelectedReference}
