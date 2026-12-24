@@ -12,11 +12,10 @@ import {
 import { RepositoryQuery, SearchContextQuery } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import {
-    CheckIcon,
     ChevronDown,
     ScanSearchIcon,
 } from "lucide-react";
-import { ButtonHTMLAttributes, forwardRef, KeyboardEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { ButtonHTMLAttributes, ClipboardEvent, forwardRef, KeyboardEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { RepoSearchScope, RepoSetSearchScope, SearchScope } from "@/features/deepSearch/message/types";
 import { SearchScopeIcon } from "./searchScopeIcon";
@@ -24,6 +23,10 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { SearchScopeInfoCard } from "./searchScopeInfoCard";
 import { useFormatter, useTranslations } from "next-intl";
 import { useRecentlyCommittedRepos } from "./useRecentlyCommittedRepos";
+import { filterSearchScopes, getSearchScopeKeys, isScopeIn, toggleSearchScopes } from "./searchScopeFilter";
+import { type EditingScopeGroup, ScopeGroupList, ScopeGroupNameForm } from "./scopeGroupList";
+import { SelectionBox, type SelectionState, toAriaChecked } from "./selectionBox";
+import { useScopeGroups } from "./useScopeGroups";
 
 interface SearchScopeSelectorProps extends ButtonHTMLAttributes<HTMLButtonElement> {
     repos: RepositoryQuery[];
@@ -56,28 +59,30 @@ export const SearchScopeSelector = forwardRef<
         const format = useFormatter();
         const { repos: recentRepos, ranks: recentRepoRanks } = useRecentlyCommittedRepos();
         const scrollContainerRef = useRef<HTMLDivElement>(null);
-        const scrollPosition = useRef<number>(0);
         const [searchQuery, setSearchQuery] = useState("");
         const [isMounted, setIsMounted] = useState(false);
         const [highlightedIndex, setHighlightedIndex] = useState<number>(0);
+        const [isShowingSelected, setIsShowingSelected] = useState(false);
+        const selectedKeys = useMemo(() => getSearchScopeKeys(selectedSearchScopes), [selectedSearchScopes]);
+        // The items listed first: those selected when the list was last opened or filtered. It does
+        // not follow every click, so that items don't move away while the user is selecting.
+        const [pinnedKeys, setPinnedKeys] = useState(selectedKeys);
+        const { groups, isAvailable: canSaveGroups, isPending: isSavingGroup, save: saveGroup, rename: renameGroup, remove: removeGroup } = useScopeGroups();
+        const [editingGroup, setEditingGroup] = useState<EditingScopeGroup>();
+        const [isNamingGroup, setIsNamingGroup] = useState(false);
+
+        const updateView = useCallback((query: string, showSelected: boolean) => {
+            setSearchQuery(query);
+            setIsShowingSelected(showSelected);
+            setPinnedKeys(selectedKeys);
+            setHighlightedIndex(0);
+            if (scrollContainerRef.current) {
+                scrollContainerRef.current.scrollTop = 0;
+            }
+        }, [selectedKeys]);
 
         const toggleItem = useCallback((item: SearchScope) => {
-            // Store current scroll position before state update
-            if (scrollContainerRef.current) {
-                scrollPosition.current = scrollContainerRef.current.scrollTop;
-            }
-
-            const isSelected = selectedSearchScopes.some(
-                (selected) => selected.type === item.type && selected.value === item.value
-            );
-
-            const newSelectedItems = isSelected ?
-                selectedSearchScopes.filter(
-                    (selected) => !(selected.type === item.type && selected.value === item.value)
-                ) :
-                [...selectedSearchScopes, item];
-
-            onSelectedSearchScopesChange(newSelectedItems);
+            onSelectedSearchScopesChange(toggleSearchScopes(selectedSearchScopes, [item]));
         }, [selectedSearchScopes, onSelectedSearchScopesChange]);
 
         const allSearchScopeItems = useMemo(() => {
@@ -100,52 +105,86 @@ export const SearchScopeSelector = forwardRef<
 
         const handleClear = useCallback(() => {
             onSelectedSearchScopesChange([]);
-            setSearchQuery("");
-            requestAnimationFrame(() => {
-                if (scrollContainerRef.current) {
-                    scrollContainerRef.current.scrollTop = 0;
-                }
-            })
+            setIsShowingSelected(false);
+            setIsNamingGroup(false);
         }, [onSelectedSearchScopesChange]);
 
-        const handleTogglePopover = useCallback(() => {
-            onOpenChanged(!isOpen);
-        }, [onOpenChanged, isOpen]);
+        const handleOpenChange = useCallback((open: boolean) => {
+            if (open) {
+                updateView("", false);
+                setEditingGroup(undefined);
+                setIsNamingGroup(false);
+            }
+            onOpenChanged(open);
+        }, [onOpenChanged, updateView]);
+
+        const { items: matchingItems, unmatched } = useMemo(
+            () => filterSearchScopes(allSearchScopeItems, searchQuery),
+            [allSearchScopeItems, searchQuery],
+        );
 
         const sortedSearchScopeItems = useMemo(() => {
-            const query = searchQuery.toLowerCase();
+            const getRank = (item: SearchScope) => recentRepoRanks.get(item.value) ?? Infinity;
 
-            return allSearchScopeItems
-                .filter((item) => {
-                    // Filter by search query
-                    if (query && !item.name.toLowerCase().includes(query) && !item.value.toLowerCase().includes(query)) {
-                        return false;
-                    }
-                    return true;
-                })
-                .map((item) => ({
-                    item,
-                    isSelected: selectedSearchScopes.some(
-                        (selected) => selected.type === item.type && selected.value === item.value
-                    )
-                }))
+            return matchingItems
+                .filter((item) => !isShowingSelected || isScopeIn(pinnedKeys, item))
+                .map((item) => ({ item, isPinned: isScopeIn(pinnedKeys, item) }))
                 .sort((a, b) => {
                     // Selected items first
-                    if (a.isSelected && !b.isSelected) return -1;
-                    if (!a.isSelected && b.isSelected) return 1;
+                    if (a.isPinned !== b.isPinned) return a.isPinned ? -1 : 1;
                     // Then reposets before repos
-                    if (a.item.type === 'reposet' && b.item.type === 'repo') return -1;
-                    if (a.item.type === 'repo' && b.item.type === 'reposet') return 1;
+                    if (a.item.type !== b.item.type) return a.item.type === 'reposet' ? -1 : 1;
                     // Then the repositories the viewer recently committed to, most recent first
-                    const aRank = recentRepoRanks.get(a.item.value) ?? Infinity;
-                    const bRank = recentRepoRanks.get(b.item.value) ?? Infinity;
-                    if (aRank !== bRank) return aRank < bRank ? -1 : 1;
-                    return 0;
+                    const aRank = getRank(a.item);
+                    const bRank = getRank(b.item);
+                    return aRank === bRank ? 0 : aRank < bRank ? -1 : 1;
                 })
-        }, [allSearchScopeItems, selectedSearchScopes, searchQuery, recentRepoRanks]);
+                .map(({ item }) => item);
+        }, [matchingItems, isShowingSelected, pinnedKeys, recentRepoRanks]);
+
+        // "Select all" covers the repositories in the list. Repository sets are left out: they
+        // can contain repositories that don't match the filter.
+        const listedRepos = useMemo(() => sortedSearchScopeItems.filter((item) => item.type === 'repo'), [sortedSearchScopeItems]);
+        const selectedListedCount = useMemo(
+            () => listedRepos.filter((item) => isScopeIn(selectedKeys, item)).length,
+            [listedRepos, selectedKeys],
+        );
+        const listedState: SelectionState = selectedListedCount === 0 ? 'none' : selectedListedCount === listedRepos.length ? 'all' : 'some';
+        const isFiltered = searchQuery.trim().length > 0 || isShowingSelected;
+
+        const listedGroups = useMemo(() => {
+            const matchingNames = new Set(filterSearchScopes(
+                groups.map(({ name }): SearchScope => ({ type: 'reposet', value: name, name, repoCount: 0 })),
+                searchQuery,
+            ).items.map((item) => item.name));
+            return groups.filter((group) => matchingNames.has(group.name));
+        }, [groups, searchQuery]);
+        const groupNames = useMemo(() => groups.map((group) => group.name), [groups]);
+        const fullySelectedGroups = useMemo(
+            () => groups.filter((group) => group.scopes.length > 0 && group.scopes.every((scope) => isScopeIn(selectedKeys, scope))),
+            [groups, selectedKeys],
+        );
+        /** The group that is exactly what is selected. */
+        const selectedGroup = fullySelectedGroups.find((group) => group.scopes.length === selectedKeys.size);
+
+        // A text input drops the line breaks of pasted text, which would join the names of a list.
+        const handlePaste = useCallback((event: ClipboardEvent<HTMLInputElement>) => {
+            const text = event.clipboardData.getData('text').trim();
+            if (!/[\r\n]/.test(text)) {
+                return;
+            }
+            event.preventDefault();
+            const { value, selectionStart, selectionEnd } = event.currentTarget;
+            const list = text.split(/[\r\n]+/).map((line) => line.trim()).filter(Boolean).join(', ');
+            updateView(value.slice(0, selectionStart ?? value.length) + list + value.slice(selectionEnd ?? value.length), false);
+        }, [updateView]);
 
         const handleInputKeyDown = useCallback(
             (event: KeyboardEvent<HTMLInputElement>) => {
+                // Enter and the arrows belong to the input method while it is composing.
+                if (event.nativeEvent.isComposing) {
+                    return;
+                }
                 if (event.key === "ArrowDown") {
                     event.preventDefault();
                     setHighlightedIndex((prev) =>
@@ -156,15 +195,11 @@ export const SearchScopeSelector = forwardRef<
                     setHighlightedIndex((prev) => prev > 0 ? prev - 1 : 0);
                 } else if (event.key === "Enter") {
                     event.preventDefault();
-                    if (sortedSearchScopeItems.length > 0 && highlightedIndex >= 0) {
-                        toggleItem(sortedSearchScopeItems[highlightedIndex].item);
+                    if (sortedSearchScopeItems[highlightedIndex]) {
+                        toggleItem(sortedSearchScopeItems[highlightedIndex]);
                     }
-                } else if (event.key === "Backspace" && !event.currentTarget.value) {
-                    const newSelectedItems = [...selectedSearchScopes];
-                    newSelectedItems.pop();
-                    onSelectedSearchScopesChange(newSelectedItems);
                 }
-            }, [highlightedIndex, onSelectedSearchScopesChange, selectedSearchScopes, sortedSearchScopeItems, toggleItem]);
+            }, [highlightedIndex, sortedSearchScopeItems, toggleItem]);
 
         const virtualizer = useVirtualizer({
             count: sortedSearchScopeItems.length,
@@ -172,14 +207,6 @@ export const SearchScopeSelector = forwardRef<
             estimateSize: () => 36,
             overscan: 5,
         });
-
-        // Reset highlighted index and scroll to top when search query changes
-        useEffect(() => {
-            setHighlightedIndex(0);
-            if (scrollContainerRef.current) {
-                scrollContainerRef.current.scrollTop = 0;
-            }
-        }, [searchQuery]);
 
         // Reset highlighted index when items change (but don't scroll)
         useEffect(() => {
@@ -211,17 +238,10 @@ export const SearchScopeSelector = forwardRef<
             }
         }, [highlightedIndex, isMounted, virtualizer]);
 
-        // Restore scroll position after re-render
-        useEffect(() => {
-            if (scrollContainerRef.current && scrollPosition.current > 0) {
-                scrollContainerRef.current.scrollTop = scrollPosition.current;
-            }
-        }, [sortedSearchScopeItems]);
-
         return (
             <Popover
                 open={isOpen}
-                onOpenChange={onOpenChanged}
+                onOpenChange={handleOpenChange}
             >
                 <Tooltip>
                     <PopoverTrigger asChild>
@@ -229,7 +249,6 @@ export const SearchScopeSelector = forwardRef<
                             <Button
                                 ref={ref}
                                 {...props}
-                                onClick={handleTogglePopover}
                                 className={cn(
                                     "flex p-1 rounded-md items-center justify-between bg-inherit h-6",
                                     className
@@ -238,11 +257,12 @@ export const SearchScopeSelector = forwardRef<
                                 <div className="flex items-center justify-between w-full mx-auto">
                                     <ScanSearchIcon className="h-4 w-4 text-muted-foreground mr-1" />
                                     <span
-                                        className={cn("text-sm text-muted-foreground mx-1 font-medium")}
+                                        className="mx-1 max-w-[140px] truncate text-sm font-medium text-muted-foreground sm:max-w-[240px]"
                                     >
                                         {
                                             selectedSearchScopes.length === 0 ? t('allRepositories') :
                                                 selectedSearchScopes.length === 1 ? selectedSearchScopes[0].name :
+                                                    selectedGroup ? t('scopeGroupSelected', { name: selectedGroup.name, count: selectedSearchScopes.length }) :
                                                     t('scopesSelected', { count: selectedSearchScopes.length })
                                         }
                                     </span>
@@ -255,23 +275,72 @@ export const SearchScopeSelector = forwardRef<
                         <SearchScopeInfoCard />
                     </TooltipContent>
                     <PopoverContent
-                        className="w-[400px] p-0"
+                        className="w-[440px] max-w-[calc(100vw-1rem)] p-0"
                         align="start"
-                        onEscapeKeyDown={() => onOpenChanged(false)}
+                        onEscapeKeyDown={(event) => {
+                            // Escape then only leaves the name field or the confirmation.
+                            if (isNamingGroup || editingGroup) {
+                                event.preventDefault();
+                                setIsNamingGroup(false);
+                                setEditingGroup(undefined);
+                            }
+                        }}
                     >
-                        <div className="flex flex-col">
+                        {/* The list shrinks to keep the footer on small screens. */}
+                        <div className="flex max-h-[var(--radix-popover-content-available-height)] flex-col">
                             <div className="flex items-center border-b px-3">
                                 <Input
                                     placeholder={t('searchScopes')}
                                     value={searchQuery}
-                                    onChange={(e) => setSearchQuery(e.target.value)}
+                                    onChange={(e) => updateView(e.target.value, isShowingSelected)}
+                                    onPaste={handlePaste}
                                     onKeyDown={handleInputKeyDown}
                                     className="border-0 focus-visible:ring-0 focus-visible:ring-offset-0 h-11"
                                 />
                             </div>
+                            {!isFiltered && (
+                                <p className="px-3 py-1.5 border-b text-xs text-muted-foreground">{t('scopeFilterHint')}</p>
+                            )}
+                            {unmatched.length > 0 && (
+                                <p className="px-3 py-1.5 border-b text-xs text-warning line-clamp-2" title={unmatched.join('\n')}>
+                                    {t('scopeFilterUnmatched', { count: unmatched.length, names: unmatched.join(', ') })}
+                                </p>
+                            )}
+                            {listedGroups.length > 0 && !isShowingSelected && (
+                                <ScopeGroupList
+                                    groups={listedGroups}
+                                    groupNames={groupNames}
+                                    selectedKeys={selectedKeys}
+                                    isPending={isSavingGroup}
+                                    editing={editingGroup}
+                                    onEditingChange={setEditingGroup}
+                                    onToggle={(group) => onSelectedSearchScopesChange(toggleSearchScopes(selectedSearchScopes, group.scopes))}
+                                    onRename={renameGroup}
+                                    onRemove={removeGroup}
+                                />
+                            )}
+                            {listedRepos.length > 0 && (
+                                <button
+                                    type="button"
+                                    role="checkbox"
+                                    aria-checked={toAriaChecked(listedState)}
+                                    onClick={() => onSelectedSearchScopesChange(toggleSearchScopes(selectedSearchScopes, listedRepos))}
+                                    className="flex items-center border-b px-3 py-2 text-sm text-left hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:bg-accent"
+                                >
+                                    <SelectionBox state={listedState} />
+                                    <span className="font-medium">
+                                        {t(searchQuery.trim() ? 'selectAllMatching' : 'selectAllRepositories', { count: listedRepos.length })}
+                                    </span>
+                                    {listedState === 'some' && (
+                                        <span className="ml-auto pl-2 text-xs text-muted-foreground">
+                                            {t('scopesSelected', { count: selectedListedCount })}
+                                        </span>
+                                    )}
+                                </button>
+                            )}
                             <div
                                 ref={scrollContainerRef}
-                                className="max-h-[300px] overflow-auto"
+                                className="min-h-[108px] max-h-[300px] overflow-auto"
                             >
                                 {sortedSearchScopeItems.length === 0 ? (
                                     <div className="py-6 text-center text-sm text-muted-foreground">
@@ -287,7 +356,8 @@ export const SearchScopeSelector = forwardRef<
                                             }}
                                         >
                                             {isMounted && virtualizer.getVirtualItems().map((virtualItem) => {
-                                                const { item, isSelected } = sortedSearchScopeItems[virtualItem.index];
+                                                const item = sortedSearchScopeItems[virtualItem.index];
+                                                const isSelected = isScopeIn(selectedKeys, item);
                                                 const isHighlighted = virtualItem.index === highlightedIndex;
                                                 return (
                                                     <div
@@ -302,19 +372,10 @@ export const SearchScopeSelector = forwardRef<
                                                             transform: `translateY(${virtualItem.start}px)`,
                                                         }}
                                                     >
-                                                        <div
-                                                            className={cn(
-                                                                "mr-2 flex h-4 w-4 items-center justify-center rounded-sm border border-primary",
-                                                                isSelected
-                                                                    ? "bg-primary text-primary-foreground"
-                                                                    : "opacity-50 [&_svg]:invisible"
-                                                            )}
-                                                        >
-                                                            <CheckIcon className="h-4 w-4" />
-                                                        </div>
+                                                        <SelectionBox state={isSelected ? 'all' : 'none'} />
                                                         <div className="flex flex-row items-center gap-2 w-full overflow-hidden">
                                                             <SearchScopeIcon searchScope={item} />
-                                                            <p className="font-medium truncate-start">{item.name}</p>
+                                                            <p className="font-medium truncate-start" title={item.value}>{item.name}</p>
                                                             {item.type === 'reposet' && (
                                                                 <Badge
                                                                     variant="default"
@@ -345,11 +406,44 @@ export const SearchScopeSelector = forwardRef<
                             {selectedSearchScopes.length > 0 && (
                                 <>
                                     <Separator />
-                                    <div
-                                        onClick={handleClear}
-                                        className="flex items-center justify-center px-2 py-2 text-sm cursor-pointer hover:bg-accent hover:text-accent-foreground"
-                                    >
-                                        {t('clear')}
+                                    <div className="flex items-center gap-1 px-2 py-1.5">
+                                        {isNamingGroup ? (
+                                            <ScopeGroupNameForm
+                                                // A selection that contains one group is most likely that group, extended.
+                                                initialName={fullySelectedGroups.length === 1 ? fullySelectedGroups[0].name : ''}
+                                                takenNames={groupNames}
+                                                canReplace
+                                                isPending={isSavingGroup}
+                                                onSubmit={async (name) => {
+                                                    if (await saveGroup(name, selectedSearchScopes, groupNames.includes(name))) {
+                                                        setIsNamingGroup(false);
+                                                    }
+                                                }}
+                                                onCancel={() => setIsNamingGroup(false)}
+                                            />
+                                        ) : (
+                                            <>
+                                                <span className="px-1 text-sm text-muted-foreground">
+                                                    {t('scopesSelected', { count: selectedSearchScopes.length })}
+                                                </span>
+                                                <Button
+                                                    variant="ghost"
+                                                    size="sm"
+                                                    className="ml-auto h-7 px-2"
+                                                    onClick={() => updateView("", !isShowingSelected)}
+                                                >
+                                                    {t(isShowingSelected ? 'showAllScopes' : 'showSelectedScopes')}
+                                                </Button>
+                                                {canSaveGroups && !selectedGroup && (
+                                                    <Button variant="ghost" size="sm" className="h-7 px-2" onClick={() => setIsNamingGroup(true)}>
+                                                        {t('saveAsScopeGroup')}
+                                                    </Button>
+                                                )}
+                                                <Button variant="ghost" size="sm" className="h-7 px-2" onClick={handleClear}>
+                                                    {t('clear')}
+                                                </Button>
+                                            </>
+                                        )}
                                     </div>
                                 </>
                             )}

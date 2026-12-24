@@ -8,28 +8,7 @@ import { ServiceError } from "@/lib/serviceError";
 import { sew } from "@/middleware/sew";
 import { withAuth } from "@/middleware/withAuth";
 import { defaultScopesSchema, resolveDefaultScopes } from "./defaultScopes";
-
-type ScopedPrisma = Parameters<Parameters<typeof withAuth>[0]>[0]['prisma'];
-
-const loadScopeTargets = async (prisma: ScopedPrisma, orgId: number, scopes: SearchScope[]) => {
-    const repoNames = scopes.filter((scope) => scope.type === 'repo').map((scope) => scope.value);
-    const contextNames = scopes.filter((scope) => scope.type === 'reposet').map((scope) => scope.value);
-    // `prisma` is scoped to the repositories the user can see.
-    const [repos, contexts] = await Promise.all([
-        repoNames.length > 0 ? prisma.repo.findMany({
-            where: { orgId, name: { in: repoNames } },
-            select: { name: true, displayName: true, external_codeHostType: true },
-        }) : [],
-        contextNames.length > 0 ? prisma.searchContext.findMany({
-            where: { orgId, name: { in: contextNames } },
-            select: { name: true, _count: { select: { repos: true } } },
-        }) : [],
-    ]);
-    return {
-        repos: repos.map((repo) => ({ name: repo.name, displayName: repo.displayName, codeHostType: repo.external_codeHostType })),
-        contexts: contexts.map((context) => ({ name: context.name, repoCount: context._count.repos })),
-    };
-};
+import { loadScopeTargets } from "./scopeTargets.server";
 
 /**
  * Returns the caller's default Deep Search scopes, without the repositories

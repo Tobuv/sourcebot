@@ -302,6 +302,7 @@ model Org {
   deepSearchGuidance      DeepSearchGuidance[]
   deepSearchEntitlements  DeepSearchEntitlement[]
   deepSearchUsageEvents   DeepSearchUsageEvent[]
+  deepSearchScopeGroups   DeepSearchScopeGroup[]
 }
 
 enum OrgRole {
@@ -392,6 +393,7 @@ model User {
   deepSearchEntitlementGrants   DeepSearchEntitlementGrant[]
   deepSearchPermissionOverride  DeepSearchPermissionOverride?
   deepSearchUsageEvents         DeepSearchUsageEvent[]
+  deepSearchScopeGroups         DeepSearchScopeGroup[]
 
   /// The search scopes (repositories and search contexts) Deep Search preselects
   /// for this user. A JSON array of SearchScope objects.
@@ -1079,6 +1081,28 @@ model DeepSearchEntitlementGrant {
   createdAt DateTime @default(now())
 
   @@unique([userId])
+}
+
+/// A set of repositories and search contexts a user saved to select them
+/// together in Deep Search. Only visible to that user.
+model DeepSearchScopeGroup {
+  id String @id @default(cuid())
+
+  org   Org @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  orgId Int
+
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId String
+
+  name   String
+  /// List of `SearchScope`. Can contain repositories that were deleted or that
+  /// the user can no longer see: resolve them before use.
+  scopes Json
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([orgId, userId, name])
 }
 
 /// Per-user override of the role-based Deep Search permissions.

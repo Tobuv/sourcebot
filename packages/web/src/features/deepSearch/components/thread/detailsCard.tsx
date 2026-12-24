@@ -36,6 +36,8 @@ import { ToolOutputGuard } from './tools/toolOutputGuard';
 import { useLocale, useTranslations } from "next-intl";
 import { formatCost, sumCostAmounts } from "@/features/deepSearch/cost";
 
+/** The tooltip of the search scopes lists at most this many. */
+const MAX_LISTED_SCOPES = 15;
 
 interface DetailsCardProps {
     isExpanded: boolean;
@@ -103,12 +105,17 @@ const DetailsCardComponent = ({
                                                 <TooltipContent side="bottom">
                                                     <div className="max-w-xs">
                                                         <div className="space-y-2">
-                                                            {metadata.selectedSearchScopes.map((item) => (
+                                                            {metadata.selectedSearchScopes.slice(0, MAX_LISTED_SCOPES).map((item) => (
                                                                 <div key={item.value} className="flex items-center gap-2 text-xs">
                                                                     <SearchScopeIcon searchScope={item} className="h-3 w-3" />
                                                                     <span>{item.name}</span>
                                                                 </div>
                                                             ))}
+                                                            {metadata.selectedSearchScopes.length > MAX_LISTED_SCOPES && (
+                                                                <p className="text-xs text-muted-foreground">
+                                                                    {t('moreScopes', { count: metadata.selectedSearchScopes.length - MAX_LISTED_SCOPES })}
+                                                                </p>
+                                                            )}
                                                         </div>
                                                     </div>
                                                 </TooltipContent>

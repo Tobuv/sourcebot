@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { searchScopeSchema, type SearchScope } from "@/features/deepSearch/message/types";
 
-export const MAX_DEFAULT_SCOPES = 50;
+export const MAX_DEFAULT_SCOPES = 1000;
 
 export const defaultScopesSchema = z.array(searchScopeSchema).max(MAX_DEFAULT_SCOPES);
 
