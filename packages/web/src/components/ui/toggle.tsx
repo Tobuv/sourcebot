@@ -30,13 +30,18 @@ const Toggle = React.forwardRef<
   React.ElementRef<typeof TogglePrimitive.Root>,
   React.ComponentPropsWithoutRef<typeof TogglePrimitive.Root> &
     VariantProps<typeof toggleVariants>
->(({ className, variant, size, ...props }, ref) => (
-  <TogglePrimitive.Root
-    ref={ref}
-    className={cn(toggleVariants({ variant, size, className }))}
-    {...props}
-  />
-))
+>(({ className, variant, size, ...props }, ref) => {
+  // A wrapping `<TooltipTrigger asChild>` passes its own `data-state` (open /
+  // closed), which would replace the on / off state the styles depend on.
+  const { "data-state": _dataState, ...toggleProps } = props as typeof props & { "data-state"?: string }
+  return (
+    <TogglePrimitive.Root
+      ref={ref}
+      className={cn(toggleVariants({ variant, size, className }))}
+      {...toggleProps}
+    />
+  )
+})
 
 Toggle.displayName = TogglePrimitive.Root.displayName
 

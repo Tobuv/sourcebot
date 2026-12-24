@@ -5,6 +5,7 @@ NexusCode 自己的版本记录（1.x）。同目录下的 `CHANGELOG.md` 是上
 每个版本的 Docker 镜像包、校验文件和 `docker-compose.prod.yml` 见 [GitHub Releases](https://github.com/Tobuv/sourcebot/releases)。1.3.0 之前的版本说明也在那里。
 
 - [从 1.2.2、1.4.0、1.5.0 或 1.6.0 升级到 1.6.1](#从-122140150-或-160-升级到-161)
+- [未发布](#未发布)
 - [1.6.1 - 2026-12-25](#161---2026-12-25)
 - [1.6.0 - 2026-12-18](#160---2026-12-18)
 - [1.5.0 - 2026-12-16](#150---2026-12-16)
@@ -119,6 +120,12 @@ docker compose -f docker-compose.prod.yml exec -T postgres psql -U postgres -Atc
 docker compose -f docker-compose.prod.yml up -d
 ```
 恢复时出现 `role "postgres" already exists` 属正常，可以忽略。
+
+## 未发布
+
+### 修复
+- 深度搜索：点「深度模式」后按钮外观没有变化，看不出是否已打开（实际已经切换）。现在打开后按钮变成深色实底。
+- 回答里的「目录」按钮和提交记录的「详情」按钮打开后同样没有高亮，一并修复。
 
 ## 1.6.1 - 2026-12-25
 

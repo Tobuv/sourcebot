@@ -28,7 +28,7 @@ export const DeepModeToggle = ({
                     aria-label={t('deepMode')}
                     className={cn(
                         "h-6 w-auto px-2 gap-1 text-xs font-normal [&_svg]:size-3.5",
-                        "data-[state=on]:border-primary data-[state=on]:bg-primary/10 data-[state=on]:text-primary",
+                        "data-[state=on]:border-primary data-[state=on]:bg-primary data-[state=on]:text-primary-foreground",
                     )}
                 >
                     <TelescopeIcon />
