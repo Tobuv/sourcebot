@@ -4,22 +4,22 @@ NexusCode 自己的版本记录（1.x）。同目录下的 `CHANGELOG.md` 是上
 
 每个版本的 Docker 镜像包、校验文件和 `docker-compose.prod.yml` 见 [GitHub Releases](https://github.com/Tobuv/sourcebot/releases)。1.3.0 之前的版本说明也在那里。
 
-- [从 1.2.2、1.4.0、1.5.0 或 1.6.0 升级到 1.6.1](#从-122140150-或-160-升级到-161)
-- [未发布](#未发布)
+- [从 1.2.2、1.4.0、1.5.0、1.6.0 或 1.6.1 升级到 1.6.2](#从-122140150160-或-161-升级到-162)
+- [1.6.2 - 2026-12-25](#162---2026-12-25)
 - [1.6.1 - 2026-12-25](#161---2026-12-25)
 - [1.6.0 - 2026-12-18](#160---2026-12-18)
 - [1.5.0 - 2026-12-16](#150---2026-12-16)
 - [1.4.0 - 2026-12-12](#140---2026-12-12)
 - [1.3.0 - 2026-12-11](#130---2026-12-11)
 
-## 从 1.2.2、1.4.0、1.5.0 或 1.6.0 升级到 1.6.1
+## 从 1.2.2、1.4.0、1.5.0、1.6.0 或 1.6.1 升级到 1.6.2
 
-从 1.5.0 或 1.6.0 升级只需换镜像。1.6.1 有 1 个数据库迁移，只新增一张表，首次启动时自动执行；回退时换回原来的镜像即可，不用恢复备份。
+从 1.5.0、1.6.0 或 1.6.1 升级只需换镜像。1.6.2 没有数据库迁移；从 1.5.0 或 1.6.0 升级时会执行 1.6.1 的 1 个迁移，只新增一张表，首次启动时自动执行。回退时换回原来的镜像即可，不用恢复备份。
 
-也可以从 1.2.2 或 1.4.0 直接升级到 1.6.1，不需要先装中间的版本，各版本的数据库迁移会在首次启动时依次自动执行。下面标着“从 1.2.2 或 1.4.0 升级时”“从 1.2.2 升级时”的内容，从 1.5.0 或 1.6.0 升级可以跳过。
+也可以从 1.2.2 或 1.4.0 直接升级到 1.6.2，不需要先装中间的版本，各版本的数据库迁移会在首次启动时依次自动执行。下面标着“从 1.2.2 或 1.4.0 升级时”“从 1.2.2 升级时”的内容，从 1.5.0、1.6.0 或 1.6.1 升级可以跳过。
 
 ### 升级前要知道的
-- **不需要改 `.env` 和 config.json**：新增的环境变量都是可选的，都有默认值；1.6.0 和 1.6.1 没有新增配置项。
+- **不需要改 `.env` 和 config.json**：新增的环境变量都是可选的，都有默认值；1.6.0 到 1.6.2 没有新增配置项。
 - 不配置也能搜其他分支：没建索引的分支、标签和提交，深度搜索和 MCP 会用 git 实时检索。常用的发布分支和版本标签建议在 config.json 的连接里用 `revisions` 建索引，搜索更快，也不受实时检索的限制（见下文 1.6.0 的“配置要建索引的分支和标签”）。
 - 实时检索在 NexusCode 容器里运行 `git grep`，每次搜索最多同时检索 4 个仓库，每个仓库最多 20 秒。
 - HTTPS 部署包（Caddy）与 1.2.2 相同，不用改；深度搜索的实时进度（SSE）可以直接通过它转发。
@@ -39,25 +39,25 @@ NexusCode 自己的版本记录（1.x）。同目录下的 `CHANGELOG.md` 是上
 在放 `docker-compose.prod.yml` 的目录里执行：
 
 ```bash
-# 1. 备份数据库和 config.json（从 1.2.2 或 1.4.0 升级时必做，从 1.5.0 或 1.6.0 升级也建议做）
+# 1. 备份数据库和 config.json（从 1.2.2 或 1.4.0 升级时必做，从其他版本升级也建议做）
 docker compose -f docker-compose.prod.yml exec postgres pg_dumpall -U postgres > nexuscode-backup-$(date +%Y%m%d).sql
 ls -lh nexuscode-backup-*.sql   # 确认备份文件不是空的
 cp config.json config.json.bak-$(date +%Y%m%d)   # 回退时要换回这份配置
 
 # 2. 校验并载入新镜像
-sha256sum -c nexuscode-1.6.1.tar.gz.sha256
-docker load < nexuscode-1.6.1.tar.gz
+sha256sum -c nexuscode-1.6.2.tar.gz.sha256
+docker load < nexuscode-1.6.2.tar.gz
 
-# 3. 把 docker-compose.prod.yml 里的 image 改为 nexuscode:1.6.1
-#    （1.6.1 附带的文件与 1.4.0 到 1.6.0 相同，只有 image 行不同，比 1.2.2 只多了几行注释掉的 Slack 设置；自己改过的 compose 文件只改 image 这一行即可）
-sed -i -E 's/image: nexuscode:1\.(2\.2|4\.0|5\.0|6\.0)/image: nexuscode:1.6.1/' docker-compose.prod.yml
-grep "image: nexuscode" docker-compose.prod.yml   # 确认已改为 1.6.1
+# 3. 把 docker-compose.prod.yml 里的 image 改为 nexuscode:1.6.2
+#    （1.6.2 附带的文件与 1.4.0 到 1.6.1 相同，只有 image 行不同，比 1.2.2 只多了几行注释掉的 Slack 设置；自己改过的 compose 文件只改 image 这一行即可）
+sed -i -E 's/image: nexuscode:1\.(2\.2|4\.0|5\.0|6\.0|6\.1)/image: nexuscode:1.6.2/' docker-compose.prod.yml
+grep "image: nexuscode" docker-compose.prod.yml   # 确认已改为 1.6.2
 
 # 4. 启动
 docker compose -f docker-compose.prod.yml up -d
 ```
 
-如果你在旧镜像基础上加过公司根证书（例如 `FROM nexuscode:1.6.0`），先把 `FROM` 改为 `nexuscode:1.6.1` 重新构建，再在第 3 步使用你构建出的镜像名。
+如果你在旧镜像基础上加过公司根证书（例如 `FROM nexuscode:1.6.1`），先把 `FROM` 改为 `nexuscode:1.6.2` 重新构建，再在第 3 步使用你构建出的镜像名。
 
 ### 升级后检查
 ```bash
@@ -65,7 +65,7 @@ docker compose -f docker-compose.prod.yml up -d
 docker compose -f docker-compose.prod.yml logs sourcebot 2>&1 | grep -E "Applying migration|All migrations|No pending migrations|Deep Search worker started|Fan-out worker started|Ask chat"
 ```
 应能看到：
-- 迁移：从 1.5.0 或 1.6.0 升级是 `20261225120000_deep_search_scope_groups` 这 1 个；从 1.4.0 升级还有 `20261216120000_deep_search_deep_mode`，共 2 个；从 1.2.2 升级是 `20261209120000_add_deep_search` 到 `20261225120000_deep_search_scope_groups` 共 8 个；
+- 迁移：从 1.6.1 升级没有新迁移，显示 `No pending migrations to apply`；从 1.5.0 或 1.6.0 升级是 `20261225120000_deep_search_scope_groups` 这 1 个；从 1.4.0 升级还有 `20261216120000_deep_search_deep_mode`，共 2 个；从 1.2.2 升级是 `20261209120000_add_deep_search` 到 `20261225120000_deep_search_scope_groups` 共 8 个；
 - `Deep Search worker started` 和 `Fan-out worker started`；
 - 从 1.2.2 升级时还有 `Migrated N Ask chat(s) to Deep Search`（没有历史对话时可能没有这一行）。
 
@@ -75,7 +75,7 @@ docker compose -f docker-compose.prod.yml logs sourcebot 2>&1 | grep -E "Applyin
 3. 点回答里的引用，右侧会跳到对应的代码；
 4. 打开输入框下方的仓库范围，筛选后能看到“全选筛选出的 N 个仓库”，选中后能“存为仓库组”；
 5. 问一个指定分支的问题，例如“<仓库> 的 <分支> 分支上 X 是怎么实现的”：步骤里显示分支名（没建索引的分支还标着“未建索引，实时检索”），回答里的引用打开的是这个分支上的文件；
-6. 用所有者账号登录时，输入框里有“深度模式”按钮；设置 → 技能 里有“内置”一组；
+6. 用所有者账号登录时，输入框里有“深度模式”按钮，点一下变成深色实底，再点一下恢复；设置 → 技能 里有“内置”一组；
 7. 从 1.2.2 升级时：打开一个旧的 `/chat/...` 链接，会跳转到对应会话。
 
 ### 升级后建议设置
@@ -91,16 +91,16 @@ docker compose -f docker-compose.prod.yml logs sourcebot 2>&1 | grep -E "Applyin
 - **Slack（可选）**：设置 `DEEPSEARCH_SLACK_BOT_TOKEN` 和 `DEEPSEARCH_SLACK_SIGNING_SECRET` 并取消 compose 文件里那两行的注释，详见文档 `features/deep-search/slack`。
 
 ### 回退
-**从 1.5.0 或 1.6.0 升级的**：换回原来的镜像即可，数据都保留，`.env` 和 config.json 不用换。新增的那张表旧版本用不到，留着不影响运行：
+**从 1.5.0、1.6.0 或 1.6.1 升级的**：换回原来的镜像即可，数据都保留，`.env` 和 config.json 不用换。1.6.1 新增的那张表更早的版本用不到，留着不影响运行：
 
 ```bash
-sed -i 's/image: nexuscode:1.6.1/image: nexuscode:1.6.0/' docker-compose.prod.yml   # 换成升级前的版本，1.5.0 或 1.6.0
+sed -i 's/image: nexuscode:1.6.2/image: nexuscode:1.6.1/' docker-compose.prod.yml   # 换成升级前的版本，1.5.0、1.6.0 或 1.6.1
 grep "image: nexuscode" docker-compose.prod.yml   # 确认已改回升级前的版本
 docker compose -f docker-compose.prod.yml up -d
 ```
-回退后：
-- 保存的仓库组在旧版本里看不到，再升级到 1.6.1 后还在。
-- “默认搜索范围”存了超过 50 个仓库的，旧版本会当作没有设置。
+回退到 1.6.1 没有其他影响。回退到 1.6.0 或 1.5.0 后：
+- 保存的仓库组看不到，再升级后还在。
+- “默认搜索范围”存了超过 50 个仓库的，会当作没有设置。
 - 回退到 1.5.0 时，1.6.0 以后产生的会话也能打开，只是 `list_branches` 这一步不显示，带分支的引用不能跳转。
 
 **从 1.2.2 或 1.4.0 升级的**：迁移后的数据库旧版本不能直接使用，只能恢复升级前的备份。备份之后产生的数据（新的深度搜索会话等）会丢失。config.json 也要换回升级前的那份：旧版本不认识新增的配置项（例如 `deepSearch`、`deepSearchRole`、`pricing`），会报 `Config file ... is invalid` 并不断重启。
@@ -109,7 +109,7 @@ docker compose -f docker-compose.prod.yml up -d
 docker compose -f docker-compose.prod.yml down
 docker volume ls | grep postgres_data            # 找到数据库卷名，通常是 <目录名>_postgres_data
 docker volume rm <上一步找到的卷名>
-sed -i 's/image: nexuscode:1.6.1/image: nexuscode:1.2.2/' docker-compose.prod.yml   # 换成升级前的版本，1.2.2 或 1.4.0
+sed -i 's/image: nexuscode:1.6.2/image: nexuscode:1.2.2/' docker-compose.prod.yml   # 换成升级前的版本，1.2.2 或 1.4.0
 cp config.json.bak-YYYYMMDD config.json            # 换回升级前备份的配置
 docker compose -f docker-compose.prod.yml up -d postgres
 # 新数据库要初始化几秒，等出现 accepting connections 再恢复，否则会因为连不上数据库而恢复失败
@@ -121,11 +121,13 @@ docker compose -f docker-compose.prod.yml up -d
 ```
 恢复时出现 `role "postgres" already exists` 属正常，可以忽略。
 
-## 未发布
+## 1.6.2 - 2026-12-25
+
+本版本修复了**点“深度模式”后看不出是否已打开**的问题，没有新功能、数据库迁移或配置变化。
 
 ### 修复
-- 深度搜索：点「深度模式」后按钮外观没有变化，看不出是否已打开（实际已经切换）。现在打开后按钮变成深色实底。
-- 回答里的「目录」按钮和提交记录的「详情」按钮打开后同样没有高亮，一并修复。
+- **深度模式开关**：点“深度模式”后按钮外观没有变化，看不出是否已打开（实际已经切换）。现在打开后按钮变成深色实底，深色主题下是浅色实底。
+- 回答里的“目录”按钮和提交记录的“详情”按钮打开后同样没有高亮，一并修复。
 
 ## 1.6.1 - 2026-12-25
 
